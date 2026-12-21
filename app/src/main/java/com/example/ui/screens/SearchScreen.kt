@@ -236,8 +236,9 @@ fun SearchScreen(viewModel: MovieViewModel) {
             onValueChange = { value ->
                 searchInput = value
                 isSearchSubmitted = false
-                viewModel.searchMovies("")
+                if (viewModel.searchQuery.isNotBlank() || viewModel.isSearching) viewModel.searchMovies("")
                 if (value.isNotBlank()) viewModel.loadSearchSuggestions(value)
+                else viewModel.loadSearchSuggestions()
             },
             placeholder = { Text("Movies, series, anime and more", color = TextSecondary, fontSize = 13.sp) },
             leadingIcon = { IconButton(onClick = { submit(searchInput) }) {
@@ -319,7 +320,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                     Spacer(Modifier.height(16.dp))
                     Text("No results found", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Try a different title or spelling.", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
-                    TextButton(onClick = { submit(searchInput) }) { Text("Try again", color = Color.White) }
+                    TextButton(onClick = { if (viewModel.canSearchLoadMore) viewModel.loadMoreSearchResults() else submit(searchInput) }) { Text(if (viewModel.canSearchLoadMore) "Load more results" else "Try again", color = Color.White) }
                 }
             }
         } else {
