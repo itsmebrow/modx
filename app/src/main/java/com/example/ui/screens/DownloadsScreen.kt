@@ -702,6 +702,9 @@ fun DownloadScreen(viewModel: MovieViewModel) {
     val favoriteEntities by viewModel.favoritesList.collectAsState()
     var expandedShows by remember { mutableStateOf(setOf<String>()) }
     var playerPickerFile by remember { mutableStateOf<java.io.File?>(null) }
+    var downloadFilter by rememberSaveable { mutableStateOf("All") }
+    val completedBytes = remember(downloadedFiles) { downloadedFiles.sumOf { it.length().coerceAtLeast(0L) } }
+    var cancelTarget by remember { mutableStateOf<ActiveDownload?>(null) }
 
     LaunchedEffect(hasPermission) {
         if (!hasPermission) {
@@ -829,23 +832,53 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(16.dp)
                 )
-                val completedBytes = remember(downloadedFiles) { downloadedFiles.sumOf { it.length().coerceAtLeast(0L) } }
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(Color(0xFF151515), RoundedCornerShape(18.dp)).padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.Storage, contentDescription = null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(19.dp))
                         Text("Downloaded storage", color = TextSecondary, fontSize = 12.sp)
-                        Text(formatDownloadSize(completedBytes), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Text(if (completedBytes == 0L) "0 MB" else formatDownloadSize(completedBytes), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = Color(0xFF303030))
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("${downloadedFiles.size}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Downloaded videos", color = TextSecondary, fontSize = 11.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("${activeDownloads.size}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Active downloads", color = TextSecondary, fontSize = 11.sp)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("All", "Active", "Completed").forEach { filter ->
+                        val selected = downloadFilter == filter
+                        Box(Modifier.clip(RoundedCornerShape(24.dp)).background(if (selected) Color.White else Color(0xFF202020)).clickable { downloadFilter = filter }.padding(horizontal = 14.dp, vertical = 9.dp)) {
+                            Text(filter, color = if (selected) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
                 androidx.compose.foundation.lazy.LazyColumn(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (activeDownloads.isNotEmpty()) {
+                    if ((downloadFilter == "Active" && activeDownloads.isEmpty()) || (downloadFilter == "Completed" && downloadedFiles.isEmpty())) {
                         item {
-                            Text("Downloading...", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+                            Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.DownloadDone, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(32.dp))
+                                Spacer(Modifier.height(12.dp))
+                                Text(if (downloadFilter == "Active") "No active downloads" else "No completed downloads", color = TextSecondary, fontSize = 14.sp)
+                            }
                         }
-                        items(activeDownloads) { active ->
+                    }
+                    if (downloadFilter != "Completed" && activeDownloads.isNotEmpty()) {
+                        item {
+                            Text("Active downloads · ${activeDownloads.size}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+                        }
+                        items(activeDownloads, key = { "active:${it.id}" }) { active ->
                             val anyFilmDir = remember {
                                 val base = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES)
                                 val primary = java.io.File(base, "AnyFilm")
@@ -883,8 +916,8 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(com.example.ui.theme.ObsidianCard, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .background(Color(0xFF171717), RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (posterModel != null) {
@@ -904,7 +937,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                             .background(ObsidianDark, RoundedCornerShape(6.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Filled.Download, contentDescription = "Downloading", tint = CinematicRed, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Filled.Download, contentDescription = "Downloading", tint = Color.White, modifier = Modifier.size(20.dp))
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -919,8 +952,8 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     LinearProgressIndicator(
-                                        progress = { if (active.progress > 0) active.progress / 100f else 0f },
-                                        modifier = Modifier.fillMaxWidth().height(4.dp),
+                                        progress = { (active.progress / 100f).coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(4.dp)),
                                         color = Color.White,
                                         trackColor = Color(0xFF333333)
                                     )
@@ -989,7 +1022,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
 
                                 IconButton(
                                     onClick = {
-                                        viewModel.cancelAnyDownload(context, active)
+                                        cancelTarget = active
                                     },
                                     modifier = Modifier.size(32.dp)
                                 ) {
@@ -1003,9 +1036,9 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             }
                         }
                     }
-                    if (downloadedFiles.isNotEmpty()) {
+                    if (downloadFilter != "Active" && downloadedFiles.isNotEmpty()) {
                         item {
-                            Text("Completed", color = TextSecondary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+                            Text("Completed · ${downloadedFiles.size} videos", color = TextSecondary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
                         }
                         val groupedFiles = downloadedFiles.groupBy { file ->
                             val name = file.nameWithoutExtension
@@ -1013,7 +1046,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             match?.groupValues?.get(1)?.replace("_", " ")?.trim() ?: name
                         }
 
-                        items(groupedFiles.keys.toList()) { showName ->
+                        items(groupedFiles.keys.toList(), key = { "completed:$it" }) { showName ->
                             val filesForShow = groupedFiles[showName] ?: emptyList()
                             val isExpanded = expandedShows.contains(showName)
                             val anyFilmDir = remember {
@@ -1174,7 +1207,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                 }
                             }
                             
-                            Column(modifier = Modifier.fillMaxWidth().background(com.example.ui.theme.ObsidianCard, RoundedCornerShape(10.dp))) {
+                            Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF171717))) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1219,10 +1252,16 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = if (filesForShow.size > 1) "${filesForShow.size} Episodes" else formatDownloadSize(filesForShow.first().length()),
+                                            text = if (filesForShow.size > 1) "${filesForShow.size} episodes · ${formatDownloadSize(filesForShow.sumOf { it.length() })}" else formatDownloadSize(filesForShow.first().length()),
                                             color = TextSecondary,
                                             fontSize = 13.sp
                                         )
+                                    }
+                                    IconButton(onClick = {
+                                        if (filesForShow.size == 1) playerPickerFile = filesForShow.first()
+                                        else expandedShows = if (isExpanded) expandedShows - showName else expandedShows + showName
+                                    }, modifier = Modifier.size(38.dp).background(Color.White, CircleShape)) {
+                                        Icon(if (filesForShow.size == 1) Icons.Filled.PlayArrow else if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = if (filesForShow.size == 1) "Play" else "Episodes", tint = Color.Black)
                                     }
                                     if (filesForShow.size > 1) {
                                         var showMenuExpanded by remember { mutableStateOf(false) }
@@ -1288,13 +1327,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                 )
                                             }
                                         }
-                                        Icon(
-                                            imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                            contentDescription = "Expand",
-                                            tint = TextSecondary,
-                                            modifier = Modifier.padding(4.dp)
-                                        )
-                                    } else if (filesForShow.isNotEmpty()) {
+                                     } else if (filesForShow.isNotEmpty()) {
                                         val singleFile = filesForShow.first()
                                         DownloadItemOptionsMenu(
                                             file = singleFile,
@@ -1366,6 +1399,22 @@ fun DownloadScreen(viewModel: MovieViewModel) {
             }
         }
         
+        cancelTarget?.let { target ->
+            AlertDialog(
+                onDismissRequest = { cancelTarget = null },
+                containerColor = Color(0xFF161616),
+                titleContentColor = Color.White,
+                textContentColor = TextSecondary,
+                title = { Text("Cancel download?") },
+                text = { Text(target.title) },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.cancelAnyDownload(context, target); cancelTarget = null }) {
+                        Text("Cancel download", color = Color.White)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { cancelTarget = null }) { Text("Keep downloading", color = TextSecondary) } }
+            )
+        }
         if (playerPickerFile != null) {
             val fileToPlay = playerPickerFile!!
             val externalPlayers = remember(context) { getInstalledVideoPlayers(context) }
