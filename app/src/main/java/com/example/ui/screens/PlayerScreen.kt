@@ -301,7 +301,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     val screenWidth = configuration.screenWidthDp.dp
     val screenHeight = configuration.screenHeightDp.dp
     val isFullscreen = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val playerHeight = minOf(screenWidth * (9f / 16f), screenHeight * 0.32f)
+    val playerHeight = minOf((screenWidth - 24.dp) * (9f / 16f), 260.dp)
     var isControllerVisible by remember { mutableStateOf(true) }
     var isScreenLocked by remember { mutableStateOf(false) }
     var isNightMode by remember { mutableStateOf(false) }
@@ -349,7 +349,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
             activeSheet = null
         } else if (isDownloadSelectionMode) {
             isDownloadSelectionMode = false
-        } else if (isFullscreen && subject.isTvShow) {
+        } else if (isFullscreen) {
             val activity = context as? android.app.Activity
             if (activity != null) {
                 activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -360,7 +360,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 viewModel.leaveActiveW2GRoom()
                 viewModel.selectedSubject = null
             }
-            viewModel.playInfo = null
+            viewModel.closeDetails()
             val activity = context as? android.app.Activity
             if (activity != null) {
                 activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -655,6 +655,10 @@ fun PlayerScreen(viewModel: MovieViewModel) {
 
     // Update stream and subtitle configuration
     LaunchedEffect(streamUrl, subtitleUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
+        if (streamUrl.isEmpty()) {
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+        }
         if (streamUrl.isNotEmpty()) {
             val defaultUa = when {
                 viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
@@ -968,8 +972,10 @@ fun PlayerScreen(viewModel: MovieViewModel) {
 
     // Buffering listener + adaptive track lock when tracks load
     var isBuffering by remember { mutableStateOf(false) }
+    var firstFrameRendered by remember(streamUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) { mutableStateOf(false) }
     DisposableEffect(exoPlayer) {
         val listener = object : androidx.media3.common.Player.Listener {
+            override fun onRenderedFirstFrame() { firstFrameRendered = true }
             override fun onPlaybackStateChanged(state: Int) {
                 isBuffering = (state == androidx.media3.common.Player.STATE_BUFFERING)
                 if (state == androidx.media3.common.Player.STATE_READY) {
@@ -1135,16 +1141,8 @@ fun PlayerScreen(viewModel: MovieViewModel) {
 
     DisposableEffect(Unit) {
         val activity = context as? android.app.Activity
-        if (!subject.isTvShow) {
-            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            activity?.window?.decorView?.systemUiVisibility = (
-                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
-                or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            )
-        } else {
-            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        }
+        activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
         onDispose {
             exoPlayer.release()
             activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -1246,7 +1244,10 @@ fun PlayerScreen(viewModel: MovieViewModel) {
             } else {
                 Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .height(playerHeight)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(Color(0xFF101010))
             }
         ) {
             if (streamUrl.isNotEmpty()) {
@@ -1293,6 +1294,16 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+            }
+
+            if (!firstFrameRendered && !isInPip) {
+                coil.compose.AsyncImage(
+                    model = com.example.util.ImageOptimizer.getOptimalUrl(subject.backdrop?.ifBlank { null } ?: subject.poster, 720),
+                    contentDescription = subject.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
             }
 
             if (isNightMode) {
@@ -1758,14 +1769,8 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                 ) {
                                     IconButton(onClick = {
                                         val activity = context as? android.app.Activity
-                                        if (!subject.isTvShow) {
-                                            viewModel.playInfo = null
-                                            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                                            activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
-                                        } else {
-                                            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                                            activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
-                                        }
+                                        activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                                        activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
                                     }) {
                                         Icon(
                                             imageVector = Icons.Filled.ArrowBack,
@@ -1899,7 +1904,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             }
 
                             // Center Buffering Spinner
-                            if (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading) {
+                            if (isBuffering || viewModel.isPlaybackLoading) {
                                 CircularProgressIndicator(
                                     color = Color.White,
                                     modifier = Modifier
@@ -2149,7 +2154,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                             viewModel.leaveActiveW2GRoom()
                                             viewModel.selectedSubject = null
                                         }
-                                        viewModel.playInfo = null
+                                        viewModel.closeDetails()
                                         val activity = context as? android.app.Activity
                                         if (activity != null) {
                                             activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -2248,7 +2253,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             }
 
                             // Center Buffering Spinner (if loading)
-                            if (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading) {
+                            if (isBuffering || viewModel.isPlaybackLoading) {
                                 CircularProgressIndicator(
                                     color = CinematicRed,
                                     modifier = Modifier
@@ -2504,13 +2509,22 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     )
                 }
                 // Center loading spinner when controls are hidden and stream is still fetching/buffering
-                if (!isControllerVisible && (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading)) {
+                if (!isControllerVisible && (isBuffering || viewModel.isPlaybackLoading)) {
                     CircularProgressIndicator(
                         color = CinematicRed,
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
                 // Playback error / stream refresh banner (kept above the spinner)
+                if (streamUrl.isEmpty() && !viewModel.isPlaybackLoading) {
+                    TextButton(onClick = {
+                        val episode = viewModel.currentEpisode
+                        if (subject.isTvShow && episode != null) viewModel.selectEpisode(episode)
+                        else if (!subject.isTvShow) viewModel.selectMovieDirect()
+                    }, modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(8.dp))) {
+                        Text("Video unavailable · Retry", color = Color.White)
+                    }
+                }
                 if (playbackError != null || viewModel.streamRefreshError != null) {
                     Text(
                         text = playbackError ?: viewModel.streamRefreshError ?: "",
