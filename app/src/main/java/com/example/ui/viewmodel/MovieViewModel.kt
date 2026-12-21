@@ -1,5 +1,7 @@
 package com.example.ui.viewmodel
 
+import com.example.data.model.isNigeriaCatalogTitle
+
 import android.app.Application
 import android.os.Build
 import androidx.compose.runtime.getValue
@@ -1495,6 +1497,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectSubject(subject: MovieSubject) {
+        if (subject.isNigeriaCatalogTitle()) return
         seasonRequest?.cancel()
         detailRequest?.cancel()
         playbackRequest?.cancel()
@@ -1584,7 +1587,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val recs = repository.getDetailRec(subject.id)
                 if (session != detailsSession) return@launch
-                detailRecommendations = recs
+                detailRecommendations = recs.filterNot { it.isNigeriaCatalogTitle() }
                 // Warm up recommendation poster images immediately like Vega
                 val app = getApplication<Application>()
                 val imgLoader = coil.Coil.imageLoader(app)
@@ -1607,6 +1610,10 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val fullDetail = repository.getDetail(subject.id)
                 if (session != detailsSession) return@launch
+                if (fullDetail?.isNigeriaCatalogTitle() == true) {
+                    closeDetails()
+                    return@launch
+                }
                 if (fullDetail != null) {
                     setupSubjectWithDetail(fullDetail)
                     
@@ -2775,6 +2782,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun parseSubjectsFromMaps(rawList: List<Map<String, Any?>>): List<MovieSubject> {
         return rawList.mapNotNull { m ->
+            if (com.example.data.model.isNigeriaCatalogItem(m)) return@mapNotNull null
             val id = m["id"]?.toString() ?: return@mapNotNull null
             val name = m["name"]?.toString() ?: return@mapNotNull null
             val genresRaw = (m["genres"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
@@ -2792,6 +2800,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 duration = m["duration"]?.toString(),
                 dubs = dubsRaw,
                 originalLanguage = com.example.data.model.readOriginalAudioLanguage(m),
+                productionCountries = com.example.data.model.readProductionCountries(m),
                 backdrop = m["backdrop"]?.toString(),
                 deepLink = m["deepLink"]?.toString() ?: "",
                 itemType = m["itemType"]?.toString() ?: "SUBJECT"
