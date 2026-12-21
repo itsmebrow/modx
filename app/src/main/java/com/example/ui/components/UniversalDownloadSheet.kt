@@ -37,6 +37,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -121,6 +124,10 @@ fun UniversalDownloadSheet(
     val seasonEpisodes = remember(options, season) {
         options.episodes.filter { it.season == season }.sortedBy { it.number }
     }
+    var episodePage by remember(options, season) { mutableStateOf(0) }
+    val pageCount = ((seasonEpisodes.size + 49) / 50).coerceAtLeast(1)
+    val safePage = episodePage.coerceIn(0, pageCount - 1)
+    val pageEpisodes = seasonEpisodes.drop(safePage * 50).take(50)
     val probe = selectedEpisodes.lastOrNull() ?: seasonEpisodes.firstOrNull()
     val initialProbe = remember(options) {
         options.episodes.firstOrNull {
@@ -270,122 +277,47 @@ fun UniversalDownloadSheet(
                                 },
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
-                                Text("Select / deselect season", color = TextSecondary, fontSize = 12.sp)
+                                Text(if (seasonEpisodes.all { ep -> selectedEpisodes.any { it.id == ep.id } }) "Deselect All" else "Select All", color = Color.White, fontSize = 12.sp)
                             }
                             Text(
                                 text = "${selectedEpisodes.size} selected",
-                                color = CinematicRed,
+                                color = Color.White,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
-                    items(seasonEpisodes, key = { it.id }) { ep ->
-                        val isSelected = selectedEpisodes.any { it.id == ep.id }
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (isSelected) selectedEpisodes.removeAll { it.id == ep.id }
-                                    else selectedEpisodes.add(ep)
-                                },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) Color(0xFF2B1818) else ObsidianCard
-                            ),
-                            border = if (isSelected) BorderStroke(1.dp, CinematicRed) else null
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Episode ${ep.number.toString().padStart(2, '0')}",
-                                        color = TextPrimary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    if (ep.title.isNotBlank()) {
-                                        Text(
-                                            text = ep.title,
-                                            color = TextSecondary,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) CinematicRed else Color.Transparent),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (isSelected) {
-                                        Icon(
-                                            Icons.Filled.Check,
-                                            contentDescription = "Selected",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    } else {
-                                        androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
-                                            drawCircle(
-                                                color = Color(0xFF6B7280),
-                                                style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())
-                                            )
-                                        }
-                                    }
+                    if (pageCount > 1) {
+                        item {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(pageCount) { page ->
+                                    val first = seasonEpisodes[page * 50].number
+                                    val last = seasonEpisodes[minOf((page + 1) * 50, seasonEpisodes.size) - 1].number
+                                    FilterChip(selected = safePage == page, onClick = { episodePage = page },
+                                        label = { Text("$first–$last") }, colors = sheetChipColors())
                                 }
                             }
                         }
                     }
-                }
-
-                // Video quality selector
-                item {
-                    SheetSectionTitle("Video quality")
-                    when {
-                        loadingVariant -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            ) {
-                                CircularProgressIndicator(
-                                    color = CinematicRed,
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text("Checking this source…", color = TextSecondary, fontSize = 12.sp)
-                            }
-                        }
-                        qualities.isEmpty() -> {
-                            Text(
-                                text = "The provider did not report downloadable qualities.",
-                                color = TextSecondary,
-                                fontSize = 12.sp
-                            )
-                        }
-                        else -> {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                qualities.forEach { value ->
-                                    FilterChip(
-                                        selected = quality.equals(value, ignoreCase = true),
-                                        onClick = { quality = value },
-                                        label = { Text(value, fontSize = 12.sp) },
-                                        colors = sheetChipColors()
-                                    )
+                    items(pageEpisodes.chunked(4)) { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { ep ->
+                                val checked = selectedEpisodes.any { it.id == ep.id }
+                                Box(
+                                    Modifier.weight(1f).height(44.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (checked) Color.White else ObsidianCard)
+                                        .clickable {
+                                            if (checked) selectedEpisodes.removeAll { it.id == ep.id }
+                                            else selectedEpisodes.add(ep)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("E${ep.number}", color = if (checked) Color.Black else Color.White,
+                                        fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 }
                             }
+                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -405,6 +337,67 @@ fun UniversalDownloadSheet(
                                     label = { Text(value.name.ifBlank { "Source" }, fontSize = 12.sp) },
                                     colors = sheetChipColors()
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Video quality selector
+                item {
+                    SheetSectionTitle("Video quality")
+                    when {
+                        loadingVariant -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text("Checking this source…", color = TextSecondary, fontSize = 12.sp)
+                            }
+                        }
+                        qualities.isEmpty() -> {
+                            Text(
+                                text = "The provider did not report downloadable qualities.",
+                                color = TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                        else -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                qualities.forEach { value ->
+                                    val checked = quality.equals(value, ignoreCase = true)
+                                    val reported = streamSizes[value.lowercase(Locale.ROOT)]
+                                    val size = reported?.toLongOrNull()?.takeIf { it > 0L }?.let { DownloadOptionsHelper.formatBytes(it) }
+                                        ?: reported?.takeIf { it.isNotBlank() && !it.equals("Unknown", true) && !it.equals("1.2 GB", true) }
+                                        ?: "Unknown"
+                                    val rank = DownloadOptionsHelper.qualityRank(value)
+                                    val description = when {
+                                        rank >= 2160 -> "4K"
+                                        rank >= 1080 -> "Full HD"
+                                        rank >= 720 -> "HD"
+                                        rank >= 480 -> "SD"
+                                        rank >= 360 -> "Low"
+                                        else -> "Available source"
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ObsidianCard)
+                                            .clickable { quality = value }.padding(end = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        RadioButton(selected = checked, onClick = { quality = value },
+                                            colors = RadioButtonDefaults.colors(selectedColor = Color.White, unselectedColor = TextSecondary))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(value, color = Color.White, fontWeight = FontWeight.Bold)
+                                            Text(description, color = TextSecondary, fontSize = 11.sp)
+                                        }
+                                        Text(size, color = TextSecondary, fontSize = 12.sp)
+                                    }
+                                }
                             }
                         }
                     }
@@ -525,14 +518,15 @@ fun UniversalDownloadSheet(
                         .height(48.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = CinematicRed,
+                        containerColor = Color.White,
+                        contentColor = Color.Black,
                         disabledContainerColor = Color(0xFF3F3F46)
                     )
                 ) {
                     Icon(
                         Icons.Filled.Download,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = Color.Black,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
@@ -540,9 +534,9 @@ fun UniversalDownloadSheet(
                         text = if (options.isSeries) {
                             "Download ${selectedEpisodes.size} episode${if (selectedEpisodes.size == 1) "" else "s"}"
                         } else {
-                            "Download"
+                            "Download · $quality"
                         },
-                        color = Color.White,
+                        color = if (canConfirm) Color.Black else TextSecondary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )
@@ -586,8 +580,8 @@ private fun SheetSummaryRow(label: String, value: String, small: Boolean = false
 
 @Composable
 private fun sheetChipColors() = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = CinematicRed,
-    selectedLabelColor = Color.White,
+    selectedContainerColor = Color.White,
+    selectedLabelColor = Color.Black,
     containerColor = ObsidianCard,
     labelColor = TextSecondary
 )
