@@ -20,15 +20,6 @@
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-green.svg?style=for-the-badge&logo=jetpackcompose" alt="Compose"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge" alt="License"/></a>
 </p>
-
----
-
-**AnyFilm** is a free, ad-free Android streaming app and **APK download** for watching **movies, web series, anime, live TV channels, and live sports** in HD/4K — with fast **offline video downloads** and built-in music streaming. Powered by **Jetpack Compose**, **Material 3**, and **Media3 ExoPlayer**, it brings multiple streaming providers together in a fast, clean mobile experience with no account required.
-
-> [!WARNING]
-> **Official Sources & Security Notice:**
-> **[https://anyfilm.pages.dev/](https://anyfilm.pages.dev/)**, our official GitHub repository (`github.com/solo12345689/AnyFilm`), and our official Telegram channel (**[@AnyFilmOfficial](https://t.me/AnyFilmOfficial)**) are the **only official sources** for AnyFilm. APKs downloaded from any other third-party website or mirror may be modified and could contain **viruses or malware**. Always download directly from **[https://anyfilm.pages.dev/](https://anyfilm.pages.dev/)**, our [GitHub Releases](https://github.com/solo12345689/AnyFilm/releases/latest), or **[@AnyFilmOfficial](https://t.me/AnyFilmOfficial)**.
-
 ---
 
 ## 📱 Screenshots
@@ -91,12 +82,6 @@
 
 ---
 
-## 🚀 Setup & Installation
-
-1. Download the official APK from **[https://anyfilm.pages.dev/](https://anyfilm.pages.dev/)** or the [GitHub Releases](https://github.com/solo12345689/AnyFilm/releases/latest) page.
-2. Enable *"Install from unknown sources"* in your Android device settings if prompted.
-3. Open the app and enjoy!
-
 ---
 
 ## 🔨 Build from Source (Generate APK)
@@ -154,13 +139,6 @@ The signed release APK will be at:
    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=solo12345689/AnyFilm&type=date&legend=top-left" />
  </picture>
 </a>
-
----
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).  
-You are free to use, fork, and modify this project, provided that proper credit and copyright notice to the original creator (**solo12345689**) are included in all copies or substantial portions of the software.
 
 ---
 
