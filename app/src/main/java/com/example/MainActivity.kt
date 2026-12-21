@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
         
         // Initialize DNS-over-HTTPS before network/image clients
         com.example.data.network.AppDohDns.init(applicationContext)
+        com.example.data.network.PikaShowNetworkClient.init(applicationContext)
 
         // Pre-warm in-process MovieBox token router without opening any local proxy socket
         MovieBoxLocalRouter.getInstance(applicationContext)
