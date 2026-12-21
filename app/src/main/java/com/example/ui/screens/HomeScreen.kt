@@ -531,6 +531,27 @@ fun HomeScreen(
                 }
             }
 
+            // 2. OTT Platform Icons row (MovieBox & Castle separated)
+            if (isHomeTab && viewModel.isMovieBox) {
+                item {
+                    OttPlatformRow(
+                        platforms = TmdbOttService.movieBoxPlatforms,
+                        onPlatformClick = { platform ->
+                            selectedOttPlatform = platform
+                        }
+                    )
+                }
+            } else if (isHomeTab && viewModel.isCastle) {
+                item {
+                    OttPlatformRow(
+                        platforms = TmdbOttService.castlePlatforms,
+                        onPlatformClick = { platform ->
+                            selectedOttPlatform = platform
+                        }
+                    )
+                }
+            }
+
             // Category Content & Thematic Sections
             if (isHomeTab || catalogMovies.isEmpty()) {
                 val displayedSections = if (isHomeTab) homeSections else validSections
