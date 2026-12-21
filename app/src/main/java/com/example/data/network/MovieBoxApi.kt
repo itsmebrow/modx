@@ -422,6 +422,7 @@ class MovieBoxSignatureInterceptor(private val prefs: PreferencesManager) : Inte
             .header("User-Agent", "MovieBoxPro/16.2.1 (Android 12; Pixel 6)")
             .header("X-M-Version", "16.2.1")
             .header("Accept", accept)
+            .header("Accept-Language", "en-US,en;q=0.9")
             .header("Content-Type", contentType)
             .header("Referer", "https://api6.aoneroom.com/")
             .header("X-Client-Token", clientToken)
