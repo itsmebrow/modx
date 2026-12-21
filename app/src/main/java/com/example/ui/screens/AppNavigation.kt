@@ -117,14 +117,15 @@ fun SplashScreen(
         startAnimation = true
     }
 
-    LaunchedEffect(isReady) {
-        val startTime = System.currentTimeMillis()
-        val minDisplayTimeMs = 5000L // CineFlix minimum splash display
-        val maxWaitTimeMs = 8500L    // Maximum safety timeout (8.5 seconds)
+    val latestReady by rememberUpdatedState(isReady)
+    LaunchedEffect(Unit) {
+        val startTime = android.os.SystemClock.elapsedRealtime()
+        val minDisplayTimeMs = 2200L
+        val maxWaitTimeMs = 4000L
 
         while (isActive) {
-            val elapsed = System.currentTimeMillis() - startTime
-            if (isReady && elapsed >= minDisplayTimeMs) {
+            val elapsed = android.os.SystemClock.elapsedRealtime() - startTime
+            if (latestReady && elapsed >= minDisplayTimeMs) {
                 onFinish()
                 break
             }
@@ -1032,22 +1033,9 @@ fun MainContent(viewModel: MovieViewModel) {
 
 
 
-        // Detail screen slide-up overlay
-        AnimatedVisibility(
-            visible = viewModel.selectedSubject != null,
-            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(300)),
-            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(300))
-        ) {
-            DetailScreen(viewModel)
-        }
-
-        // Simulated Video Player overlay
-        AnimatedVisibility(
-            visible = viewModel.playInfo != null,
-            enter = fadeIn(animationSpec = tween(250)),
-            exit = fadeOut(animationSpec = tween(250))
-        ) {
-            PlayerScreen(viewModel)
+        // Single Details surface. Stream readiness never opens a second overlay.
+        if (viewModel.selectedSubject != null) {
+            key(viewModel.detailsSession) { DetailScreen(viewModel) }
         }
 
         // Offline Download Video Player overlay
