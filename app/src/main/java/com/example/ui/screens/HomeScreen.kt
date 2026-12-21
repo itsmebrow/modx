@@ -77,6 +77,8 @@ import com.example.data.network.OttPlatform
 import com.example.data.network.TmdbOttService
 import com.example.data.model.CategorySection
 import com.example.data.model.MovieSubject
+import com.example.data.model.isNigeriaCatalogTitle
+import com.example.data.model.isNigeriaCatalogLabel
 import com.example.data.model.RankingCategory
 import com.example.ui.components.DashboardShimmerScreen
 import com.example.ui.components.MovieGridItem
@@ -105,10 +107,13 @@ fun HomeScreen(
     DisposableEffect(Unit) {
         onDispose { latestChromeCallback(false) }
     }
-    val trending by viewModel.trendingMovies.collectAsState()
+    val rawTrending by viewModel.trendingMovies.collectAsState()
+    val trending = remember(rawTrending) { rawTrending.filterNot { it.isNigeriaCatalogTitle() } }
     var showNotifications by remember { mutableStateOf(false) }
-    val categoryMovies by viewModel.categoryMovies.collectAsState()
-    val categorySections by viewModel.categorySections.collectAsState()
+    val rawCategoryMovies by viewModel.categoryMovies.collectAsState()
+    val rawCategorySections by viewModel.categorySections.collectAsState()
+    val categoryMovies = remember(rawCategoryMovies) { rawCategoryMovies.filterNot { it.isNigeriaCatalogTitle() } }
+    val categorySections = remember(rawCategorySections) { rawCategorySections.filterNot { isNigeriaCatalogLabel(it.title) }.map { it.copy(items = it.items.filterNot { movie -> movie.isNigeriaCatalogTitle() }) }.filter { it.items.isNotEmpty() } }
     val favorites by viewModel.favoritesList.collectAsState()
     val categories by viewModel.activeCategories.collectAsState()
     val history by viewModel.historyList.collectAsState()
