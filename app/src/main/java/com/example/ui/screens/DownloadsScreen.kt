@@ -693,9 +693,14 @@ fun DownloadScreen(viewModel: MovieViewModel) {
         ) 
     }
 
-    val downloadedFiles = viewModel.downloadedFiles
+    val scannedFiles = viewModel.downloadedFiles
     val activeDownloads = remember(viewModel.inAppDownloads, viewModel.activeDownloads) {
         (viewModel.inAppDownloads + viewModel.activeDownloads).distinctBy { it.id }
+    }
+    val downloadedFiles = remember(scannedFiles, activeDownloads) {
+        // Partial files can already have an mp4 name; do not present them as playable completed videos.
+        val activeNames = activeDownloads.map { it.title.replace(Regex("[^a-zA-Z0-9.-]"), "_") }.toSet()
+        scannedFiles.filterNot { it.nameWithoutExtension in activeNames }
     }
     val isScanLoaded = viewModel.isDownloadScanLoaded
     val historyEntities by viewModel.historyList.collectAsState()
@@ -1408,7 +1413,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 title = { Text("Cancel download?") },
                 text = { Text(target.title) },
                 confirmButton = {
-                    TextButton(onClick = { viewModel.cancelAnyDownload(context, target); cancelTarget = null }) {
+                    TextButton(onClick = { activeDownloads.firstOrNull { it.id == target.id }?.let { viewModel.cancelAnyDownload(context, it) }; cancelTarget = null }) {
                         Text("Cancel download", color = Color.White)
                     }
                 },
