@@ -945,7 +945,7 @@ private fun CineflixFilteredCategory(
                 val genre = when (tab) { -102 -> "Drama"; -103 -> "Animation"; else -> "All" }
                 val incoming = channels.flatMap { channel ->
                     viewModel.loadFilterItems(channelId = channel, genre = genre, country = "All", year = "All", page = page)
-                }.filter { it.id.isNotBlank() && it.id != "0" }
+                }.filter { it.id.isNotBlank() && it.id != "0" && !it.isNigeriaCatalogTitle() }
                 val existing = state.movies.map { it.id }.toHashSet()
                 val fresh = incoming.distinctBy { it.id }.filter { it.id !in existing }
                 state = CineflixCategoryPage(state.movies + fresh, page + 1, fresh.isNotEmpty())
