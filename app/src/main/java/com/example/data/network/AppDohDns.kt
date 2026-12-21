@@ -271,7 +271,9 @@ object AppDohDns : Dns {
         val primary = activeProvider
         val doh = resolver(primary) ?: return Dns.SYSTEM.lookup(hostname)
         try {
-            return doh.lookup(hostname)
+            val result = doh.lookup(hostname)
+            if (activeProvider == primary) _effectiveProvider.value = primary
+            return result
         } catch (e: Exception) {
             // An explicit negative DNS answer is not a network outage.
             if (e is UnknownHostException && e.message?.contains("NXDOMAIN", ignoreCase = true) == true) throw e
@@ -297,7 +299,10 @@ object AppDohDns : Dns {
                     }
                 }
             }
-            if (configuredProvider == DohProviderOption.AUTO) systemFallbackUntil = SystemClock.elapsedRealtime() + 60_000L
+            if (configuredProvider == DohProviderOption.AUTO) {
+                systemFallbackUntil = SystemClock.elapsedRealtime() + 60_000L
+                _effectiveProvider.value = DohProviderOption.OFF
+            }
             return Dns.SYSTEM.lookup(hostname)
         }
     }
