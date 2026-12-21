@@ -261,8 +261,13 @@ object VideoCacheManager {
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(viewModel: MovieViewModel) {
-    val playInfo = viewModel.playInfo ?: return
+fun PlayerScreen(
+    viewModel: MovieViewModel,
+    detailContent: (@Composable () -> Unit)? = null,
+    onRequestPlay: (() -> Unit)? = null,
+    onRequestDownload: ((com.example.data.model.Episode?) -> Unit)? = null
+) {
+    val playInfo = viewModel.playInfo ?: com.example.data.model.PlayInfo()
     val subject = viewModel.selectedSubject ?: return
     val context = LocalContext.current
 
@@ -1262,8 +1267,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     .background(Color(0xFF101010))
             }
         ) {
-            if (streamUrl.isNotEmpty()) {
-                AndroidView(
+            AndroidView(
                     factory = { ctx ->
                         val view = android.view.LayoutInflater.from(ctx).inflate(com.example.R.layout.texture_player_view, null) as androidx.media3.ui.PlayerView
                         view.keepScreenOn = true
@@ -1306,13 +1310,17 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-            }
 
             if (!firstFrameRendered && !isInPip) {
                 coil.compose.AsyncImage(
-                    model = com.example.util.ImageOptimizer.getOptimalUrl(subject.backdrop?.ifBlank { null } ?: subject.poster, 720),
+                    model = coil.request.ImageRequest.Builder(context)
+                        .data(com.example.util.ImageOptimizer.getOptimalUrl(subject.backdrop?.ifBlank { null } ?: subject.poster, 720))
+                        .placeholderMemoryCacheKey(com.example.util.ImageOptimizer.getOptimalUrl(subject.poster, 360))
+                        .crossfade(false).build(),
                     contentDescription = subject.name,
                     contentScale = ContentScale.Crop,
+                    placeholder = com.example.util.ImageOptimizer.getBlurHashPainter(subject.blurHash, 30, 20)
+                        ?: androidx.compose.ui.graphics.painter.ColorPainter(com.example.util.ImageOptimizer.parseAverageHue(subject.averageHue)),
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
@@ -1907,7 +1915,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             }
 
                             // Center Buffering Spinner
-                            if (isBuffering || viewModel.isPlaybackLoading) {
+                            if (isBuffering || viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes) {
                                 CircularProgressIndicator(
                                     color = Color.White,
                                     modifier = Modifier
@@ -2188,7 +2196,8 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         }
 
                                         IconButton(onClick = {
-                                            showPlayerDownloadQualitySheet = true
+                                            if (onRequestDownload != null) onRequestDownload(viewModel.currentEpisode)
+                                            else showPlayerDownloadQualitySheet = true
                                         }) {
                                             Icon(
                                                 Icons.Filled.Download,
@@ -2213,9 +2222,9 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             }
 
                             // Center Buffering Spinner (if loading)
-                            if (isBuffering || viewModel.isPlaybackLoading) {
+                            if (isBuffering || viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes) {
                                 CircularProgressIndicator(
-                                    color = CinematicRed,
+                                    color = Color.White,
                                     modifier = Modifier
                                         .align(Alignment.Center)
                                         .size(48.dp)
@@ -2271,6 +2280,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     // Play/Pause Button
                                     IconButton(
                                         onClick = {
+                                            if (streamUrl.isEmpty()) { onRequestPlay?.invoke(); return@IconButton }
                                             if (viewModel.isAniFam && viewModel.activeW2GRoom != null && !viewModel.isHostingW2G) {
                                                 viewModel.isGuestWatchingOnOwn = true
                                             }
@@ -2461,20 +2471,16 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                     )
                 }
                 // Center loading spinner when controls are hidden and stream is still fetching/buffering
-                if (!isControllerVisible && (isBuffering || viewModel.isPlaybackLoading)) {
+                if (!isControllerVisible && (isBuffering || viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes)) {
                     CircularProgressIndicator(
-                        color = CinematicRed,
+                        color = Color.White,
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
                 // Playback error / stream refresh banner (kept above the spinner)
-                if (streamUrl.isEmpty() && !viewModel.isPlaybackLoading) {
-                    TextButton(onClick = {
-                        val episode = viewModel.currentEpisode
-                        if (subject.isTvShow && episode != null) viewModel.selectEpisode(episode)
-                        else if (!subject.isTvShow) viewModel.selectMovieDirect()
-                    }, modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(8.dp))) {
-                        Text("Video unavailable · Retry", color = Color.White)
+                if (streamUrl.isEmpty() && !viewModel.isPlaybackLoading && !viewModel.isLoadingDetails && !viewModel.isLoadingEpisodes) {
+                    TextButton(onClick = { onRequestPlay?.invoke() }, modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(8.dp))) {
+                        Text(if (viewModel.playInfo == null) "Play" else "Video unavailable · Retry", color = Color.White)
                     }
                 }
                 if (playbackError != null || viewModel.streamRefreshError != null) {
@@ -2801,6 +2807,8 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             viewModel.isPlaying = hostPlaying
                         }
                     )
+                } else if (detailContent != null && !isDownloadSelectionMode) {
+                    detailContent()
                 } else {
                     // Normal Portrait Details & Episodes Section
                     val isFavWatch by viewModel.isFavoriteFlow(subject.id).collectAsState(false)
