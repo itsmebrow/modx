@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.PosterAudioBadges
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -697,6 +699,7 @@ fun TopTenRankShelf(
                         posterUrl = movie.poster,
                         title = movie.name,
                         isTvShow = movie.isTvShow,
+                        audioMovie = movie,
                         targetWidthPx = 360,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -741,6 +744,7 @@ fun OttStandardShelf(
                         posterUrl = movie.poster,
                         title = movie.name,
                         isTvShow = movie.isTvShow,
+                        audioMovie = movie,
                         targetWidthPx = 360,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -882,6 +886,7 @@ fun OttSearchContent(
                             posterUrl = movie.poster,
                             title = movie.name,
                             isTvShow = movie.isTvShow,
+                        audioMovie = movie,
                             targetWidthPx = 360,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -900,7 +905,8 @@ fun SmartOttPoster(
     title: String,
     isTvShow: Boolean,
     targetWidthPx: Int = 360,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    audioMovie: MovieSubject? = null
 ) {
     val initialUrl = remember(posterUrl, targetWidthPx) {
         com.example.util.ImageOptimizer.getOptimalUrl(posterUrl, targetWidthPx)
@@ -919,6 +925,7 @@ fun SmartOttPoster(
         }
     }
 
+    Box(modifier = modifier) {
     AsyncImage(
         model = currentUrl,
         contentDescription = title,
@@ -928,6 +935,8 @@ fun SmartOttPoster(
                 needsTmdbFallback = true
             }
         },
-        modifier = modifier
+        modifier = Modifier.fillMaxSize()
     )
+    audioMovie?.let { PosterAudioBadges(it, Modifier.align(Alignment.TopEnd)) }
+    }
 }
