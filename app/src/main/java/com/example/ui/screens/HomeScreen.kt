@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.PosterAudioBadges
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -408,6 +410,8 @@ fun HomeScreen(
                                             )
                                         )
                                 )
+
+                                PosterAudioBadges(heroMovie, Modifier.align(Alignment.TopEnd))
 
                                 Column(
                                     modifier = Modifier
@@ -1215,6 +1219,7 @@ fun AllCatalogScreen(
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
+                                        PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd), compact = true)
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopStart)
@@ -1368,6 +1373,7 @@ fun AllCatalogScreen(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
+                            PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd), compact = true)
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
