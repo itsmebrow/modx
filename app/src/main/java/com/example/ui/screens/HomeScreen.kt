@@ -447,10 +447,6 @@ fun HomeScreen(
                                         Button(
                                             onClick = {
                                                 viewModel.selectSubject(heroMovie)
-                                                if (!heroMovie.isTvShow) {
-                                                    if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) viewModel.showSupportDialog = true
-                                                    else viewModel.selectMovieDirect()
-                                                }
                                             },
                                             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                                             modifier = Modifier.weight(1f).height(44.dp),
