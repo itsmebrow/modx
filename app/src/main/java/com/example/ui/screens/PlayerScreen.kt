@@ -2719,7 +2719,7 @@ fun PlayerScreen(
                                     else -> emptyList()
                                 }
                                 
-                                val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle" -> 1; else -> 2 }
+                                val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle", "quality" -> 1; else -> 2 }
                                 val chunked = itemsList.chunked(cols)
                                 Column(
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -4471,7 +4471,7 @@ fun PlayerScreen(
                                         else -> emptyList()
                                     }
                             
-                            val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle" -> 1; else -> 2 }
+                            val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle", "quality" -> 1; else -> 2 }
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
