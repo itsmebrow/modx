@@ -80,6 +80,9 @@ import androidx.compose.ui.draw.rotate
 @Composable
 fun DetailScreen(viewModel: MovieViewModel) {
     val subject = viewModel.selectedSubject ?: return
+    val displayTitle = subject.englishTitle?.takeIf { it.isNotBlank() } ?: subject.name
+    val displayDescription = subject.englishDescription?.takeIf { it.isNotBlank() } ?: subject.description
+    val displayGenres = subject.genres.map(::englishDetailLabel).distinct()
     val isFav by viewModel.isFavoriteFlow(subject.id).collectAsState(false)
     val historyEntries by viewModel.historyList.collectAsState()
     val episodeProgress = remember(historyEntries, subject.id, viewModel.originalSubjectDetail?.id) {
@@ -163,7 +166,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = subject.name,
+                                text = displayTitle,
                                 color = Color.White,
                                 fontSize = 24.sp,
                                 lineHeight = 29.sp,
@@ -191,7 +194,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 }
                             }
                             if (subject.genres.isNotEmpty()) {
-                                Text(subject.genres.filter { it.isNotBlank() }.distinct().joinToString("  ·  "),
+                                Text(displayGenres.filter { it.isNotBlank() }.joinToString("  ·  "),
                                     color = Color(0xFFB5B5B5), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
 
@@ -247,7 +250,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                             Spacer(Modifier.width(10.dp))
                                             Column(Modifier.weight(1f)) {
                                                 Text("Audio", color = TextSecondary, fontSize = 10.sp)
-                                                Text(viewModel.selectedResource?.name ?: subject.originalLanguage ?: subject.dubs.firstOrNull() ?: "Select audio",
+                                                Text(englishDetailLabel(viewModel.selectedResource?.name ?: subject.originalLanguage ?: subject.dubs.firstOrNull() ?: "Select audio"),
                                                     color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                                             }
                                             if (audioOptions.isNotEmpty()) Icon(Icons.Filled.ArrowDropDown, contentDescription = "Select audio", tint = Color.White)
@@ -256,7 +259,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                     DropdownMenu(expanded = audioMenu, onDismissRequest = { audioMenu = false }) {
                                         audioOptions.forEach { option ->
                                             DropdownMenuItem(
-                                                text = { Text(option.name) },
+                                                text = { Text(englishDetailLabel(option.name)) },
                                                 trailingIcon = {
                                                     if (option.resourceId == viewModel.selectedResource?.resourceId)
                                                         Icon(Icons.Filled.Check, contentDescription = "Selected")
@@ -273,10 +276,10 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 }
                             }
 
-                            if (subject.description.isNotBlank()) {
+                            if (displayDescription.isNotBlank()) {
                                 var expanded by rememberSaveable(subject.id) { mutableStateOf(false) }
-                                var canExpand by remember(subject.id, subject.description) { mutableStateOf(false) }
-                                Text(subject.description, color = Color(0xFFBDBDBD), fontSize = 13.sp,
+                                var canExpand by remember(subject.id, displayDescription) { mutableStateOf(false) }
+                                Text(displayDescription, color = Color(0xFFBDBDBD), fontSize = 13.sp,
                                     lineHeight = 20.sp, maxLines = if (expanded) Int.MAX_VALUE else 3,
                                     overflow = TextOverflow.Ellipsis,
                                     onTextLayout = { if (!expanded) canExpand = it.hasVisualOverflow })
@@ -485,4 +488,21 @@ internal fun filterDetailRecommendations(subject: MovieSubject, original: MovieS
     val keys = related.map { titleKey(it.name) }.filter { it.isNotBlank() }.toSet()
     return items.filter { it.id !in ids && titleKey(it.name) !in keys }
         .distinctBy { titleKey(it.name).ifBlank { it.id } + "|" + it.year.orEmpty() }
+}
+
+private fun englishDetailLabel(value: String): String {
+    val labels = mapOf(
+        "বাংলা" to "Bengali", "বাংলা ডাব" to "Bengali Dub", "বাংলা ডাবিং" to "Bengali Dub",
+        "হিন্দি" to "Hindi", "হিন্দি ডাব" to "Hindi Dub", "ইংরেজি" to "English",
+        "তামিল" to "Tamil", "তেলুগু" to "Telugu", "কোরিয়ান" to "Korean",
+        "জাপানি" to "Japanese", "চীনা" to "Chinese", "মূল ভাষা" to "Original",
+        "অ্যাকশন" to "Action", "একশন" to "Action", "ড্রামা" to "Drama", "নাটক" to "Drama",
+        "থ্রিলার" to "Thriller", "রহস্য" to "Mystery", "কমেডি" to "Comedy", "হাস্যরস" to "Comedy",
+        "রোমান্স" to "Romance", "ভৌতিক" to "Horror", "হরর" to "Horror",
+        "অ্যানিমেশন" to "Animation", "অ্যানিমে" to "Anime", "অ্যাডভেঞ্চার" to "Adventure",
+        "অপরাধ" to "Crime", "পারিবারিক" to "Family", "ফ্যান্টাসি" to "Fantasy",
+        "বিজ্ঞান কল্পকাহিনী" to "Science Fiction", "ডকুমেন্টারি" to "Documentary",
+        "ইতিহাস" to "History", "যুদ্ধ" to "War", "সঙ্গীত" to "Music"
+    )
+    return labels[value.trim()] ?: value
 }
