@@ -2548,7 +2548,8 @@ fun PlayerScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
                                     text = when (activeSheet) {
                                         "player_settings" -> "Playback Settings"
                                         "language" -> "Select language"
@@ -2559,17 +2560,17 @@ fun PlayerScreen(
                                         "episodes" -> "All episodes"
                                         else -> ""
                                     },
-                                    fontSize = 16.sp,
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFE2E8F0)
+                                    color = Color.White
                                 )
                                 IconButton(onClick = { activeSheet = null }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
+                                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFFAAAAAA))
                                 }
                             }
                             
                             HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 12.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                                 color = Color.Gray.copy(alpha = 0.2f)
                             )
                             
@@ -2582,8 +2583,10 @@ fun PlayerScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF202020))
                                             .clickable { castButtonRef?.performClick() }
-                                            .padding(vertical = 12.dp),
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
@@ -2599,7 +2602,7 @@ fun PlayerScreen(
                                         }
                                         Text(
                                             text = if (isCastConnected) "Connected (Playing on TV)" else "Not connected",
-                                            color = if (isCastConnected) Color(0xFF10B981) else CinematicRed,
+                                            color = if (isCastConnected) Color(0xFF10B981) else Color(0xFFAAAAAA),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -2610,8 +2613,10 @@ fun PlayerScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF202020))
                                             .clickable { activeSheet = "language" }
-                                            .padding(vertical = 12.dp),
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
@@ -2620,7 +2625,7 @@ fun PlayerScreen(
                                             Spacer(modifier = Modifier.width(16.dp))
                                             Text(if (viewModel.isAniFam) "Audio / Track" else "Audio Dub Language", color = Color.White, fontSize = 14.sp)
                                         }
-                                        Text(currentDub, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text(currentDub, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
 
                                     // 2. Subtitles
@@ -2628,8 +2633,10 @@ fun PlayerScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF202020))
                                             .clickable { activeSheet = "subtitle" }
-                                            .padding(vertical = 12.dp),
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
@@ -2638,15 +2645,17 @@ fun PlayerScreen(
                                             Spacer(modifier = Modifier.width(16.dp))
                                             Text("Subtitles", color = Color.White, fontSize = 14.sp)
                                         }
-                                        Text(currentSub, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text(currentSub, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
 
                                     // 3. Playback Speed
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF202020))
                                             .clickable { activeSheet = "speed" }
-                                            .padding(vertical = 12.dp),
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
@@ -2655,7 +2664,7 @@ fun PlayerScreen(
                                             Spacer(modifier = Modifier.width(16.dp))
                                             Text("Playback Speed", color = Color.White, fontSize = 14.sp)
                                         }
-                                        Text("${selectedSpeed}x", color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text("${selectedSpeed}x", color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
 
                                     // 4. Video Quality
@@ -2663,8 +2672,10 @@ fun PlayerScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF202020))
                                             .clickable { activeSheet = "quality" }
-                                            .padding(vertical = 12.dp),
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
@@ -2673,7 +2684,7 @@ fun PlayerScreen(
                                             Spacer(modifier = Modifier.width(16.dp))
                                             Text("Video Quality", color = Color.White, fontSize = 14.sp)
                                         }
-                                        Text(currentQuality, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text(currentQuality, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
 
                                     // 5. Episodes List
@@ -2681,8 +2692,10 @@ fun PlayerScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color(0xFF202020))
                                                 .clickable { activeSheet = "episodes" }
-                                                .padding(vertical = 12.dp),
+                                                .padding(horizontal = 12.dp, vertical = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
@@ -2697,16 +2710,16 @@ fun PlayerScreen(
                                 }
                             } else {
                                 val itemsList = when (activeSheet) {
-                                    "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }
+                                    "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }.distinctBy { it.resourceId }
                                     "season" -> viewModel.seasonsList
-                                    "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }
-                                    "quality" -> playInfo.streamList
+                                    "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }.filter { it.isNotBlank() }.distinct()
+                                    "quality" -> playInfo.streamList.filter { it.quality.isNotBlank() }.distinctBy { it.quality }
                                     "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
                                     "episodes" -> viewModel.episodesList
                                     else -> emptyList()
                                 }
                                 
-                                val cols = if (activeSheet == "episodes") 4 else 2
+                                val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle" -> 1; else -> 2 }
                                 val chunked = itemsList.chunked(cols)
                                 Column(
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2782,9 +2795,9 @@ fun PlayerScreen(
                                                         activeSheet = null
                                                     },
                                                     colors = ButtonDefaults.buttonColors(
-                                                        containerColor = if (isSelected) Color(0xFF115E59) else Color(0xFF2D2D30)
+                                                        containerColor = if (isSelected) Color.White else Color(0xFF222222)
                                                     ),
-                                                    shape = RoundedCornerShape(8.dp),
+                                                    shape = RoundedCornerShape(12.dp),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .height(48.dp)
@@ -2793,16 +2806,17 @@ fun PlayerScreen(
                                                         text = when (activeSheet) {
                                                             "language" -> (item as com.example.data.model.ResourceDetector).name
                                                             "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
-                                                            "subtitle" -> item as String
+                                                            "subtitle" -> if (item == "None") "Off" else item as String
                                                             "quality" -> (item as com.example.data.model.StreamItem).quality
                                                             "speed" -> item as String
                                                             "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
                                                             else -> ""
                                                         },
-                                                        color = if (isSelected) Color(0xFF2DD4BF) else Color.White,
+                                                        color = if (isSelected) Color.Black else Color.White,
                                                         fontSize = 13.sp,
-                                                        fontWeight = FontWeight.Medium
-                                                    )
+                                                        fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(18.dp))
+                                }
                                                 }
                                             }
                                             if (rowItems.size < cols) {
@@ -4078,9 +4092,9 @@ fun PlayerScreen(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight()
-                            .width(360.dp)
+                            .widthIn(max = 380.dp).fillMaxWidth(0.48f)
                             .clickable(enabled = false) {},
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF141418)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF121212)),
                         shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
                     ) {
                         Column(
@@ -4139,14 +4153,14 @@ fun PlayerScreen(
                                         val isSel = viewModel.selectedSeason == seasonNum
                                         Surface(
                                             shape = RoundedCornerShape(16.dp),
-                                            color = if (isSel) CinematicRed else Color(0xFF222228),
+                                            color = if (isSel) Color.White else Color(0xFF252525),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(16.dp))
                                                 .clickable { viewModel.loadEpisodesForSeason(seasonNum) }
                                         ) {
                                             Text(
                                                 text = "Season $seasonNum",
-                                                color = Color.White,
+                                                color = if (isSel) Color.Black else Color.White,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -4176,8 +4190,8 @@ fun PlayerScreen(
                                     } == true
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isCurrent) Color(0xFF222228) else Color(0xFF19191D),
-                                        border = if (isCurrent) BorderStroke(1.5.dp, CinematicRed) else null,
+                                        color = if (isCurrent) Color(0xFF252525) else Color(0xFF1C1C1C),
+                                        border = if (isCurrent) BorderStroke(1.5.dp, Color.White) else null,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(10.dp))
@@ -4229,7 +4243,7 @@ fun PlayerScreen(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = "Episode ${ep.episodeNumber}",
-                                                    color = if (isCurrent) CinematicRed else AccentAmber,
+                                                    color = if (isCurrent) Color.White else TextSecondary,
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold
                                                 )
@@ -4249,7 +4263,7 @@ fun PlayerScreen(
                                                 Icon(
                                                     imageVector = Icons.Filled.PlayCircleFilled,
                                                     contentDescription = "Playing",
-                                                    tint = CinematicRed,
+                                                    tint = Color.White,
                                                     modifier = Modifier.size(24.dp)
                                                 )
                                             }
@@ -4265,10 +4279,10 @@ fun PlayerScreen(
                     modifier = Modifier
                         .align(if (isPlayerSheet) Alignment.Center else Alignment.BottomCenter)
                         .padding(if (isPlayerSheet) 24.dp else 0.dp)
-                        .fillMaxWidth(if (isPlayerSheet) 0.6f else 1f)
+                        .widthIn(max = 480.dp).fillMaxWidth(if (isPlayerSheet) 0.72f else 1f)
                         .fillMaxHeight(if (isPlayerSheet) 0.85f else 0.6f)
                         .clickable(enabled = false) {}, // prevent click-through
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E20)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF121212)),
                     shape = if (isPlayerSheet) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
                 ) {
                     Column(
@@ -4283,7 +4297,8 @@ fun PlayerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
                                 text = when (activeSheet) {
                                     "player_settings" -> "Playback Settings"
                                     "language" -> "Select language"
@@ -4294,27 +4309,29 @@ fun PlayerScreen(
                                     "episodes" -> "All episodes"
                                     else -> ""
                                 },
-                                fontSize = 16.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE2E8F0)
+                                color = Color.White
                             )
                             IconButton(onClick = { activeSheet = null }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
+                                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFFAAAAAA))
                             }
                         }
                         
                         if (activeSheet == "player_settings") {
                             Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 // 0. Cast to TV
                                 var castButton2 by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.mediarouter.app.MediaRouteButton?>(null) }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF202020))
                                         .clickable { castButton2?.performClick() }
-                                        .padding(vertical = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -4336,7 +4353,7 @@ fun PlayerScreen(
                                     }
                                     Text(
                                         text = if (isCastConnected) "Connected (Playing on TV)" else "Not connected",
-                                        color = if (isCastConnected) Color(0xFF10B981) else CinematicRed,
+                                        color = if (isCastConnected) Color(0xFF10B981) else Color(0xFFAAAAAA),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -4347,8 +4364,10 @@ fun PlayerScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF202020))
                                         .clickable { activeSheet = "language" }
-                                        .padding(vertical = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -4357,7 +4376,7 @@ fun PlayerScreen(
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text(if (viewModel.isAniFam) "Audio / Track" else "Audio Dub Language", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text(currentDub, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(currentDub, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
 
                                 // 2. Subtitles
@@ -4365,8 +4384,10 @@ fun PlayerScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF202020))
                                         .clickable { activeSheet = "subtitle" }
-                                        .padding(vertical = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -4375,15 +4396,17 @@ fun PlayerScreen(
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Subtitles", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text(currentSub, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(currentSub, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
 
                                 // 3. Playback Speed
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF202020))
                                         .clickable { activeSheet = "speed" }
-                                        .padding(vertical = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -4392,7 +4415,7 @@ fun PlayerScreen(
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Playback Speed", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text("${selectedSpeed}x", color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("${selectedSpeed}x", color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
 
                                 // 4. Quality Resolution
@@ -4400,8 +4423,10 @@ fun PlayerScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF202020))
                                         .clickable { activeSheet = "quality" }
-                                        .padding(vertical = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -4410,7 +4435,7 @@ fun PlayerScreen(
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Video Quality", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text(currentQuality, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(currentQuality, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
 
                                 // 5. Episodes List (if TV Show)
@@ -4418,8 +4443,10 @@ fun PlayerScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF202020))
                                             .clickable { activeSheet = "episodes" }
-                                            .padding(vertical = 12.dp),
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
@@ -4435,16 +4462,16 @@ fun PlayerScreen(
                         } else {
                             // Scrollable Option Grid list (2-column or 4-column depending on sheet type)
                             val itemsList = when (activeSheet) {
-                                        "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }
+                                        "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }.distinctBy { it.resourceId }
                                         "season" -> viewModel.seasonsList
-                                        "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }
-                                        "quality" -> playInfo.streamList
+                                        "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }.filter { it.isNotBlank() }.distinct()
+                                        "quality" -> playInfo.streamList.filter { it.quality.isNotBlank() }.distinctBy { it.quality }
                                         "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
                                         "episodes" -> viewModel.episodesList
                                         else -> emptyList()
                                     }
                             
-                            val cols = if (activeSheet == "episodes") 4 else 2
+                            val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle" -> 1; else -> 2 }
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
@@ -4521,9 +4548,9 @@ fun PlayerScreen(
                                                 activeSheet = null
                                             },
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (isSelected) Color(0xFF115E59) else Color(0xFF2D2D30)
+                                                containerColor = if (isSelected) Color.White else Color(0xFF222222)
                                             ),
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(12.dp),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(48.dp)
@@ -4532,16 +4559,17 @@ fun PlayerScreen(
                                                 text = when (activeSheet) {
                                                     "language" -> (item as com.example.data.model.ResourceDetector).name
                                                     "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
-                                                    "subtitle" -> item as String
+                                                    "subtitle" -> if (item == "None") "Off" else item as String
                                                     "quality" -> (item as com.example.data.model.StreamItem).quality
                                                     "speed" -> item as String
                                                     "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
                                                     else -> ""
                                                 },
-                                                color = if (isSelected) Color(0xFF2DD4BF) else Color.White,
+                                                color = if (isSelected) Color.Black else Color.White,
                                                 fontSize = 13.sp,
-                                                fontWeight = FontWeight.Medium
-                                            )
+                                                fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (isSelected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(18.dp))
+                            }
                                         }
                                     }
                                     // Handle odd elements padding
@@ -5825,7 +5853,7 @@ fun OfflinePlayerScreen(
                         .fillMaxWidth(if (isOfflineFullscreen) 0.6f else 1f)
                         .fillMaxHeight(if (isOfflineFullscreen) 0.85f else 0.6f)
                         .clickable(enabled = false) {},
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E20)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF121212)),
                     shape = if (isOfflineFullscreen) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
                 ) {
                     Column(
@@ -5847,17 +5875,17 @@ fun OfflinePlayerScreen(
                                     "speed" -> "Playback speed"
                                     else -> ""
                                 },
-                                fontSize = 16.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFE2E8F0)
+                                color = Color.White
                             )
                             IconButton(onClick = { activeOfflineSheet = null }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
+                                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFFAAAAAA))
                             }
                         }
 
                         HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                             color = Color.Gray.copy(alpha = 0.2f)
                         )
 
@@ -5871,8 +5899,10 @@ fun OfflinePlayerScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF202020))
                                         .clickable { activeOfflineSheet = "subtitle" }
-                                        .padding(vertical = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -5881,15 +5911,17 @@ fun OfflinePlayerScreen(
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Subtitles", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text(currentSubText, color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(currentSubText, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
 
                                 // 2. Playback Speed
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF202020))
                                         .clickable { activeOfflineSheet = "speed" }
-                                        .padding(vertical = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -5898,12 +5930,12 @@ fun OfflinePlayerScreen(
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Text("Playback Speed", color = Color.White, fontSize = 14.sp)
                                     }
-                                    Text("${selectedOfflineSpeed}x", color = CinematicRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("${selectedOfflineSpeed}x", color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         } else if (activeOfflineSheet == "subtitle") {
                             val subtitleOptions = listOf<Pair<java.io.File?, String>>(Pair(null, "None")) + localSubtitles.map { Pair(it.first, it.second) }
-                            val chunked = subtitleOptions.chunked(2)
+                            val chunked = subtitleOptions.chunked(1)
                             LazyColumn(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
@@ -5923,26 +5955,25 @@ fun OfflinePlayerScreen(
                                                     activeOfflineSheet = null
                                                 },
                                                 colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (isSelected) Color(0xFF115E59) else Color(0xFF2D2D30)
+                                                    containerColor = if (isSelected) Color.White else Color(0xFF222222)
                                                 ),
-                                                shape = RoundedCornerShape(8.dp),
+                                                shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(48.dp)
                                             ) {
-                                                Text(
-                                                    text = subItem.second,
-                                                    color = if (isSelected) Color(0xFF2DD4BF) else Color.White,
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Text(
+                                                    text = if (subItem.first == null) "Off" else subItem.second,
+                                                    color = if (isSelected) Color.Black else Color.White,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(18.dp))
+                                                }
                                             }
                                         }
-                                        if (rowItems.size == 1) {
-                                            Spacer(modifier = Modifier.weight(1f))
-                                        }
+                                        
                                     }
                                 }
                             }
@@ -5977,19 +6008,21 @@ fun OfflinePlayerScreen(
                                                     activeOfflineSheet = null
                                                 },
                                                 colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (isSelected) Color(0xFF115E59) else Color(0xFF2D2D30)
+                                                    containerColor = if (isSelected) Color.White else Color(0xFF222222)
                                                 ),
-                                                shape = RoundedCornerShape(8.dp),
+                                                shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(48.dp)
                                             ) {
-                                                Text(
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Text(
                                                     text = item,
-                                                    color = if (isSelected) Color(0xFF2DD4BF) else Color.White,
+                                                    color = if (isSelected) Color.Black else Color.White,
                                                     fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Medium
-                                                )
+                                                    fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(18.dp))
+                                                }
                                             }
                                         }
                                         if (rowItems.size == 1) {
