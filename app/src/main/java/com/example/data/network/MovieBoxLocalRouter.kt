@@ -3049,7 +3049,7 @@ class MovieBoxLocalRouter(private val context: Context) {
         var isDirectMovies = true
 
         for (row in items) {
-            if (row.containsKey("list") || row.containsKey("items") || row.containsKey("subjects") || row.containsKey("movieList") || row.containsKey("customData") || row.containsKey("banner") || row.containsKey("rankingListData")) {
+            if (row.containsKey("list") || row.containsKey("items") || row.containsKey("subjects") || row.containsKey("movieList") || row.containsKey("customData") || row.containsKey("banner") || row.containsKey("rankingListData") || row.containsKey("filters") || row.containsKey("postData")) {
                 isDirectMovies = false
 
                 break
@@ -3094,7 +3094,7 @@ class MovieBoxLocalRouter(private val context: Context) {
             var detectedShape = "PORTRAIT"
 
             val isFilterRow = rowType.contains("FILTER", ignoreCase = true) ||
-                (titleStr.equals("Categories", ignoreCase = true) && row["filters"] is List<*>)
+                (row["filters"] is List<*> && (row["filters"] as List<*>).isNotEmpty())
             val isStarRow = rowType.contains("STAR", ignoreCase = true) ||
                 rowType.contains("ACTOR", ignoreCase = true) ||
                 rowType.contains("STAFF", ignoreCase = true) ||
