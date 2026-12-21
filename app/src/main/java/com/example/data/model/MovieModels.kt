@@ -425,7 +425,7 @@ class MovieSubjectAdapter {
                     if (episodeListRaw is List<*>) {
                         for (ep in episodeListRaw) {
                             if (ep is Map<*, *>) {
-                                val epNum = (ep["episode"] ?: ep["episodeNumber"] ?: ep["ep"] ?: 1).toString().toDoubleOrNull()?.toInt() ?: 1
+                                val epNum = (ep["episode"] ?: ep["episodeNumber"] ?: ep["ep"] ?: ep["number"] ?: ep["epNo"])?.toString()?.toDoubleOrNull()?.toInt() ?: 0
                                 val epTitle = (ep["title"] ?: ep["name"] ?: "Episode $epNum").toString()
                                 val epDuration = (ep["duration"] ?: ep["runtime"] ?: "").toString()
                                 val epStill = (ep["stillPath"] ?: ep["poster"] ?: "").toString()
@@ -457,7 +457,7 @@ class MovieSubjectAdapter {
                         key to count
                     }?.toMap() ?: emptyMap()
                     resEpCounts.putAll(existingCounts)
-                    val explicitCount = listOf("episodeCount", "epNum", "totalEpisodes", "totalEpisode", "episodeNum")
+                    val explicitCount = listOf("episodeCount", "epNum", "totalEpisodes", "totalEpisode", "episodeNum", "maxEpisode", "allEp")
                         .mapNotNull { key -> s[key]?.toString()?.toDoubleOrNull()?.toInt() }
                         .maxOrNull() ?: 0
                     val count = maxOf(explicitCount, resEpCounts.values.maxOrNull() ?: 0).coerceIn(0, 10000)
@@ -465,6 +465,21 @@ class MovieSubjectAdapter {
                     val merged = if (count > known.size) (1..count).map { ep -> known[ep] ?: EpisodeInfo(ep, "Episode $ep") } + known.values.filter { it.episode > count }
                         else known.values.toList()
                     seasonList.add(SeasonInfo(season = seasonNum, episodeList = merged.sortedBy { it.episode }, resolutions = resList, resolutionEpCounts = resEpCounts))
+                }
+            }
+        }
+
+        // Use an explicit top-level episode count only for a single season.
+        if (isTvShow && seasonList.size <= 1 && totalSeasons <= 1) {
+            val declared = listOfNotNull(resource, item, map).flatMap { source ->
+                listOf("episodeCount", "totalEpisodes", "totalEpisode", "epNum").mapNotNull { key -> source[key]?.toString()?.toDoubleOrNull()?.toInt() }
+            }.maxOrNull()?.coerceIn(0, 10000) ?: 0
+            val old = seasonList.firstOrNull() ?: SeasonInfo(1)
+            if (declared > old.episodeList.size) {
+                val known = old.episodeList.associateBy { it.episode }
+                if (known.keys.all { it in 1..declared }) {
+                    seasonList.clear()
+                    seasonList.add(old.copy(episodeList = (1..declared).map { known[it] ?: EpisodeInfo(it, "Episode $it") }))
                 }
             }
         }
