@@ -1862,7 +1862,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                 }
                             }
 
-                            // Center Controls: Rewind 10s, Large Play/Pause, Forward 10s
+                            // CineFlix fullscreen center play/pause
                             Row(
                                 modifier = Modifier
                                     .align(Alignment.Center)
@@ -1870,33 +1870,12 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(48.dp)
                             ) {
-                                // -10s
-                                Box(
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.45f))
-                                        .clickable {
-                                            val target = (exoPlayer.currentPosition - 10000L).coerceAtLeast(0L)
-                                            exoPlayer.seekTo(target)
-                                            currentProgressMs = target
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Replay10,
-                                        contentDescription = "Rewind 10s",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                }
-
                                 // Center Play / Pause (Large)
                                 Box(
                                     modifier = Modifier
                                         .size(68.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.28f))
+                                        .background(Color.Black.copy(alpha = 0.55f))
                                         .clickable {
                                             if (exoPlayer.isPlaying) {
                                                 exoPlayer.pause()
@@ -1916,32 +1895,13 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     )
                                 }
 
-                                // +10s
-                                Box(
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.45f))
-                                        .clickable {
-                                            val target = (exoPlayer.currentPosition + 10000L).coerceAtMost(durationMs)
-                                            exoPlayer.seekTo(target)
-                                            currentProgressMs = target
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Forward10,
-                                        contentDescription = "Forward 10s",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                }
+
                             }
 
                             // Center Buffering Spinner
                             if (streamUrl.isEmpty() || isBuffering || viewModel.isPlaybackLoading) {
                                 CircularProgressIndicator(
-                                    color = CinematicRed,
+                                    color = Color.White,
                                     modifier = Modifier
                                         .align(Alignment.Center)
                                         .size(52.dp)
@@ -1989,7 +1949,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         Icon(
                                             imageVector = Icons.Filled.SkipNext,
                                             contentDescription = "Next Episode",
-                                            tint = CinematicRed,
+                                            tint = Color.White,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -2095,6 +2055,14 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         onClick = { activeSheet = "language" }
                                     )
 
+                                    // 5. Video Quality
+                                    val qName = viewModel.selectedStream?.quality?.takeIf { it.isNotEmpty() } ?: "Auto"
+                                    FullscreenQuickActionButton(
+                                        badge = if (qName.contains("1080") || qName.contains("4k", ignoreCase = true)) "HD" else "SD",
+                                        label = qName,
+                                        onClick = { activeSheet = "quality" }
+                                    )
+
                                     // 2. Subtitle
                                     val subLabel = viewModel.selectedSubtitle?.language?.take(6) ?: "None"
                                     FullscreenQuickActionButton(
@@ -2124,14 +2092,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                 )
                                             }
                                         }
-                                    )
-
-                                    // 5. Video Quality
-                                    val qName = viewModel.selectedStream?.quality?.takeIf { it.isNotEmpty() } ?: "Auto"
-                                    FullscreenQuickActionButton(
-                                        badge = if (qName.contains("1080") || qName.contains("4k", ignoreCase = true)) "HD" else "SD",
-                                        label = qName,
-                                        onClick = { activeSheet = "quality" }
                                     )
 
                                     // 6. Fit / Aspect Ratio
