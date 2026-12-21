@@ -113,11 +113,18 @@ fun HomeScreen(
     val categories by viewModel.activeCategories.collectAsState()
     val history by viewModel.historyList.collectAsState()
     var specialTab by rememberSaveable(viewModel.activeProvider) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(specialTab, viewModel.isMovieBox) {
+        // Migrate the formerly synthetic Movie tab to the provider-native feed.
+        if (viewModel.isMovieBox && specialTab == -101) {
+            specialTab = null
+            viewModel.loadCategoryList(2)
+        }
+    }
     var confirmAdult by remember { mutableStateOf(false) }
     val specialCache = remember(viewModel.activeProvider) { mutableStateMapOf<Int, CineflixCategoryPage>() }
     val displayCategories = remember(categories, viewModel.isMovieBox) {
         val ordered = if (viewModel.isMovieBox) listOf(
-            0 to "Home", -101 to "Movie", 5 to "Series", 8 to "Anime",
+            0 to "Home", 2 to "Movie", 5 to "Series", 8 to "Anime",
             -102 to "Drama", 15 to "Hindi", 22 to "Bangla", -103 to "Animation", 9 to "18+"
         ) else emptyList()
         (ordered + categories).distinctBy { it.first }
@@ -141,7 +148,8 @@ fun HomeScreen(
         val candidates = (categoryMovies + if (isHomeTab) emptyList() else shelves)
             .filter { it.id.isNotBlank() && it.id != "0" && it.itemType.uppercase() !in setOf("FILTER", "STAFF", "COLLECTION") }.distinctBy { it.id }
         val shelfIds = shelves.map { it.id }.toHashSet()
-        if (isHomeTab) candidates.filter { it.id !in shelfIds } else candidates
+        // Titles already shown in native shelves need not be repeated in the grid.
+        candidates.filter { it.id !in shelfIds }
     }
     LaunchedEffect(categories) {
         if (categories.isNotEmpty() && categories.none { it.first == viewModel.selectedCategoryTab }) {
@@ -523,7 +531,8 @@ fun HomeScreen(
             }
 
             // Category Content & Thematic Sections
-            if (isHomeTab || catalogMovies.isEmpty()) {
+            // Every native tab shows its own API sections, not only Home or empty grids.
+            if (isHomeTab || validSections.isNotEmpty()) {
                 val displayedSections = if (isHomeTab) homeSections else validSections
                 val sectionKeys = mutableMapOf<String, Int>()
                 displayedSections.forEachIndexed { index, section ->
@@ -533,7 +542,7 @@ fun HomeScreen(
                     item(key = "$baseKey:$occurrence") {
                         MovieBoxSectionRow(
                             section = section,
-                            index = if (isHomeTab) index + 1 else index,
+                            index = index + 1,
                             onSeeAll = { selectedCatalogSection = section },
                             onItemClick = { clicked ->
                                 val secShape = section.cardShape.uppercase()
@@ -546,7 +555,8 @@ fun HomeScreen(
                                         val label = clicked.name.trim()
                                         var chId = when (viewModel.selectedCategoryTab) {
                                             8 -> 1006
-                                            2, 5 -> 2
+                                            5 -> 2
+                                            2 -> 1
                                             else -> 1
                                         }
                                         val knownCountries = setOf("Japan", "United States", "United Kingdom", "France", "China", "Korea", "India")
@@ -602,7 +612,7 @@ fun HomeScreen(
 
             val singleList = catalogMovies
             if (singleList.isNotEmpty()) {
-                    if (isHomeTab) item(key = "explore_more") {
+                    if (isHomeTab || validSections.isNotEmpty()) item(key = "explore_more") {
                         Text("Explore More", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
                     }
                     val chunked = singleList.chunked(3)
@@ -718,7 +728,7 @@ fun HomeScreen(
                                 if (!selected) {
                                     when (cat.first) {
                                         9 -> confirmAdult = true
-                                        -101, -102, -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
+                                        -102, -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
                                         else -> {
                                             specialTab = null
                                             if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
@@ -906,6 +916,15 @@ private fun CineflixFilteredCategory(
     ObserveHomeChrome(listState, onChromeHidden)
     var state by remember(tab) { mutableStateOf(cached ?: CineflixCategoryPage(emptyList(), 1, true)) }
     var loading by remember(tab) { mutableStateOf(false) }
+    var selectedGenre by rememberSaveable(tab) { mutableStateOf<String?>(null) }
+    val availableGenres = remember(state.movies) {
+        state.movies.flatMap { it.genres }.map { it.trim() }.filter { it.isNotBlank() && !it.equals("All", true) && !it.equals("null", true) }
+            .distinctBy { it.lowercase(java.util.Locale.ROOT) }
+    }
+    val shownMovies = remember(state.movies, selectedGenre) {
+        val genre = selectedGenre
+        if (genre == null) state.movies else state.movies.filter { movie -> movie.genres.any { it.trim().equals(genre, true) } }
+    }
     val scope = rememberCoroutineScope()
     fun loadPage() {
         if (loading || !state.hasMore) return
@@ -931,11 +950,24 @@ private fun CineflixFilteredCategory(
         val info = listState.layoutInfo
         info.totalItemsCount == 0 || (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 4
     } }
-    LaunchedEffect(nearEnd, state.nextPage, state.hasMore, loading) {
-        if (nearEnd && !loading && state.hasMore) loadPage()
+    LaunchedEffect(nearEnd, state.nextPage, state.hasMore, loading, selectedGenre) {
+        if (selectedGenre == null && nearEnd && !loading && state.hasMore) loadPage()
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black), contentPadding = contentPadding) {
-        items(state.movies.chunked(3)) { row ->
+        if (availableGenres.isNotEmpty()) item(key = "api_genres") {
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
+                Text("Categories", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp))
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item(key = "all_genres") {
+                        FilterChip(selected = selectedGenre == null, onClick = { selectedGenre = null }, label = { Text("All") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
+                    }
+                    items(availableGenres, key = { it.lowercase(java.util.Locale.ROOT) }) { genre ->
+                        FilterChip(selected = selectedGenre == genre, onClick = { selectedGenre = genre }, label = { Text(genre) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
+                    }
+                }
+            }
+        }
+        items(shownMovies.chunked(3), key = { row -> "special:" + row.joinToString("|") { it.id } }) { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { movie ->
                     Box(Modifier.weight(1f)) {
@@ -943,6 +975,11 @@ private fun CineflixFilteredCategory(
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (!loading && selectedGenre != null && state.hasMore) item(key = "more_genre_titles") {
+            TextButton(onClick = { loadPage() }, modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                Text("Load more", color = Color.White)
             }
         }
         if (loading) item {
