@@ -4,6 +4,8 @@ import com.example.ui.components.PosterAudioBadges
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
@@ -97,6 +99,7 @@ fun HomeScreen(
         onDispose { latestChromeCallback(false) }
     }
     val trending by viewModel.trendingMovies.collectAsState()
+    var showNotifications by remember { mutableStateOf(false) }
     val categoryMovies by viewModel.categoryMovies.collectAsState()
     val categorySections by viewModel.categorySections.collectAsState()
     val favorites by viewModel.favoritesList.collectAsState()
@@ -221,6 +224,10 @@ fun HomeScreen(
         }
     }
 
+    if (showNotifications) {
+        CineflixNotificationDialog(onDismiss = { showNotifications = false })
+    }
+
     if (selectedCatalogSection != null) {
         AllCatalogScreen(
             section = selectedCatalogSection,
@@ -256,9 +263,12 @@ fun HomeScreen(
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = "Search", tint = TextSecondary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(7.dp))
-                    Text("Search movies & series", color = TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    RotatingTrendingSearchHint(trending, Modifier.weight(1f))
                 }
-                IconButton(onClick = onLiveTv, modifier = Modifier.size(42.dp)) {
+                IconButton(onClick = { showNotifications = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.NotificationsNone, contentDescription = "Notifications", tint = Color.White, modifier = Modifier.size(25.dp))
+                }
+                IconButton(onClick = onLiveTv, modifier = Modifier.size(38.dp)) {
                     Icon(Icons.Filled.LiveTv, contentDescription = "Live TV", tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             }
@@ -773,6 +783,75 @@ fun HomeScreen(
             onDismiss = { selectedStaffItem = null }
         )
     }
+}
+
+@Composable
+private fun RotatingTrendingSearchHint(trending: List<MovieSubject>, modifier: Modifier = Modifier) {
+    val titles = remember(trending) {
+        trending.asSequence()
+            .filter { !it.isTvShow && it.id.isNotBlank() && it.id != "0" && it.name.isNotBlank() && it.itemType.equals("SUBJECT", true) }
+            .map { it.name.trim() }
+            .distinct()
+            .take(20)
+            .toList()
+    }
+    var index by remember(titles) { mutableIntStateOf(0) }
+    LaunchedEffect(titles) {
+        while (titles.size > 1) {
+            kotlinx.coroutines.delay(3000)
+            index = (index + 1) % titles.size
+        }
+    }
+    Crossfade(
+        targetState = titles.getOrNull(index) ?: "Search movies & series",
+        modifier = modifier,
+        animationSpec = tween(240),
+        label = "Trending search hint"
+    ) { title ->
+        Text(title, color = TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun CineflixNotificationDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val alerts = remember {
+        runCatching {
+            val manager = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            manager.activeNotifications.sortedByDescending { it.postTime }
+        }.getOrDefault(emptyList())
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianCard,
+        title = { Text("Notifications", color = Color.White, fontWeight = FontWeight.Bold) },
+        text = {
+            if (alerts.isEmpty()) {
+                Text("No new notifications", color = TextSecondary)
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)) {
+                    items(alerts, key = { it.key }) { alert ->
+                        val notification = alert.notification
+                        val extras = notification.extras
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = notification.contentIntent != null) {
+                                    runCatching { notification.contentIntent?.send() }
+                                    onDismiss()
+                                }.padding(vertical = 12.dp, horizontal = 4.dp)
+                        ) {
+                            Text(extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString().orEmpty(),
+                                color = TextSecondary, fontSize = 13.sp)
+                        }
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = Color.White) } }
+    )
 }
 
 // Vertical drag and fling share the same visibility state. Horizontal hero/tab
