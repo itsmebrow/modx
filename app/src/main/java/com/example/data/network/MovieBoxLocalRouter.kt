@@ -1251,6 +1251,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                         val mapped = mapItem(data) ?: data
 
                         val mutableMapped = mapped.toMutableMap()
+                        mutableMapped["productionCountries"] = (com.example.data.model.readProductionCountries(data) + com.example.data.model.readProductionCountries(mapped)).distinct()
 
                         // Cast mapping
 
@@ -2828,7 +2829,9 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                     }
 
-                    if (categoryId != null) {
+                    if (categoryId == 28) {
+                        Pair(200, toJsonString(mapOf("code" to 0, "data" to mapOf("sections" to emptyList<Any>(), "list" to emptyList<Any>(), "items" to emptyList<Any>()))))
+                    } else if (categoryId != null) {
                         try {
                             val tabRegion = when (categoryId) {
                                 14 -> "PH"
@@ -3076,6 +3079,7 @@ class MovieBoxLocalRouter(private val context: Context) {
         for (row in items) {
             val title = row["title"] ?: row["name"] ?: "Section"
             val titleStr = (row["title"] ?: row["name"] ?: "Section").toString()
+            if (com.example.data.model.isNigeriaCatalogLabel(titleStr)) continue
             val rowType = (row["type"] ?: row["subjectType"] ?: "").toString()
 
             if (titleStr.contains("Join Us", ignoreCase = true) ||
@@ -3194,6 +3198,10 @@ class MovieBoxLocalRouter(private val context: Context) {
             var portraitCount = 0
 
             for ((idx, i) in inner.withIndex()) {
+                if (com.example.data.model.isNigeriaCatalogItem(i)) continue
+                val label = (i["title"] ?: i["name"] ?: i["label"])?.toString().orEmpty()
+                val link = (i["deepLink"] ?: i["url"])?.toString().orEmpty()
+                if (com.example.data.model.isNigeriaCatalogLabel(label) || link.contains("categoryType=28") || link.contains("tabId=28")) continue
                 val subjectMap = i["subject"] as? Map<String, Any?>
                 val imgObj = i["image"] ?: i["avatar"] ?: i["cover"] ?: i["poster"]
                 val imgUrl = when (imgObj) {
@@ -3393,6 +3401,7 @@ class MovieBoxLocalRouter(private val context: Context) {
     }
 
     private fun mapItem(item: Map<String, Any?>): Map<String, Any?>? {
+        if (com.example.data.model.isNigeriaCatalogItem(item)) return null
         val itemData = (item["subject"] as? Map<String, Any?>) ?: item
 
         val sid = (itemData["subjectId"] ?: itemData["id"] ?: "").toString()
@@ -3562,6 +3571,7 @@ class MovieBoxLocalRouter(private val context: Context) {
             "horizontalPoster" to optimalBackdrop,
 
             "genres" to genreList,
+            "productionCountries" to (com.example.data.model.readProductionCountries(itemData) + com.example.data.model.readProductionCountries(item)).distinct(),
 
             "originalPoster" to posterUrl,
 
