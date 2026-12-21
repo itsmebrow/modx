@@ -1,9 +1,20 @@
 package com.example.data.network
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.SystemClock
 import android.util.Log
 import com.example.data.preferences.PreferencesManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
@@ -26,6 +37,13 @@ enum class DohProviderOption(
     val url: String,
     val bootstrapIps: List<String>
 ) {
+    AUTO(
+        id = PreferencesManager.DOH_AUTO,
+        displayName = "Automatic (Recommended)",
+        subtitle = "Choose a fast, reliable encrypted DNS automatically",
+        url = "",
+        bootstrapIps = emptyList()
+    ),
     OFF(
         id = PreferencesManager.DOH_OFF,
         displayName = "Off (System DNS)",
@@ -84,47 +102,132 @@ enum class DohProviderOption(
 object AppDohDns : Dns {
     private const val TAG = "AppDohDns"
 
-    @Volatile
-    private var cacheDir: File? = null
-
-    @Volatile
-    private var activeProvider: DohProviderOption = DohProviderOption.CLOUDFLARE
-
-    @Volatile
-    private var customUrl: String = ""
-
-    @Volatile
-    private var cachedDoh: DnsOverHttps? = null
-
-    @Volatile
-    private var lastConfigKey: String = ""
-
+    private const val AUTO_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    private const val RETRY_INTERVAL_MS = 5 * 60 * 1000L
+    private val autoCandidates = listOf(DohProviderOption.CLOUDFLARE, DohProviderOption.GOOGLE)
+    private val testHosts = listOf("api6.aoneroom.com", "image.tmdb.org")
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val registeredPools = CopyOnWriteArrayList<ConnectionPool>()
+    private val _effectiveProvider = MutableStateFlow(DohProviderOption.CLOUDFLARE)
+    val effectiveProvider = _effectiveProvider.asStateFlow()
 
+    @Volatile private var appContext: Context? = null
+    @Volatile private var configuredProvider = DohProviderOption.AUTO
+    @Volatile private var activeProvider = DohProviderOption.CLOUDFLARE
+    @Volatile private var customUrl = ""
+    private val resolvers = mutableMapOf<String, DnsOverHttps>()
+    private var sharedCache: Cache? = null
+    private var autoJob: Job? = null
+    private var generation = 0
+    private var foreground = false
+    private var callback: ConnectivityManager.NetworkCallback? = null
+    private var lastNetworkKey = ""
+    private var lastAttemptElapsed = 0L
+
+    private fun autoPrefs() = appContext?.getSharedPreferences("cineflix_auto_dns", Context.MODE_PRIVATE)
+
+    @Synchronized
     fun init(context: Context) {
-        if (cacheDir == null) {
-            cacheDir = File(context.applicationContext.cacheDir, "dns_cache")
-        }
+        if (appContext == null) appContext = context.applicationContext
         reload(PreferencesManager(context.applicationContext))
     }
 
+    @Synchronized
     fun reload(prefs: PreferencesManager) {
-        val nextProvider = DohProviderOption.fromId(prefs.dohProvider)
+        val selected = DohProviderOption.fromId(prefs.dohProvider)
         val nextCustom = prefs.dohCustomUrl.trim()
-        val changed = nextProvider != activeProvider || nextCustom != customUrl
-        activeProvider = nextProvider
+        val changed = selected != configuredProvider || nextCustom != customUrl
+        configuredProvider = selected
         customUrl = nextCustom
         if (changed) {
-            synchronized(this) {
-                cachedDoh = null
-                lastConfigKey = ""
+            generation++
+            autoJob?.cancel()
+            autoJob = null
+            lastAttemptElapsed = 0L
+            resolvers.clear()
+        }
+        val cached = DohProviderOption.fromId(autoPrefs()?.getString("provider", null))
+        val next = if (selected == DohProviderOption.AUTO) cached.takeIf { it in autoCandidates } ?: DohProviderOption.CLOUDFLARE else selected
+        applyEffective(next, evictIdle = changed)
+        if (foreground && selected == DohProviderOption.AUTO) scheduleAutoCheck()
+    }
+
+    @Synchronized
+    private fun applyEffective(provider: DohProviderOption, evictIdle: Boolean = false) {
+        activeProvider = provider
+        _effectiveProvider.value = provider
+        if (evictIdle) registeredPools.forEach { pool -> runCatching { pool.evictAll() } }
+    }
+
+    private fun manager(): ConnectivityManager? =
+        appContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+
+    private fun networkKey(): String? {
+        return try {
+            val cm = manager() ?: return null
+            cm.activeNetwork?.toString()
+        } catch (_: Exception) { null }
+    }
+
+    @Synchronized
+    fun startAutoMonitoring() {
+        foreground = true
+        if (callback == null) {
+            val listener = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) { scheduleAutoCheck() }
+                override fun onLost(network: Network) { scheduleAutoCheck() }
             }
-            registeredPools.forEach { pool ->
-                try {
-                    pool.evictAll()
-                } catch (_: Exception) {}
+            try {
+                manager()?.registerDefaultNetworkCallback(listener)
+                callback = listener
+            } catch (_: Exception) { }
+        }
+        scheduleAutoCheck()
+    }
+
+    @Synchronized
+    fun stopAutoMonitoring() {
+        foreground = false
+        generation++
+        autoJob?.cancel()
+        autoJob = null
+        callback?.let { listener -> runCatching { manager()?.unregisterNetworkCallback(listener) } }
+        callback = null
+    }
+
+    @Synchronized
+    private fun scheduleAutoCheck() {
+        if (!foreground || configuredProvider != DohProviderOption.AUTO) return
+        val key = networkKey() ?: return
+        val saved = autoPrefs()
+        val now = System.currentTimeMillis()
+        val checkedAt = saved?.getLong("checked_at", 0L) ?: 0L
+        if (saved?.getString("network", "") == key && now - checkedAt in 0 until AUTO_INTERVAL_MS) return
+        val elapsed = SystemClock.elapsedRealtime()
+        if (key == lastNetworkKey && lastAttemptElapsed != 0L && elapsed - lastAttemptElapsed < RETRY_INTERVAL_MS) return
+        if (autoJob?.isActive == true && key == lastNetworkKey) return
+        autoJob?.cancel()
+        lastNetworkKey = key
+        val ticket = ++generation
+        autoJob = scope.launch {
+            delay(1200)
+            synchronized(this@AppDohDns) {
+                if (ticket != generation || !foreground || configuredProvider != DohProviderOption.AUTO) return@launch
+                lastAttemptElapsed = SystemClock.elapsedRealtime()
             }
-            Log.i(TAG, "DoH updated: ${nextProvider.displayName}")
+            val results = autoCandidates.map { provider ->
+                async { provider to benchmarkSingleDoh(provider.url, provider.bootstrapIps, testHosts) }
+            }.awaitAll().toMap()
+            synchronized(this@AppDohDns) {
+                if (ticket != generation || !foreground || configuredProvider != DohProviderOption.AUTO || networkKey() != key) return@launch
+                val best = results.filterValues { it != null }.minByOrNull { it.value!! }?.key ?: return@launch
+                val currentMs = results[activeProvider]
+                val bestMs = results[best]!!
+                // Avoid unnecessary changes for small latency differences.
+                val winner = if (currentMs != null && currentMs <= bestMs + 20) activeProvider else best
+                applyEffective(winner)
+                saved?.edit()?.putString("provider", winner.id)?.putString("network", key)?.putLong("checked_at", System.currentTimeMillis())?.apply()
+            }
         }
     }
 
@@ -134,68 +237,58 @@ object AppDohDns : Dns {
     }
 
     @Synchronized
-    private fun getActiveDoh(): DnsOverHttps? {
-        val provider = activeProvider
-        if (provider == DohProviderOption.OFF) return null
-
-        val targetUrl = if (provider == DohProviderOption.CUSTOM) {
-            customUrl.takeIf { it.startsWith("https://", ignoreCase = true) } ?: return null
-        } else {
-            provider.url
-        }
-
-        val configKey = "${provider.id}_$targetUrl"
-        cachedDoh?.let { existing ->
-            if (lastConfigKey == configKey) return existing
-        }
-
+    private fun resolver(provider: DohProviderOption): DnsOverHttps? {
+        if (provider == DohProviderOption.OFF || provider == DohProviderOption.AUTO) return null
+        val url = if (provider == DohProviderOption.CUSTOM) customUrl else provider.url
+        if (!url.startsWith("https://", true)) return null
+        val key = "${provider.id}_$url"
+        resolvers[key]?.let { return it }
         return try {
-            val dir = cacheDir ?: return null
-            if (!dir.exists()) dir.mkdirs()
-            val dnsCache = Cache(dir, 5L * 1024 * 1024)
-            val bootstrapClient = OkHttpClient.Builder()
-                .cache(dnsCache)
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
+            val context = appContext ?: return null
+            val cache = sharedCache ?: Cache(File(context.cacheDir, "dns_cache"), 5L * 1024 * 1024).also { sharedCache = it }
+            val client = OkHttpClient.Builder()
+                .cache(cache)
+                .connectTimeout(3, TimeUnit.SECONDS)
+                .readTimeout(3, TimeUnit.SECONDS)
+                .callTimeout(4, TimeUnit.SECONDS)
                 .build()
-
-            val builder = DnsOverHttps.Builder()
-                .client(bootstrapClient)
-                .url(targetUrl.toHttpUrl())
-
-            if (provider != DohProviderOption.CUSTOM && provider.bootstrapIps.isNotEmpty()) {
-                builder.bootstrapDnsHosts(provider.bootstrapIps.map { InetAddress.getByName(it) })
-            }
-
-            val doh = builder.build()
-            cachedDoh = doh
-            lastConfigKey = configKey
-            doh
+            val builder = DnsOverHttps.Builder().client(client).url(url.toHttpUrl())
+            if (provider.bootstrapIps.isNotEmpty()) builder.bootstrapDnsHosts(provider.bootstrapIps.map { InetAddress.getByName(it) })
+            builder.build().also { resolvers[key] = it }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to initialize DoH ($targetUrl): ${e.message}")
+            Log.w(TAG, "DNS initialization failed: ${provider.displayName}")
             null
         }
     }
 
     override fun lookup(hostname: String): List<InetAddress> {
-        val trimmed = hostname.trim()
-        if (isIpOrLocalHost(trimmed)) {
-            return Dns.SYSTEM.lookup(hostname)
-        }
-
-        val doh = getActiveDoh() ?: return Dns.SYSTEM.lookup(hostname)
-
-        return try {
-            doh.lookup(hostname)
+        if (isIpOrLocalHost(hostname.trim())) return Dns.SYSTEM.lookup(hostname)
+        val primary = activeProvider
+        val doh = resolver(primary) ?: return Dns.SYSTEM.lookup(hostname)
+        try {
+            return doh.lookup(hostname)
         } catch (e: Exception) {
-            if (e is UnknownHostException && e.message?.contains("NXDOMAIN", ignoreCase = true) == true) {
-                throw e
+            // An explicit negative DNS answer is not a network outage.
+            if (e is UnknownHostException && e.message?.contains("NXDOMAIN", ignoreCase = true) == true) throw e
+            if (configuredProvider == DohProviderOption.AUTO) {
+                val alternate = autoCandidates.firstOrNull { it != primary }
+                val backup = alternate?.let { resolver(it) }
+                if (alternate != null && backup != null) {
+                    try {
+                        val answer = backup.lookup(hostname)
+                        synchronized(this) {
+                            if (configuredProvider == DohProviderOption.AUTO && activeProvider == primary) {
+                                applyEffective(alternate)
+                                autoPrefs()?.edit()?.putString("provider", alternate.id)?.remove("checked_at")?.apply()
+                            }
+                        }
+                        return answer
+                    } catch (failure: Exception) {
+                        if (failure is UnknownHostException && failure.message?.contains("NXDOMAIN", true) == true) throw failure
+                    }
+                }
             }
-            try {
-                doh.lookup(hostname)
-            } catch (_: Exception) {
-                Dns.SYSTEM.lookup(hostname)
-            }
+            return Dns.SYSTEM.lookup(hostname)
         }
     }
 
@@ -212,52 +305,46 @@ object AppDohDns : Dns {
      * Returns a map of providerId -> latency in ms (null if unreachable/failed).
      */
     suspend fun benchmarkProviders(customUrlInput: String = ""): Map<String, Long?> = withContext(Dispatchers.IO) {
-        val testHost = "image.tmdb.org"
-        val results = DohProviderOption.entries.map { option ->
+        DohProviderOption.entries.filter { it != DohProviderOption.AUTO }.map { option ->
             async {
-                val latency: Long? = try {
+                val latency = try {
                     when (option) {
                         DohProviderOption.OFF -> {
                             val start = System.nanoTime()
-                            val res = Dns.SYSTEM.lookup(testHost)
-                            if (res.isEmpty()) null else ((System.nanoTime() - start) / 1_000_000L).coerceAtLeast(1L)
+                            val resolved = testHosts.all { Dns.SYSTEM.lookup(it).isNotEmpty() }
+                            if (resolved) ((System.nanoTime() - start) / 1_000_000L / testHosts.size).coerceAtLeast(1L) else null
                         }
-                        DohProviderOption.CUSTOM -> {
-                            val trimmed = customUrlInput.trim()
-                            if (!trimmed.startsWith("https://", ignoreCase = true)) {
-                                null
-                            } else {
-                                benchmarkSingleDoh(trimmed, emptyList(), testHost)
-                            }
-                        }
-                        else -> benchmarkSingleDoh(option.url, option.bootstrapIps, testHost)
+                        DohProviderOption.CUSTOM -> if (customUrlInput.startsWith("https://", true)) benchmarkSingleDoh(customUrlInput.trim(), emptyList(), testHosts) else null
+                        DohProviderOption.AUTO -> null
+                        else -> benchmarkSingleDoh(option.url, option.bootstrapIps, testHosts)
                     }
-                } catch (_: Exception) {
-                    null
-                }
+                } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 option.id to latency
             }
-        }.awaitAll()
-        results.toMap()
+        }.awaitAll().toMap()
     }
 
-    private fun benchmarkSingleDoh(url: String, bootstrapIps: List<String>, host: String): Long? {
-        val testClient = OkHttpClient.Builder()
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(4, TimeUnit.SECONDS)
+    private fun benchmarkSingleDoh(url: String, bootstrapIps: List<String>, hosts: List<String>): Long? {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(3, TimeUnit.SECONDS)
+            .callTimeout(4, TimeUnit.SECONDS)
             .build()
-        val builder = DnsOverHttps.Builder()
-            .client(testClient)
-            .url(url.toHttpUrl())
-        if (bootstrapIps.isNotEmpty()) {
-            builder.bootstrapDnsHosts(bootstrapIps.map { InetAddress.getByName(it) })
+        return try {
+            val builder = DnsOverHttps.Builder().client(client).url(url.toHttpUrl())
+            if (bootstrapIps.isNotEmpty()) builder.bootstrapDnsHosts(bootstrapIps.map { InetAddress.getByName(it) })
+            val doh = builder.build()
+            val times = hosts.map { host ->
+                val start = System.nanoTime()
+                if (doh.lookup(host).isEmpty()) return null
+                ((System.nanoTime() - start) / 1_000_000L).coerceAtLeast(1L)
+            }
+            times.average().toLong().coerceAtLeast(1L)
+        } catch (_: Exception) {
+            null
+        } finally {
+            client.connectionPool.evictAll()
+            client.dispatcher.executorService.shutdown()
         }
-        val doh = builder.build()
-        // Warm up TLS/HTTP2 connection, then time actual DNS query
-        doh.lookup("example.com")
-        val start = System.nanoTime()
-        val res = doh.lookup(host)
-        if (res.isEmpty()) return null
-        return ((System.nanoTime() - start) / 1_000_000L).coerceAtLeast(1L)
     }
 }
