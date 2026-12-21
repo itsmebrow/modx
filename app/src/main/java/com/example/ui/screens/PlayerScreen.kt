@@ -1788,9 +1788,9 @@ fun PlayerScreen(
                             }
                         }
                     } else if (isFullscreen) {
-                        // CineFlix fullscreen controls: logo, fit, cast, lock, transport and bottom actions
+                        // CineFlix fullscreen controls: title, fit, cast, lock, transport and bottom actions
                         Box(modifier = Modifier.fillMaxSize()) {
-                            // Top Bar: Back, CineFlix mark, and player actions
+                            // Top Bar: Back, Title + Episode Subtitle, and player actions
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1820,12 +1820,30 @@ fun PlayerScreen(
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Image(
-                                        painter = painterResource(id = R.drawable.cineflix_splash_mark),
-                                        contentDescription = "CineFlix logo",
-                                        modifier = Modifier.size(42.dp),
-                                        contentScale = ContentScale.Fit
-                                    )
+                                    Column {
+                                        Text(
+                                            text = subject.name,
+                                            color = Color.White,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val epSub = if (subject.isTvShow) {
+                                            viewModel.currentEpisode?.let { ep ->
+                                                "${ep.episodeNumber}. ${ep.title.ifEmpty { "E${ep.episodeNumber}" }}"
+                                            } ?: "Season ${viewModel.selectedSeason}"
+                                        } else null
+                                        if (epSub != null) {
+                                            Text(
+                                                text = epSub,
+                                                color = Color.White.copy(alpha = 0.7f),
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2073,8 +2091,8 @@ fun PlayerScreen(
                                     )
                                     val quality = viewModel.selectedStream?.quality?.takeIf { it.isNotBlank() } ?: "Auto"
                                     FullscreenQuickActionButton(
-                                        badge = if (quality.contains("1080") || quality.contains("4k", true)) "HD" else "Q",
-                                        label = quality,
+                                        icon = Icons.Filled.HighQuality,
+                                        label = "Quality: $quality",
                                         onClick = { activeSheet = "quality" }
                                     )
                                     FullscreenQuickActionButton(
@@ -2144,14 +2162,6 @@ fun PlayerScreen(
                                     Spacer(modifier = Modifier.size(36.dp))
                                 }
                                 
-                                Image(
-                                    painter = painterResource(id = R.drawable.cineflix_splash_mark),
-                                    contentDescription = "CineFlix logo",
-                                    modifier = Modifier.weight(1f).height(32.dp).padding(end = 8.dp),
-                                    alignment = Alignment.CenterStart,
-                                    contentScale = ContentScale.Fit
-                                )
-
                                 // Top Right Icons: Sync with host, Download, Settings
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (viewModel.isAniFam && viewModel.activeW2GRoom != null && !viewModel.isHostingW2G && viewModel.isGuestWatchingOnOwn) {
