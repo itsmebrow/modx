@@ -2713,7 +2713,7 @@ fun PlayerScreen(
                                     "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }.distinctBy { it.resourceId }
                                     "season" -> viewModel.seasonsList
                                     "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }.filter { it.isNotBlank() }.distinct()
-                                    "quality" -> playInfo.streamList.filter { it.quality.isNotBlank() }.distinctBy { it.quality }
+                                    "quality" -> playInfo.streamList.filter { it.url.isNotBlank() }
                                     "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
                                     "episodes" -> viewModel.episodesList
                                     else -> emptyList()
@@ -2735,7 +2735,7 @@ fun PlayerScreen(
                                                     "language" -> viewModel.selectedResource == item
                                                     "season" -> viewModel.selectedSeason == item
                                                     "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
-                                                    "quality" -> viewModel.selectedStream?.quality == (item as com.example.data.model.StreamItem).quality
+                                                    "quality" -> viewModel.selectedStream == item
                                                     "speed" -> {
                                                         val currentSpeed = exoPlayer.playbackParameters.speed
                                                         val itemSpeed = when (item as String) {
@@ -2798,6 +2798,7 @@ fun PlayerScreen(
                                                         containerColor = if (isSelected) Color.White else Color(0xFF222222)
                                                     ),
                                                     shape = RoundedCornerShape(12.dp),
+                                                    contentPadding = PaddingValues(horizontal = if (activeSheet == "episodes") 4.dp else 14.dp),
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .height(48.dp)
@@ -2815,7 +2816,7 @@ fun PlayerScreen(
                                                         color = if (isSelected) Color.Black else Color.White,
                                                         fontSize = 13.sp,
                                                         fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(18.dp))
+                                    if (isSelected && activeSheet != "episodes") Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(18.dp))
                                 }
                                                 }
                                             }
@@ -4092,7 +4093,7 @@ fun PlayerScreen(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight()
-                            .widthIn(max = 380.dp).fillMaxWidth(0.48f)
+                            .fillMaxWidth(0.48f).widthIn(max = 380.dp)
                             .clickable(enabled = false) {},
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF121212)),
                         shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
@@ -4279,7 +4280,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .align(if (isPlayerSheet) Alignment.Center else Alignment.BottomCenter)
                         .padding(if (isPlayerSheet) 24.dp else 0.dp)
-                        .widthIn(max = 480.dp).fillMaxWidth(if (isPlayerSheet) 0.72f else 1f)
+                        .widthIn(max = 480.dp).fillMaxWidth()
                         .fillMaxHeight(if (isPlayerSheet) 0.85f else 0.6f)
                         .clickable(enabled = false) {}, // prevent click-through
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF121212)),
@@ -4465,7 +4466,7 @@ fun PlayerScreen(
                                         "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }.distinctBy { it.resourceId }
                                         "season" -> viewModel.seasonsList
                                         "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }.filter { it.isNotBlank() }.distinct()
-                                        "quality" -> playInfo.streamList.filter { it.quality.isNotBlank() }.distinctBy { it.quality }
+                                        "quality" -> playInfo.streamList.filter { it.url.isNotBlank() }
                                         "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
                                         "episodes" -> viewModel.episodesList
                                         else -> emptyList()
@@ -4488,7 +4489,7 @@ fun PlayerScreen(
                                             "language" -> viewModel.selectedResource == item
                                             "season" -> viewModel.selectedSeason == item
                                             "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
-                                            "quality" -> viewModel.selectedStream?.quality == (item as com.example.data.model.StreamItem).quality
+                                            "quality" -> viewModel.selectedStream == item
                                             "speed" -> {
                                                 val currentSpeed = exoPlayer.playbackParameters.speed
                                                 val itemSpeed = when (item as String) {
@@ -4551,6 +4552,7 @@ fun PlayerScreen(
                                                 containerColor = if (isSelected) Color.White else Color(0xFF222222)
                                             ),
                                             shape = RoundedCornerShape(12.dp),
+                                            contentPadding = PaddingValues(horizontal = if (activeSheet == "episodes") 4.dp else 14.dp),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(48.dp)
@@ -4568,7 +4570,7 @@ fun PlayerScreen(
                                                 color = if (isSelected) Color.Black else Color.White,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (isSelected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(18.dp))
+                                if (isSelected && activeSheet != "episodes") Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(18.dp))
                             }
                                         }
                                     }
