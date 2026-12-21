@@ -8,8 +8,11 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.filled.LiveTv
@@ -87,14 +90,17 @@ fun HomeScreen(
     viewModel: MovieViewModel,
     onSearch: () -> Unit = {},
     onLiveTv: () -> Unit = {},
-    onChromeHidden: (Boolean) -> Unit = {}
+    onChromeHidden: (Boolean) -> Unit = {},
+    bottomChromePadding: Dp = 0.dp
 ) {
     var chromeHidden by remember { mutableStateOf(false) }
     val latestChromeCallback by rememberUpdatedState(onChromeHidden)
     val categoryBarState = rememberLazyListState()
     val setChromeHidden: (Boolean) -> Unit = { hidden ->
-        chromeHidden = hidden
-        latestChromeCallback(hidden)
+        if (chromeHidden != hidden) {
+            chromeHidden = hidden
+            latestChromeCallback(hidden)
+        }
     }
     DisposableEffect(Unit) {
         onDispose { latestChromeCallback(false) }
@@ -218,18 +224,23 @@ fun HomeScreen(
         CineflixNotificationDialog(onDismiss = { showNotifications = false })
     }
 
+    val categoryPadding = if (displayCategories.size > 1) 42.dp else 0.dp
     if (selectedCatalogSection != null) {
+        Box(Modifier.fillMaxSize().padding(bottom = bottomChromePadding)) {
         AllCatalogScreen(
             section = selectedCatalogSection,
             viewModel = viewModel,
             onBack = { selectedCatalogSection = null }
         )
+        }
     } else if (selectedOttPlatform != null) {
+        Box(Modifier.fillMaxSize().padding(bottom = bottomChromePadding)) {
         OttHubScreen(
             platform = selectedOttPlatform!!,
             viewModel = viewModel,
             onBack = { selectedOttPlatform = null }
         )
+        }
     } else {
         Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             Row(
@@ -262,72 +273,23 @@ fun HomeScreen(
                     Icon(Icons.Filled.LiveTv, contentDescription = "Live TV", tint = Color.White, modifier = Modifier.size(24.dp))
                 }
             }
-            AnimatedVisibility(
-                visible = displayCategories.size > 1 && !chromeHidden,
-                enter = expandVertically(animationSpec = tween(200), expandFrom = Alignment.Top) + fadeIn(tween(200)),
-                exit = shrinkVertically(animationSpec = tween(180), shrinkTowards = Alignment.Top) + fadeOut(tween(180))
-            ) {
-                LazyRow(
-                    state = categoryBarState,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    items(displayCategories, key = { it.first }) { cat ->
-                        val selected = selectedTab == cat.first
-                        val tint = if (selected) Color(0xFF101010) else Color(0xFFE0E0E0)
-                        val icon = when {
-                            cat.first == 0 -> Icons.Filled.Home
-                            cat.first == 9 -> Icons.Filled.Lock
-                            cat.second.equals("Animation", true) -> Icons.Filled.Animation
-                            cat.second.equals("Hindi", true) || cat.second.equals("Bangla", true) -> Icons.Filled.Language
-                            cat.second.contains("anime", true) -> Icons.Filled.AutoAwesome
-                            cat.second.contains("series", true) || cat.second.contains("drama", true) -> Icons.Filled.Tv
-                            else -> Icons.Filled.Movie
-                        }
-                        Surface(
-                            onClick = {
-                                if (!selected) {
-                                    when (cat.first) {
-                                        9 -> confirmAdult = true
-                                        -101, -102, -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
-                                        else -> {
-                                            specialTab = null
-                                            if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
-                                        }
-                                    }
-                                }
-                            },
-                            color = if (selected) Color.White else Color(0xFF141414),
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, if (selected) Color(0xFFE0E0E0) else Color(0xFF303030)),
-                            modifier = Modifier.height(34.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-                                Text(cat.second, color = tint, fontSize = 12.sp, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
+            // Overlay chrome: showing or hiding the category bar must not remeasure the feed.
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (specialTab != null) {
                 val tab = specialTab!!
-                Box(Modifier.weight(1f)) {
+                Box(Modifier.fillMaxSize()) {
                     scrollStates.SaveableStateProvider("${viewModel.activeProvider}_special_$tab") {
                         CineflixFilteredCategory(
                             tab = tab, viewModel = viewModel,
                             cached = specialCache[tab],
                             onCache = { specialCache[tab] = it },
-                            onChromeHidden = setChromeHidden
+                            onChromeHidden = setChromeHidden,
+                            contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)
                         )
                     }
                 }
             } else if ((viewModel.isDashboardLoading || viewModel.isCategoryLoading) && bannerMovies.isEmpty() && validSections.isEmpty() && categoryMovies.isEmpty()) {
-                Box(modifier = Modifier.weight(1f)) { DashboardShimmerScreen() }
+                Box(modifier = Modifier.fillMaxSize().padding(top = categoryPadding, bottom = bottomChromePadding)) { DashboardShimmerScreen() }
             } else {
                 scrollStates.SaveableStateProvider("${viewModel.activeProvider}_${viewModel.selectedCategoryTab}") {
                     val listState = rememberLazyListState()
@@ -342,7 +304,8 @@ fun HomeScreen(
                             viewModel.loadNextFeedPage()
                         }
                     }
-                    LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black),
+                        contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)) {
             // Hero Slider/Banner Section (Auto-cycling Carousel)
             if (isHomeTab && bannerMovies.isEmpty()) {
                 item(key = "home_hero") {
@@ -726,6 +689,61 @@ fun HomeScreen(
                     }
                 }
             }
+            AnimatedVisibility(
+                visible = displayCategories.size > 1 && !chromeHidden,
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().zIndex(1f),
+                enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { -it }) + fadeIn(tween(160)),
+                exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { -it }) + fadeOut(tween(140))
+            ) {
+                LazyRow(
+                    state = categoryBarState,
+                    modifier = Modifier.fillMaxWidth().background(Color.Black),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    items(displayCategories, key = { it.first }) { cat ->
+                        val selected = selectedTab == cat.first
+                        val tint = if (selected) Color(0xFF101010) else Color(0xFFE0E0E0)
+                        val icon = when {
+                            cat.first == 0 -> Icons.Filled.Home
+                            cat.first == 9 -> Icons.Filled.Lock
+                            cat.second.equals("Animation", true) -> Icons.Filled.Animation
+                            cat.second.equals("Hindi", true) || cat.second.equals("Bangla", true) -> Icons.Filled.Language
+                            cat.second.contains("anime", true) -> Icons.Filled.AutoAwesome
+                            cat.second.contains("series", true) || cat.second.contains("drama", true) -> Icons.Filled.Tv
+                            else -> Icons.Filled.Movie
+                        }
+                        Surface(
+                            onClick = {
+                                if (!selected) {
+                                    when (cat.first) {
+                                        9 -> confirmAdult = true
+                                        -101, -102, -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
+                                        else -> {
+                                            specialTab = null
+                                            if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
+                                        }
+                                    }
+                                }
+                            },
+                            color = if (selected) Color.White else Color(0xFF141414),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(1.dp, if (selected) Color(0xFFE0E0E0) else Color(0xFF303030)),
+                            modifier = Modifier.height(34.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+                                Text(cat.second, color = tint, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            }
         }
     }
 
@@ -860,7 +878,7 @@ private fun ObserveHomeChrome(listState: LazyListState, onHidden: (Boolean) -> U
         snapshotFlow { listState.isScrollInProgress }
             .distinctUntilChanged()
             .collectLatest { moving ->
-                if (!moving) kotlinx.coroutines.delay(200L)
+                if (!moving) kotlinx.coroutines.delay(280L)
                 callback(moving)
             }
     }
@@ -881,7 +899,8 @@ private fun CineflixFilteredCategory(
     viewModel: MovieViewModel,
     cached: CineflixCategoryPage?,
     onCache: (CineflixCategoryPage) -> Unit,
-    onChromeHidden: (Boolean) -> Unit
+    onChromeHidden: (Boolean) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val listState = rememberLazyListState()
     ObserveHomeChrome(listState, onChromeHidden)
@@ -915,7 +934,7 @@ private fun CineflixFilteredCategory(
     LaunchedEffect(nearEnd, state.nextPage, state.hasMore, loading) {
         if (nearEnd && !loading && state.hasMore) loadPage()
     }
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black), contentPadding = contentPadding) {
         items(state.movies.chunked(3)) { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { movie ->
