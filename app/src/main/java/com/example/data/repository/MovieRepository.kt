@@ -111,18 +111,18 @@ class MovieRepository(
 
     private fun saveSectionsToDisk(key: String, sections: List<CategorySection>) {
         try {
-            val file = getCacheFile("feed_sec_${key}.json") ?: return
+            val file = getCacheFile("feed_sec_origin2_${key}.json") ?: return
             file.writeText(sectionsListAdapter.toJson(sections))
         } catch (_: Exception) {}
     }
 
     private fun loadSectionsFromDisk(key: String): List<CategorySection>? {
         try {
-            val file = getCacheFile("feed_sec_${key}.json") ?: return null
+            val file = getCacheFile("feed_sec_origin2_${key}.json") ?: return null
             if (!file.exists()) return null
             val json = file.readText()
             if (json.isBlank()) return null
-            return sectionsListAdapter.fromJson(json)
+            return sectionsListAdapter.fromJson(json)?.filterNot { com.example.data.model.isNigeriaCatalogLabel(it.title) }?.map { it.copy(items = it.items.filterNot { movie -> movie.isNigeriaCatalogTitle() }) }?.filter { it.items.isNotEmpty() }
         } catch (_: Exception) {
             return null
         }
@@ -130,18 +130,18 @@ class MovieRepository(
 
     private fun saveMoviesToDisk(key: String, items: List<MovieSubject>) {
         try {
-            val file = getCacheFile("feed_mov_${key}.json") ?: return
+            val file = getCacheFile("feed_mov_origin2_${key}.json") ?: return
             file.writeText(moviesListAdapter.toJson(items))
         } catch (_: Exception) {}
     }
 
     private fun loadMoviesFromDisk(key: String): List<MovieSubject>? {
         try {
-            val file = getCacheFile("feed_mov_${key}.json") ?: return null
+            val file = getCacheFile("feed_mov_origin2_${key}.json") ?: return null
             if (!file.exists()) return null
             val json = file.readText()
             if (json.isBlank()) return null
-            return moviesListAdapter.fromJson(json)
+            return moviesListAdapter.fromJson(json)?.filterNot { it.isNigeriaCatalogTitle() }
         } catch (_: Exception) {
             return null
         }
