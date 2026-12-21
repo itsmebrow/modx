@@ -1503,6 +1503,9 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         isPlaybackLoading = false
         isPlaying = false
         selectedStream = null
+        selectedSubtitle = null
+        playbackProgressMs = 0L
+        mediaDurationMs = 0L
         streamRefreshError = null
         maxSeasonLimitConstraint = parseMaxSeasonFromName(subject.name)
         currentEpisode = null
@@ -1575,6 +1578,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         }
         
         detailRequest = viewModelScope.launch {
+            launch {
             try {
                 val recs = repository.getDetailRec(subject.id)
                 if (session != detailsSession) return@launch
@@ -1597,16 +1601,12 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 // Ignore failure for recommendations
             }
+            }
             try {
                 val fullDetail = repository.getDetail(subject.id)
                 if (session != detailsSession) return@launch
                 if (fullDetail != null) {
                     setupSubjectWithDetail(fullDetail)
-                    if (isAniFam || isCastle || isMxPlayer) {
-                        val loadedRecommendations = repository.getDetailRec(subject.id)
-                            if (session != detailsSession) return@launch
-                            detailRecommendations = loadedRecommendations
-                    }
                     
                     val currentAutoMatch = selectedResource
                     if (!isAniFam && currentAutoMatch != null && currentAutoMatch.resourceId.startsWith("dub_")) {
@@ -1641,7 +1641,10 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private var seasonRequest: kotlinx.coroutines.Job? = null
     fun loadEpisodesForSeason(season: Int) {
+        seasonRequest?.cancel()
+        val session = detailsSession
         selectedSeason = season
         val activeSubjectId = if (!isAniFam && selectedResource?.resourceId?.startsWith("dub_") == true) {
             selectedResource!!.resourceId.substringAfter("dub_")
@@ -1649,13 +1652,14 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             originalSubjectDetail?.id ?: selectedSubject?.id ?: return
         }
         isLoadingEpisodes = true
-        viewModelScope.launch {
+        seasonRequest = viewModelScope.launch {
             try {
-                episodesList = repository.getEpisodes(activeSubjectId, season)
+                val loaded = repository.getEpisodes(activeSubjectId, season)
+                if (session == detailsSession && selectedSeason == season) episodesList = loaded
             } catch (e: Exception) {
                 android.util.Log.e("MovieViewModel", "Failed to load episodes for season $season", e)
             } finally {
-                isLoadingEpisodes = false
+                if (session == detailsSession && selectedSeason == season) isLoadingEpisodes = false
             }
         }
     }
