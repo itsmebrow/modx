@@ -154,6 +154,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         playbackGeneration++
         detailRequest?.cancel()
         playbackRequest?.cancel()
+        seasonRequest?.cancel()
         isLoadingDetails = false
         isLoadingEpisodes = false
         isPlaybackLoading = false
@@ -1494,6 +1495,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectSubject(subject: MovieSubject) {
+        seasonRequest?.cancel()
         detailRequest?.cancel()
         playbackRequest?.cancel()
         playbackGeneration++
@@ -2068,21 +2070,26 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectLanguageResource(resource: com.example.data.model.ResourceDetector) {
+        val session = detailsSession
+        if (selectedSubject == null || isLoadingDetails) return
         selectedResource = resource
         if ((isMxPlayer || selectedSubject?.id?.startsWith("mxplayer_") == true) && resource.resourceId.startsWith("mx_audio_")) {
             return
         }
         val originalSubject = originalSubjectDetail ?: selectedSubject ?: return
+        playbackRequest?.cancel()
+        val generation = ++playbackGeneration
         isPlaybackLoading = true
         selectedStream = null
         if (playInfo == null) {
             playInfo = PlayInfo()
         }
-        viewModelScope.launch {
+        playbackRequest = viewModelScope.launch {
             try {
                 if (!isAniFam && resource.resourceId.startsWith("dub_")) {
                     val dubSubjectId = resource.resourceId.substringAfter("dub_")
                     val dubDetail = repository.getDetail(dubSubjectId)
+                    if (session != detailsSession || generation != playbackGeneration) return@launch
                     if (dubDetail != null) {
                         selectedSubject = dubDetail
                         val rawSeasons = if (dubDetail.isTvShow) dubDetail.seasonList.filter { it.episodeList.isNotEmpty() }.map { it.season }.sorted() else emptyList()
@@ -2090,7 +2097,9 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                         if (!seasonsList.contains(selectedSeason)) {
                             selectedSeason = seasonsList.firstOrNull() ?: 1
                         }
-                        episodesList = repository.getEpisodes(dubSubjectId, selectedSeason)
+                        val loaded = repository.getEpisodes(dubSubjectId, selectedSeason)
+                        if (session != detailsSession || generation != playbackGeneration) return@launch
+                        episodesList = loaded
                     }
                 } else {
                     selectedSubject = originalSubject
@@ -2099,7 +2108,11 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                     if (!seasonsList.contains(selectedSeason)) {
                         selectedSeason = seasonsList.firstOrNull() ?: 1
                     }
-                    episodesList = repository.getEpisodes(originalSubject.id, selectedSeason)
+                    if (originalSubject.isTvShow) {
+                        val loaded = repository.getEpisodes(originalSubject.id, selectedSeason)
+                        if (session != detailsSession || generation != playbackGeneration) return@launch
+                        episodesList = loaded
+                    }
                 }
 
                 val activeSubjectId = selectedSubject?.id ?: originalSubject.id
@@ -2112,6 +2125,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     repository.getPlayInfo(activeSubjectId, 0, 0, resourceId = resource.resourceId)
                 }
+                if (session != detailsSession || generation != playbackGeneration) return@launch
                 val mergedSubs = (resolvedPlayInfo.subTitleList + previousSubs)
                     .filter { it.url.isNotBlank() }
                     .distinctBy { it.url.trim().lowercase() }
@@ -2124,7 +2138,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 android.util.Log.e("MovieViewModel", "Failed to change resource", e)
             } finally {
-                isPlaybackLoading = false
+                if (session == detailsSession && generation == playbackGeneration) isPlaybackLoading = false
             }
         }
     }
