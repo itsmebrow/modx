@@ -32,7 +32,6 @@ val availableMovieBoxCategories = listOf(
     10 to "MangoTV",
     19 to "Western TV Series",
     23 to "Kids Movies",
-    28 to "Nollywood",
     32 to "Cricket",
     33 to "Football",
     37 to "Combat",
