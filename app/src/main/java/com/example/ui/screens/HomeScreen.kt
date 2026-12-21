@@ -119,22 +119,11 @@ fun HomeScreen(
     val isHomeTab = selectedTab == 0
     BackHandler(enabled = specialTab != null) { specialTab = null }
     if (confirmAdult) {
-        AlertDialog(
-            onDismissRequest = { confirmAdult = false },
-            containerColor = ObsidianCard,
-            title = { Text("18+ Mature Content", color = Color.White) },
-            text = { Text("This category is only for viewers aged 18 and older.", color = TextSecondary) },
-            dismissButton = { TextButton(onClick = { confirmAdult = false }) { Text("Cancel", color = Color.White) } },
-            confirmButton = {
-                Button(onClick = {
-                    confirmAdult = false
-                    specialTab = null
-                    viewModel.loadCategoryList(9)
-                }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
-                    Text("I'm 18 or older")
-                }
-            }
-        )
+        AdultPinDialog(manage = false, onDismiss = { confirmAdult = false }, onSuccess = {
+            confirmAdult = false
+            specialTab = null
+            viewModel.unlockAdultCategory()
+        })
     }
     val scrollStates = rememberSaveableStateHolder()
     val catalogMovies = remember(categoryMovies, categorySections, isHomeTab) {
@@ -299,7 +288,7 @@ fun HomeScreen(
                                 if (!selected) {
                                     when (cat.first) {
                                         9 -> confirmAdult = true
-                                        -101, -102, -103 -> specialTab = cat.first
+                                        -101, -102, -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
                                         else -> {
                                             specialTab = null
                                             if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
