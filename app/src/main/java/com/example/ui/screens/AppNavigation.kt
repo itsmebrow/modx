@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -959,14 +960,17 @@ fun MainContent(viewModel: MovieViewModel) {
         Scaffold(
             bottomBar = {
                 if (!showMusicShell && viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
+                    // Keep bottom chrome measurement stable; Home consumes it as scroll padding.
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp).clipToBounds()) {
                     AnimatedVisibility(
                         visible = activeTab != "home" || !homeChromeHidden || isForceUpdateActive,
-                        enter = expandVertically(animationSpec = tween(200), expandFrom = Alignment.Bottom) + fadeIn(tween(200)),
-                        exit = shrinkVertically(animationSpec = tween(180), shrinkTowards = Alignment.Bottom) + fadeOut(tween(180))
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { it }) + fadeIn(tween(160)),
+                        exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { it }) + fadeOut(tween(140))
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().background(Color.Black)
-                                .navigationBarsPadding().padding(horizontal = 3.dp, vertical = 6.dp),
+                                .height(72.dp).padding(horizontal = 3.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (!isForceUpdateActive) {
@@ -983,13 +987,18 @@ fun MainContent(viewModel: MovieViewModel) {
                             }
                         }
                     }
+                    }
                 }
             }
         ) { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(if (viewModel.isLiveTvPlaying || showMusicShell) PaddingValues(0.dp) else innerPadding)
+                    .padding(when {
+                        viewModel.isLiveTvPlaying || showMusicShell -> PaddingValues(0.dp)
+                        activeTab == "home" -> PaddingValues(top = innerPadding.calculateTopPadding())
+                        else -> innerPadding
+                    })
             ) {
                 if (showMusicShell) {
                     com.example.ui.music.MusicRootShell(
@@ -1002,7 +1011,8 @@ fun MainContent(viewModel: MovieViewModel) {
                         viewModel,
                         onSearch = { activeTab = "search" },
                         onLiveTv = { activeTab = "livetv" },
-                        onChromeHidden = { homeChromeHidden = it }
+                        onChromeHidden = { homeChromeHidden = it },
+                        bottomChromePadding = innerPadding.calculateBottomPadding()
                     )
                     "search" -> SearchScreen(viewModel)
                     "livetv" -> LiveTvScreen(viewModel)
