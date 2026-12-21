@@ -195,9 +195,9 @@ fun UniversalDownloadSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = ObsidianDark,
-        contentColor = TextPrimary,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        containerColor = Color(0xFF101010),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
             // Header
@@ -212,7 +212,7 @@ fun UniversalDownloadSheet(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(width = 46.dp, height = 64.dp)
+                        .size(width = 56.dp, height = 80.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(ObsidianCard)
                 )
@@ -221,7 +221,7 @@ fun UniversalDownloadSheet(
                     Text(
                         text = options.subjectTitle,
                         color = TextPrimary,
-                        fontSize = 17.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -487,7 +487,8 @@ fun UniversalDownloadSheet(
                 }
             }
 
-            // Confirm button
+            // Persistent download action and selected options.
+            HorizontalDivider(color = Color(0xFF2A2A2A))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -497,6 +498,11 @@ fun UniversalDownloadSheet(
                     quality.isNotBlank() &&
                     qualities.any { it.equals(quality, ignoreCase = true) } &&
                     (!options.isSeries || selectedEpisodes.isNotEmpty())
+                Text(
+                    text = listOfNotNull(quality.takeIf { it.isNotBlank() }, audio?.name?.takeIf { it.isNotBlank() },
+                        if (options.isSeries) "${selectedEpisodes.size} selected" else null).joinToString("  ·  "),
+                    color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 9.dp)
+                )
                 Button(
                     onClick = {
                         if (!canConfirm) return@Button
@@ -515,8 +521,8 @@ fun UniversalDownloadSheet(
                     enabled = canConfirm,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
+                        .height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
                         contentColor = Color.Black,
@@ -526,8 +532,8 @@ fun UniversalDownloadSheet(
                     Icon(
                         Icons.Filled.Download,
                         contentDescription = null,
-                        tint = Color.Black,
-                        modifier = Modifier.size(18.dp)
+                        tint = if (canConfirm) Color.Black else TextSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
