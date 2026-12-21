@@ -50,7 +50,8 @@ data class MovieSubject(
     val itemType: String = "SUBJECT",
     val originalLanguage: String? = null,
     val englishTitle: String? = null,
-    val englishDescription: String? = null
+    val englishDescription: String? = null,
+    val productionCountries: List<String> = emptyList()
 )
 
 // Original language is kept separately from available dubs. Do not infer it from the country.
@@ -535,7 +536,8 @@ class MovieSubjectAdapter {
             itemType = itemType,
             originalLanguage = readOriginalAudioLanguage(item) ?: readOriginalAudioLanguage(map),
             englishTitle = englishTitle,
-            englishDescription = englishDescription
+            englishDescription = englishDescription,
+            productionCountries = readProductionCountries(item) + readProductionCountries(map)
         )
     }
 
@@ -562,6 +564,7 @@ class MovieSubjectAdapter {
             "originalLanguage" to subject.originalLanguage,
             "englishTitle" to subject.englishTitle,
             "englishDescription" to subject.englishDescription,
+            "productionCountries" to subject.productionCountries,
             "seasonList" to subject.seasonList.map { s ->
                 mapOf(
                     "season" to s.season,
@@ -654,3 +657,42 @@ private fun readEnglishMetadata(item: Map<*, *>, root: Map<*, *>, explicitKeys: 
     }
     return null
 }
+
+/** Filter catalog titles by explicit production metadata, not viewers or cast nationality. */
+internal fun readProductionCountries(source: Map<*, *>): List<String> {
+    fun flatten(raw: Any?, depth: Int = 0): List<String> {
+        if (depth > 4) return emptyList()
+        return when (raw) {
+            is String -> raw.split(',', '/', '|', ';', '•').map { it.trim() }.filter { it.isNotEmpty() }
+            is Iterable<*> -> raw.flatMap { flatten(it, depth + 1) }
+            is Map<*, *> -> listOf("name", "countryName", "englishName", "code", "iso", "iso2", "iso3", "iso_3166_1", "countryCode", "value")
+                .flatMap { flatten(raw[it], depth + 1) }
+            else -> emptyList()
+        }
+    }
+    return listOf("productionCountries", "production_countries", "productionCountry", "originCountry", "origin_country", "countryOfOrigin", "country", "countries", "countryName", "countryCode", "countryList", "area", "areaList")
+        .flatMap { flatten(source[it]) }.distinct()
+}
+
+internal fun isNigeriaCatalogLabel(label: String): Boolean {
+    val normalized = label.trim().lowercase(java.util.Locale.ROOT)
+    return normalized in setOf("ng", "nga", "nigeria", "nigerian", "nollywood", "নাইজেরিয়া", "নাইজেরিয়া", "নলিউড") ||
+        Regex("""(?i)\b(?:nollywood|nigerian)\s+(?:movies?|films?|series|dramas?|cinema|tv|content)\b""").containsMatchIn(normalized)
+}
+
+internal fun isNigeriaCatalogItem(source: Map<*, *>): Boolean {
+    val subject = source["subject"] as? Map<*, *> ?: source
+    return (readProductionCountries(subject) + readProductionCountries(source)).any(::isNigeriaCatalogLabel) ||
+        listOf(subject, source).any { item ->
+            listOf("genres", "genre", "tags", "tagList", "categoryList", "categoryName").any { key ->
+                val raw = item[key]
+                val labels = if (raw is Iterable<*>) raw.mapNotNull { if (it is Map<*, *>) (it["name"] ?: it["title"])?.toString() else it?.toString() }
+                    else raw?.toString()?.split(',', '/', '|', '•').orEmpty()
+                labels.any(::isNigeriaCatalogLabel)
+            }
+        }
+}
+
+internal fun MovieSubject.isNigeriaCatalogTitle(): Boolean =
+    productionCountries.any(::isNigeriaCatalogLabel) || genres.any(::isNigeriaCatalogLabel) ||
+        (itemType != "SUBJECT" && isNigeriaCatalogLabel(name))
