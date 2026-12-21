@@ -123,6 +123,7 @@ object AppDohDns : Dns {
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var lastNetworkKey = ""
     private var lastAttemptElapsed = 0L
+    @Volatile private var systemFallbackUntil = 0L
 
     private fun autoPrefs() = appContext?.getSharedPreferences("cineflix_auto_dns", Context.MODE_PRIVATE)
 
@@ -144,6 +145,7 @@ object AppDohDns : Dns {
             autoJob?.cancel()
             autoJob = null
             lastAttemptElapsed = 0L
+            systemFallbackUntil = 0L
             resolvers.clear()
         }
         val cached = DohProviderOption.fromId(autoPrefs()?.getString("provider", null))
@@ -207,6 +209,7 @@ object AppDohDns : Dns {
         if (key == lastNetworkKey && lastAttemptElapsed != 0L && elapsed - lastAttemptElapsed < RETRY_INTERVAL_MS) return
         if (autoJob?.isActive == true && key == lastNetworkKey) return
         autoJob?.cancel()
+        if (lastNetworkKey != key) systemFallbackUntil = 0L
         lastNetworkKey = key
         val ticket = ++generation
         autoJob = scope.launch {
@@ -225,6 +228,7 @@ object AppDohDns : Dns {
                 val bestMs = results[best]!!
                 // Avoid unnecessary changes for small latency differences.
                 val winner = if (currentMs != null && currentMs <= bestMs + 20) activeProvider else best
+                systemFallbackUntil = 0L
                 applyEffective(winner)
                 saved?.edit()?.putString("provider", winner.id)?.putString("network", key)?.putLong("checked_at", System.currentTimeMillis())?.apply()
             }
@@ -263,6 +267,7 @@ object AppDohDns : Dns {
 
     override fun lookup(hostname: String): List<InetAddress> {
         if (isIpOrLocalHost(hostname.trim())) return Dns.SYSTEM.lookup(hostname)
+        if (configuredProvider == DohProviderOption.AUTO && SystemClock.elapsedRealtime() < systemFallbackUntil) return Dns.SYSTEM.lookup(hostname)
         val primary = activeProvider
         val doh = resolver(primary) ?: return Dns.SYSTEM.lookup(hostname)
         try {
@@ -278,6 +283,10 @@ object AppDohDns : Dns {
                         val answer = backup.lookup(hostname)
                         synchronized(this) {
                             if (configuredProvider == DohProviderOption.AUTO && activeProvider == primary) {
+                                systemFallbackUntil = 0L
+                                generation++
+                                autoJob?.cancel()
+                                autoJob = null
                                 applyEffective(alternate)
                                 autoPrefs()?.edit()?.putString("provider", alternate.id)?.remove("checked_at")?.apply()
                             }
@@ -288,6 +297,7 @@ object AppDohDns : Dns {
                     }
                 }
             }
+            if (configuredProvider == DohProviderOption.AUTO) systemFallbackUntil = SystemClock.elapsedRealtime() + 60_000L
             return Dns.SYSTEM.lookup(hostname)
         }
     }
