@@ -82,7 +82,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             else -> "moviebox_${prefs.localIso.lowercase().ifEmpty { "in" }}"
         }
 
-    private val defaultMovieBoxCategories = listOf(0 to "Home", 2 to "Movie", 5 to "Series", 8 to "Anime", 15 to "Hindi", 22 to "Bangla", 9 to "18+", 18 to "Asian")
+    private val defaultMovieBoxCategories = listOf(
+        0 to "Home", 2 to "Movie", 5 to "Series", 8 to "Anime",
+        15 to "Hindi", 22 to "Bangla", 18 to "Asian", 19 to "Western TV Series",
+        13 to "Short TV", 23 to "Kids Movies", 9 to "18+"
+    )
+
+    private fun orderActiveCategories(list: List<Pair<Int, String>>): List<Pair<Int, String>> {
+        val unique = list.distinctBy { it.first }
+        return if (!prefs.isMxPlayer && !prefs.isCastle && !prefs.isAniFam) {
+            unique.filterNot { it.first == 9 || it.first == 28 } + (9 to "18+")
+        } else unique
+    }
     private val defaultAniFamCategories = listOf(0 to "Home")
     private val defaultCastleCategories = listOf(0 to "Home", 2 to "Movies", 1 to "Series", 5 to "Anime")
     private val defaultMxPlayerCategories = listOf(0 to "Home")
@@ -261,7 +272,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         combined.add(savedCat)
                     }
                 }
-                _activeCategories.value = combined
+                _activeCategories.value = orderActiveCategories(combined)
             } catch (_: Exception) {
                 _activeCategories.value = defaultCategories
             }
@@ -311,8 +322,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun saveActiveCategories(list: List<Pair<Int, String>>) {
-        _activeCategories.value = list
-        val extraCategories = list.filter { cat -> defaultCategories.none { it.first == cat.first } }
+        val ordered = orderActiveCategories(list)
+        _activeCategories.value = ordered
+        val extraCategories = ordered.filter { cat -> defaultCategories.none { it.first == cat.first } }
         val toSave = extraCategories.joinToString(",") { "${it.first}:${it.second}" }
         prefs.setActiveCategories(toSave, prefs.activeProvider)
     }
