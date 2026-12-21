@@ -118,7 +118,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(300.dp)
+                        .height(320.dp)
                 ) {
                     val optimalBackdropUrl = androidx.compose.runtime.remember(subject.backdrop, subject.poster) {
                         val sourceUrl = subject.backdrop?.ifBlank { null } ?: subject.poster
@@ -153,7 +153,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color.Black.copy(alpha = 0.5f),
+                                        Color.Black.copy(alpha = 0.15f),
+                                        Color.Transparent,
                                         ObsidianDark
                                     )
                                 )
@@ -280,6 +281,67 @@ fun DetailScreen(viewModel: MovieViewModel) {
 
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    // Action buttons
+                    if (!subject.isTvShow && !viewModel.isLoadingEpisodes) {
+                        Button(
+                            onClick = {
+                                if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) {
+                                    viewModel.showSupportDialog = true
+                                } else {
+                                    viewModel.selectMovieDirect()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("play_movie_button"),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play")
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Play", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        OutlinedButton(
+                            onClick = {
+                                if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) {
+                                    viewModel.showSupportDialog = true
+                                } else {
+                                    openDownloadSheet(null)
+                                }
+                            },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = ObsidianCard,
+                                contentColor = Color.White
+                            ),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("download_movie_button"),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            if (isPreparingDownload) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Loading options...", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            } else {
+                                Icon(Icons.Filled.Download, contentDescription = "Download Movie", tint = Color.White)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Download Movie", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
                     // Description text
                     Text(
                         text = subject.description.ifEmpty { "No description available for this item." },
@@ -382,64 +444,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Action buttons
-                    if (!subject.isTvShow && !viewModel.isLoadingEpisodes) {
-                        Button(
-                            onClick = {
-                                if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) {
-                                    viewModel.showSupportDialog = true
-                                } else {
-                                    viewModel.selectMovieDirect()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("play_movie_button"),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play")
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Stream Movie in High Definition", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedButton(
-                            onClick = {
-                                if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) {
-                                    viewModel.showSupportDialog = true
-                                } else {
-                                    openDownloadSheet(null)
-                                }
-                            },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = ObsidianCard,
-                                contentColor = Color.White
-                            ),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("download_movie_button"),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            if (isPreparingDownload) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Loading options...", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            } else {
-                                Icon(Icons.Filled.Download, contentDescription = "Download Movie", tint = Color.White)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Download Movie", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            }
-                        }
-                    } else if (!viewModel.isAniFam) {
+                    if ((subject.isTvShow || viewModel.isLoadingEpisodes) && !viewModel.isAniFam) {
                         Text(
                             text = "Seasons",
                             fontSize = 18.sp,
@@ -459,8 +464,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                     onClick = { viewModel.loadEpisodesForSeason(s) },
                                     label = { Text("Season $s") },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = CinematicRed,
-                                        selectedLabelColor = Color.White,
+                                        selectedContainerColor = Color.White,
+                                        selectedLabelColor = Color.Black,
                                         containerColor = ObsidianCard,
                                         labelColor = TextSecondary
                                     ),
@@ -534,7 +539,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 contentDescription = ep.title,
                                 contentScale = ContentScale.Crop, placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray), error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
                                 modifier = Modifier
-                                    .size(width = 80.dp, height = 50.dp)
+                                    .size(width = 112.dp, height = 70.dp)
                                     .clip(RoundedCornerShape(4.dp))
                             )
                             Spacer(modifier = Modifier.width(16.dp))
@@ -543,7 +548,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                     text = "Episode ${ep.episodeNumber}",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AccentAmber
+                                    color = TextSecondary
                                 )
                                 Text(
                                     text = ep.title,
@@ -573,7 +578,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 )
                             }
                             Spacer(modifier = Modifier.width(4.dp))
-                            Icon(Icons.Filled.PlayCircleFilled, contentDescription = "Play", tint = CinematicRed, modifier = Modifier.size(32.dp))
+                            Icon(Icons.Filled.PlayCircleFilled, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(32.dp))
                         }
                     }
                 }
