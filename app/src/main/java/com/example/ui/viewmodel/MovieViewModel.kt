@@ -541,6 +541,21 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     val updateDownloadProgress: Int get() = settingsViewModel.updateDownloadProgress
     val updateStatusMessage: String get() = settingsViewModel.updateStatusMessage
     init {
+        com.example.data.network.MxPlayerNetworkClient.init(application)
+        viewModelScope.launch {
+            com.example.data.network.MxPlayerNetworkClient.episodeUpdates.collect { (subId, seasonNum, fullEps) ->
+                if (selectedSubject?.id == subId && selectedSeason == seasonNum && fullEps.isNotEmpty()) {
+                    episodesList = fullEps
+                }
+            }
+        }
+        viewModelScope.launch {
+            com.example.data.network.MxPlayerNetworkClient.ratingUpdates.collect { (subId, rating) ->
+                if (selectedSubject?.id == subId) {
+                    selectedSubject = selectedSubject?.copy(rating = rating)
+                }
+            }
+        }
         // Auto-migrate legacy blocked regions (CA, UK) to Australia (English/Hollywood)
         if (prefs.localIso.lowercase() in listOf("ca", "uk", "gb")) {
             prefs.localIso = "au"
@@ -592,7 +607,9 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         val provider = intent.getStringExtra(com.example.util.AppNotificationHelper.EXTRA_SUBJECT_PROVIDER)
         intent.removeExtra(com.example.util.AppNotificationHelper.EXTRA_SUBJECT_ID)
 
-        if (!provider.isNullOrBlank() && provider != PreferencesManager.PROVIDER_MOVIEBOX) return
+        if (!provider.isNullOrBlank() && provider != prefs.activeProvider) {
+            switchProvider(provider)
+        }
         selectSubject(
             MovieSubject(
                 id = subjectId,
@@ -610,9 +627,42 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         settingsViewModel.downloadAndInstallUpdate(context, downloadUrl)
 
     fun scanDownloadedFiles() = downloadsViewModel.scanDownloadedFiles()
-    fun switchProvider(@Suppress("UNUSED_PARAMETER") provider: String) {
-        prefs.activeProvider = PreferencesManager.PROVIDER_MOVIEBOX
-        activeProvider = PreferencesManager.PROVIDER_MOVIEBOX
+    fun switchProvider(provider: String) {
+        if (provider != PreferencesManager.PROVIDER_MOVIEBOX) return
+        if (activeProvider == provider) return
+        val oldProvider = activeProvider
+        providerSelectedTab[oldProvider] = if (selectedCategoryTab == 9) 0 else selectedCategoryTab
+        homeViewModel.lockAdultCategory()
+        prefs.activeProvider = provider
+        activeProvider = provider
+
+        closeDetails()
+        originalSubjectDetail = null
+        episodesList = emptyList()
+        seasonsList = emptyList()
+        selectedSeason = 1
+        isLoadingEpisodes = false
+        currentEpisode = null
+        playInfo = null
+        isPlaying = false
+        isPlaybackLoading = false
+
+        repository.clearCaches()
+        homeViewModel.clearAllFeeds()
+
+        if (provider == PreferencesManager.PROVIDER_MUSIC) {
+            return
+        }
+
+        loadActiveCategories()
+        val defaultTab = 0
+        val targetTab = providerSelectedTab[provider] ?: defaultTab
+        selectedCategoryTab = if (activeCategories.value.any { it.first == targetTab }) targetTab else (activeCategories.value.firstOrNull()?.first ?: defaultTab)
+
+        loadDashboardContent()
+        loadSearchSuggestions()
+        checkUserSession()
+        refreshWatchlist()
     }
     fun loadAniFamGenres() = homeViewModel.loadAniFamGenres()
     fun loadActiveCategories() = homeViewModel.loadActiveCategories(activeProvider)
@@ -1448,7 +1498,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectSubject(subject: MovieSubject) {
-        if (subject.isNigeriaCatalogTitle() || listOf("anifam_", "castle_", "mxplayer_", "pikashow_").any { subject.id.startsWith(it, ignoreCase = true) }) return
+        if (subject.isNigeriaCatalogTitle()) return
         seasonRequest?.cancel()
         detailRequest?.cancel()
         playbackRequest?.cancel()
