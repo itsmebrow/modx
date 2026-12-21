@@ -156,255 +156,174 @@ fun DetailScreen(viewModel: MovieViewModel) {
             detailContent = {
                 BackHandler(enabled = showAllEpisodes) { showAllEpisodes = false }
                 LazyColumn(state = detailsScroll, modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-            // Title block
-            item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = subject.name,
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (!subject.isTvShow) {
-                            IconButton(onClick = {
-                                if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) {
-                                    viewModel.showSupportDialog = true
-                                } else {
-                                    openDownloadSheet(null)
-                                }
-                            }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Download,
-                                    contentDescription = "Download Movie",
-                                    tint = TextPrimary,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                        IconButton(onClick = { viewModel.toggleFavorite(subject) }) {
-                            Icon(
-                                imageVector = if (isFav) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = "Favorite",
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp)
+                    // Keep the same Details content under the existing Mini Player.
+                    item(key = "detail_information") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = subject.name,
+                                color = Color.White,
+                                fontSize = 24.sp,
+                                lineHeight = 29.sp,
+                                fontWeight = FontWeight.Bold
                             )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (!subject.rating.isNullOrBlank() && subject.rating != "Not available" && subject.rating != "0" && subject.rating != "0.0") {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Star, contentDescription = "Rating", tint = AccentAmber, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(subject.rating, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            }
-                        }
-                        if (!subject.year.isNullOrBlank() && subject.year != "Not available") {
-                            Text(subject.year, color = TextSecondary, fontSize = 14.sp)
-                        }
-                        if (!subject.duration.isNullOrBlank() && subject.duration != "Not available") {
-                            Text(subject.duration, color = TextSecondary, fontSize = 14.sp)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Genres row
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
-                    ) {
-                        subject.genres.forEach { gen ->
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                                shape = RoundedCornerShape(4.dp)
+                            val metadata = listOfNotNull(
+                                subject.year?.takeIf { it.isNotBlank() && it != "Not available" },
+                                if (subject.isTvShow) "Series" else "Movie",
+                                if (subject.isTvShow) viewModel.seasonsList.size.takeIf { it > 0 }?.let { "$it season${if (it == 1) "" else "s"}" }
+                                else subject.duration?.takeIf { it.isNotBlank() && it != "Not available" }
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = gen,
-                                    fontSize = 11.sp,
-                                    color = TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    val audioOptions = (viewModel.originalSubjectDetail?.resourceDetectors.orEmpty() + subject.resourceDetectors).distinctBy { it.resourceId }
-                    Box(Modifier.padding(top = 10.dp)) {
-                        OutlinedButton(onClick = { audioMenu = true },
-                            enabled = audioOptions.isNotEmpty() && !viewModel.isLoadingDetails && !viewModel.isPlaybackLoading,
-                            border = BorderStroke(1.dp, Color(0xFF383838)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                            Icon(Icons.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(viewModel.selectedResource?.name ?: subject.originalLanguage ?: subject.dubs.firstOrNull() ?: "Audio")
-                            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                        }
-                        DropdownMenu(expanded = audioMenu, onDismissRequest = { audioMenu = false }) {
-                            audioOptions.forEach { option ->
-                                DropdownMenuItem(text = { Text(option.name) }, onClick = {
-                                    audioMenu = false
-                                    if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) viewModel.showSupportDialog = true
-                                    else viewModel.selectLanguageResource(option)
-                                })
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Action buttons
-                    if (!subject.isTvShow && !viewModel.isLoadingEpisodes) {
-                        OutlinedButton(
-                            onClick = {
-                                if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) {
-                                    viewModel.showSupportDialog = true
-                                } else {
-                                    openDownloadSheet(null)
+                                Text(metadata.joinToString("  ·  "), color = Color(0xFFAAAAAA), fontSize = 12.sp,
+                                    modifier = Modifier.weight(1f), maxLines = 2)
+                                subject.rating?.takeIf { it.isNotBlank() && it !in listOf("Not available", "0", "0.0") }?.let { rating ->
+                                    Row(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF1C1C1C)).padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Icon(Icons.Filled.Star, contentDescription = null, tint = AccentAmber, modifier = Modifier.size(14.dp))
+                                        Text(rating, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
-                            },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = ObsidianCard,
-                                contentColor = Color.White
-                            ),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("download_movie_button"),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            if (isPreparingDownload) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Loading options...", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            } else {
-                                Icon(Icons.Filled.Download, contentDescription = "Download Movie", tint = Color.White)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Download Movie", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             }
-                        }
-                    }
+                            if (subject.genres.isNotEmpty()) {
+                                Text(subject.genres.filter { it.isNotBlank() }.distinct().joinToString("  ·  "),
+                                    color = Color(0xFFB5B5B5), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Description text
-                    if (subject.description.isNotBlank()) Text(
-                        text = subject.description,
-                        fontSize = 14.sp,
-                        color = TextSecondary,
-                        lineHeight = 20.sp
-                    )
-
-                    // Live Cast / Characters Section
-                    if (subject.cast.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = if (viewModel.isAniFam) "Characters" else "Cast",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.padding(bottom = 16.dp)
-                        ) {
-                            items(subject.cast) { actor ->
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.width(80.dp)
+                            // One prominent download action, shared by movies and series.
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Button(
+                                    onClick = {
+                                        if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus())
+                                            viewModel.showSupportDialog = true
+                                        else openDownloadSheet(if (subject.isTvShow) viewModel.currentEpisode else null)
+                                    },
+                                    enabled = !isPreparingDownload && !viewModel.isLoadingDetails && (!subject.isTvShow || !viewModel.isLoadingEpisodes),
+                                    modifier = Modifier.weight(1f).height(50.dp).testTag("download_movie_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black,
+                                        disabledContainerColor = Color(0xFF252525), disabledContentColor = Color(0xFFBDBDBD))
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(60.dp)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
-                                            .background(ObsidianCard)
+                                    if (isPreparingDownload) CircularProgressIndicator(color = Color(0xFFBDBDBD),
+                                        modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                                    else Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(22.dp))
+                                    Spacer(Modifier.width(9.dp))
+                                    Text(if (isPreparingDownload) "Preparing…" else if (subject.isTvShow) "Download Episodes" else "Download",
+                                        fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                                }
+                                Surface(onClick = { viewModel.toggleFavorite(subject) },
+                                    shape = RoundedCornerShape(12.dp), color = Color(0xFF191919),
+                                    border = BorderStroke(1.dp, Color(0xFF333333)), modifier = Modifier.height(50.dp).width(92.dp)) {
+                                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(if (isFav) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                            contentDescription = if (isFav) "Remove from My List" else "Add to My List",
+                                            tint = Color.White, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(if (isFav) "Saved" else "My List", fontSize = 11.sp, color = Color.White)
+                                    }
+                                }
+                            }
+
+                            val audioOptions = (viewModel.originalSubjectDetail?.resourceDetectors.orEmpty() + subject.resourceDetectors)
+                                .distinctBy { it.resourceId }.filter { it.name.isNotBlank() }
+                            if (audioOptions.isNotEmpty() || subject.dubs.isNotEmpty() || !subject.originalLanguage.isNullOrBlank()) {
+                                Box {
+                                    Surface(
+                                        onClick = { audioMenu = true },
+                                        enabled = audioOptions.isNotEmpty() && !viewModel.isLoadingDetails && !viewModel.isPlaybackLoading,
+                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFF161616), border = BorderStroke(1.dp, Color(0xFF292929))
                                     ) {
-                                        if (actor.avatar.isNotEmpty()) {
-                                            coil.compose.AsyncImage(
-                                                model = actor.avatar,
-                                                contentDescription = actor.name,
-                                                contentScale = ContentScale.Crop, placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray), error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Person,
-                                                    contentDescription = "Avatar placeholder",
-                                                    tint = TextSecondary,
-                                                    modifier = Modifier.size(28.dp)
-                                                )
+                                        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text("Audio", color = TextSecondary, fontSize = 10.sp)
+                                                Text(viewModel.selectedResource?.name ?: subject.originalLanguage ?: subject.dubs.firstOrNull() ?: "Select audio",
+                                                    color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                                             }
+                                            if (audioOptions.isNotEmpty()) Icon(Icons.Filled.ArrowDropDown, contentDescription = "Select audio", tint = Color.White)
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = actor.name,
-                                        fontSize = 11.sp,
-                                        color = TextPrimary,
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Text(
-                                        text = actor.role.ifEmpty { if (viewModel.isAniFam) "Character" else "Cast" },
-                                        fontSize = 9.sp,
-                                        color = TextSecondary,
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
+                                    DropdownMenu(expanded = audioMenu, onDismissRequest = { audioMenu = false }) {
+                                        audioOptions.forEach { option ->
+                                            DropdownMenuItem(
+                                                text = { Text(option.name) },
+                                                trailingIcon = {
+                                                    if (option.resourceId == viewModel.selectedResource?.resourceId)
+                                                        Icon(Icons.Filled.Check, contentDescription = "Selected")
+                                                },
+                                                onClick = {
+                                                    audioMenu = false
+                                                    if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus())
+                                                        viewModel.showSupportDialog = true
+                                                    else viewModel.selectLanguageResource(option)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (subject.description.isNotBlank()) {
+                                var expanded by rememberSaveable(subject.id) { mutableStateOf(false) }
+                                var canExpand by remember(subject.id, subject.description) { mutableStateOf(false) }
+                                Text(subject.description, color = Color(0xFFBDBDBD), fontSize = 13.sp,
+                                    lineHeight = 20.sp, maxLines = if (expanded) Int.MAX_VALUE else 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    onTextLayout = { if (!expanded) canExpand = it.hasVisualOverflow })
+                                if (canExpand || expanded) {
+                                    Text(if (expanded) "Show less" else "Read more", color = Color.White,
+                                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 3.dp))
                                 }
                             }
                         }
                     }
-
+                    // Cast/actors/characters shelf intentionally omitted.
                     if (subject.isTvShow) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Episodes", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Box {
-                                OutlinedButton(onClick = { seasonMenu = true }, enabled = viewModel.seasonsList.size > 1,
-                                    border = BorderStroke(1.dp, Color(0xFF383838)),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                                    Text("Season ${viewModel.selectedSeason}")
-                                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+                        item(key = "episode_heading") {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Episodes", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    if (!viewModel.isLoadingEpisodes && viewModel.episodesList.isNotEmpty())
+                                        Text("${viewModel.episodesList.size} available", color = TextSecondary, fontSize = 11.sp)
                                 }
-                                DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
-                                    viewModel.seasonsList.forEach { season ->
-                                        DropdownMenuItem(text = { Text("Season $season") }, onClick = {
-                                            seasonMenu = false
-                                            showAllEpisodes = false
-                                            viewModel.loadEpisodesForSeason(season)
-                                        })
+                                Box {
+                                    Surface(onClick = { seasonMenu = true }, enabled = viewModel.seasonsList.size > 1,
+                                        shape = RoundedCornerShape(9.dp), color = Color(0xFF1B1B1B),
+                                        border = BorderStroke(1.dp, Color(0xFF333333))) {
+                                        Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Season ${viewModel.selectedSeason}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            if (viewModel.seasonsList.size > 1) Icon(Icons.Filled.ArrowDropDown, contentDescription = "Select season", tint = Color.White)
+                                        }
+                                    }
+                                    DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
+                                        viewModel.seasonsList.forEach { season ->
+                                            DropdownMenuItem(text = { Text("Season $season") }, trailingIcon = {
+                                                if (season == viewModel.selectedSeason) Icon(Icons.Filled.Check, contentDescription = "Selected")
+                                            }, onClick = {
+                                                seasonMenu = false
+                                                showAllEpisodes = false
+                                                if (season != viewModel.selectedSeason) viewModel.loadEpisodesForSeason(season)
+                                            })
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-            }
             // TV Show Episodes List Section
             if (subject.isTvShow) {
                 if (viewModel.isLoadingEpisodes) {
@@ -453,11 +372,11 @@ fun DetailScreen(viewModel: MovieViewModel) {
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(previewEpisodes, key = { it.episodeId }) { ep ->
                                 val playing = ep.episodeId == viewModel.currentEpisode?.episodeId
-                                Column(Modifier.width(146.dp).clickable {
+                                Column(Modifier.width(156.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF141414)).clickable {
                                     if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) viewModel.showSupportDialog = true
                                     else if (!playing) viewModel.selectEpisode(ep)
                                 }) {
-                                    Box(Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(8.dp))
+                                    Box(Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(8.dp))
                                         .background(ObsidianCard).then(if (playing) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
                                         contentAlignment = Alignment.Center) {
                                         AsyncImage(model = ep.stillPath.ifBlank { subject.poster }, contentDescription = ep.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -466,12 +385,12 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                         val progress = episodeProgress[ep.seasonNumber to ep.episodeNumber] ?: 0f
                                         if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(3.dp).background(Color.White))
                                     }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("S${ep.seasonNumber} E${ep.episodeNumber}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                         IconButton(onClick = {
                                             if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) viewModel.showSupportDialog = true
                                             else openDownloadSheet(ep)
-                                        }, modifier = Modifier.size(32.dp)) {
+                                        }, enabled = !isPreparingDownload, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF292929))) {
                                             Icon(Icons.Filled.Download, contentDescription = "Download episode", tint = Color.White, modifier = Modifier.size(18.dp))
                                         }
                                     }
@@ -526,7 +445,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
             val recommendations = filterDetailRecommendations(subject, viewModel.originalSubjectDetail, viewModel.detailRecommendations)
             if (recommendations.isNotEmpty()) {
                 item {
-                    Text("More Like This", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                    Text("More Like This", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(recommendations, key = { it.id }) { movie ->
                             MovieGridItem(movie) { viewModel.selectSubject(movie) }
