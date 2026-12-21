@@ -899,6 +899,8 @@ fun AppUpdateDialog(
 @Composable
 fun MainContent(viewModel: MovieViewModel) {
     var activeTab by remember { mutableStateOf("home") } // home, search, watchlist, history, account
+    var homeChromeHidden by remember { mutableStateOf(false) }
+    LaunchedEffect(activeTab) { if (activeTab != "home") homeChromeHidden = false }
     val updateInfo = viewModel.availableUpdateInfo
     val isForceUpdateActive = updateInfo?.isForceUpdate == true
     var forceUpdateAllowDownloadsOnly by remember { mutableStateOf(false) }
@@ -957,85 +959,28 @@ fun MainContent(viewModel: MovieViewModel) {
         Scaffold(
             bottomBar = {
                 if (!showMusicShell && viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
-                    NavigationBar(
-                        containerColor = ObsidianDark,
-                        tonalElevation = 0.dp
+                    AnimatedVisibility(
+                        visible = activeTab != "home" || !homeChromeHidden || isForceUpdateActive,
+                        enter = expandVertically(animationSpec = tween(200), expandFrom = Alignment.Bottom) + fadeIn(tween(200)),
+                        exit = shrinkVertically(animationSpec = tween(180), shrinkTowards = Alignment.Bottom) + fadeOut(tween(180))
                     ) {
-                        if (!isForceUpdateActive) {
-                            NavigationBarItem(
-                                selected = activeTab == "home",
-                                onClick = { activeTab = "home" },
-                                icon = { Icon(if (activeTab == "home") Icons.Filled.Home else Icons.Outlined.Home, contentDescription = "Home") },
-                                label = { Text("Home", fontSize = 11.sp) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.White,
-                                    selectedTextColor = Color.White,
-                                    indicatorColor = ObsidianCard,
-                                    unselectedIconColor = TextSecondary,
-                                    unselectedTextColor = TextSecondary
-                                ),
-                                modifier = Modifier.testTag("nav_home")
-                            )
-                            NavigationBarItem(
-                                selected = activeTab == "search",
-                                onClick = { activeTab = "search" },
-                                icon = { Icon(if (activeTab == "search") Icons.Filled.Search else Icons.Outlined.Search, contentDescription = "Search") },
-                                label = { Text("Search", fontSize = 11.sp) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.White,
-                                    selectedTextColor = Color.White,
-                                    indicatorColor = ObsidianCard,
-                                    unselectedIconColor = TextSecondary,
-                                    unselectedTextColor = TextSecondary
-                                ),
-                                modifier = Modifier.testTag("nav_search")
-                            )
-                            NavigationBarItem(
-                                selected = activeTab == "livetv",
-                                onClick = { activeTab = "livetv" },
-                                icon = { Icon(if (activeTab == "livetv") Icons.Filled.LiveTv else Icons.Outlined.LiveTv, contentDescription = "Live TV") },
-                                label = { Text("Live TV", fontSize = 11.sp) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.White,
-                                    selectedTextColor = Color.White,
-                                    indicatorColor = ObsidianCard,
-                                    unselectedIconColor = TextSecondary,
-                                    unselectedTextColor = TextSecondary
-                                ),
-                                modifier = Modifier.testTag("nav_livetv")
-                            )
-                        }
-
-                        NavigationBarItem(
-                            selected = activeTab == "download",
-                            onClick = { activeTab = "download" },
-                            icon = { Icon(if (activeTab == "download") Icons.Filled.Download else Icons.Outlined.Download, contentDescription = "Download") },
-                            label = { Text("Download", fontSize = 11.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.White,
-                                selectedTextColor = Color.White,
-                                indicatorColor = ObsidianCard,
-                                unselectedIconColor = TextSecondary,
-                                unselectedTextColor = TextSecondary
-                            ),
-                            modifier = Modifier.testTag("nav_download")
-                        )
-
-                        if (!isForceUpdateActive) {
-                            NavigationBarItem(
-                                selected = activeTab == "settings",
-                                onClick = { activeTab = "settings" },
-                                icon = { Icon(if (activeTab == "settings") Icons.Filled.Settings else Icons.Outlined.Settings, contentDescription = "Settings") },
-                                label = { Text("Settings", fontSize = 11.sp) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.White,
-                                    selectedTextColor = Color.White,
-                                    indicatorColor = ObsidianCard,
-                                    unselectedIconColor = TextSecondary,
-                                    unselectedTextColor = TextSecondary
-                                ),
-                                modifier = Modifier.testTag("nav_settings")
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().background(Color.Black)
+                                .navigationBarsPadding().padding(horizontal = 3.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!isForceUpdateActive) {
+                                CineflixBottomTab("Home", Icons.Outlined.Home, activeTab == "home",
+                                    Modifier.weight(1f).testTag("nav_home")) { activeTab = "home" }
+                            }
+                            CineflixBottomTab("Downloads", Icons.Outlined.Download, activeTab == "download",
+                                Modifier.weight(1f).testTag("nav_download")) { activeTab = "download" }
+                            if (!isForceUpdateActive) {
+                                CineflixBottomTab("My List", Icons.Outlined.BookmarkBorder, activeTab == "watchlist",
+                                    Modifier.weight(1f).testTag("nav_watchlist")) { activeTab = "watchlist" }
+                                CineflixBottomTab("Profile", Icons.Outlined.Person, activeTab == "settings" || activeTab == "history" || activeTab == "manage_categories",
+                                    Modifier.weight(1f).testTag("nav_settings")) { activeTab = "settings" }
+                            }
                         }
                     }
                 }
@@ -1053,12 +998,17 @@ fun MainContent(viewModel: MovieViewModel) {
                     )
                 } else {
                 when (activeTab) {
-                    "home" -> HomeScreen(viewModel, onSearch = { activeTab = "search" })
+                    "home" -> HomeScreen(
+                        viewModel,
+                        onSearch = { activeTab = "search" },
+                        onLiveTv = { activeTab = "livetv" },
+                        onChromeHidden = { homeChromeHidden = it }
+                    )
                     "search" -> SearchScreen(viewModel)
                     "livetv" -> LiveTvScreen(viewModel)
                     "watchlist" -> WatchlistScreen(
                         viewModel,
-                        onBack = { activeTab = "settings" }
+                        onBack = { activeTab = "home" }
                     )
                     "download" -> DownloadScreen(viewModel)
                     "settings" -> SettingsScreen(
@@ -1183,6 +1133,31 @@ fun MainContent(viewModel: MovieViewModel) {
                 telegramUrl = "https://t.me/AnyFilmOfficial"
             )
         }
+    }
+}
+
+@Composable
+private fun CineflixBottomTab(
+    label: String,
+    image: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val tint = if (selected) Color.White else TextSecondary
+    Column(
+        modifier = modifier.padding(horizontal = 2.dp).heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(imageVector = image, contentDescription = label, tint = tint, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.size(width = 24.dp, height = 2.dp).clip(RoundedCornerShape(2.dp))
+            .background(if (selected) Color.White else Color.Transparent))
     }
 }
 
