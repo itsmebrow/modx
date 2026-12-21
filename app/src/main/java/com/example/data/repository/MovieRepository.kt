@@ -268,22 +268,61 @@ class MovieRepository(
     suspend fun getTrending(page: Int = 1, pageSize: Int = 20): List<MovieSubject> = withContext(Dispatchers.IO) {
         val providerKey = providerCacheKey
         val cached = if (page == 1) getCachedTrending() else emptyList()
-        try {
-            val response = retryWithBackoff { api.getTrending(page, pageSize) }
-            val list = response.data?.let { data ->
-                if (data.list.isNotEmpty()) data.list else data.items
-            } ?: emptyList()
-            if ((response.code == 200 || response.code == 0) && list.isNotEmpty()) {
-                if (page == 1) {
+        if (isMxPlayer) {
+            try {
+                val homeSec = getCategorySections(0, 1)
+                val list = homeSec.firstOrNull()?.items ?: emptyList()
+                if (list.isNotEmpty()) {
                     memoryTrendingCache[providerKey] = list
-                    saveMoviesToDisk("trending_${providerKey}", list)
+                    if (page == 1) saveMoviesToDisk("trending_$providerKey", list)
                 }
-                list
-            } else {
+                if (list.isNotEmpty()) list else cached
+            } catch (e: Exception) {
                 cached.ifEmpty { memoryTrendingCache[providerKey] ?: emptyList() }
             }
-        } catch (e: Exception) {
-            cached.ifEmpty { memoryTrendingCache[providerKey] ?: emptyList() }
+        } else if (isCastle) {
+            try {
+                val homeSec = getCategorySections(0, 1)
+                val bannerSec = homeSec.firstOrNull { it.type == "BANNER" }
+                val list = bannerSec?.items ?: homeSec.firstOrNull()?.items ?: emptyList()
+                if (list.isNotEmpty()) {
+                    memoryTrendingCache[providerKey] = list
+                    if (page == 1) saveMoviesToDisk("trending_$providerKey", list)
+                }
+                if (list.isNotEmpty()) list else cached
+            } catch (e: Exception) {
+                cached.ifEmpty { memoryTrendingCache[providerKey] ?: emptyList() }
+            }
+        } else if (isAniFam) {
+            try {
+                val home = retryWithBackoff { aniFamApi.getHome() }
+                val list = (if (home.trending.isNotEmpty()) home.trending else home.spotlight).map { it.toMovieSubject() }
+                if (list.isNotEmpty()) {
+                    memoryTrendingCache[providerKey] = list
+                    if (page == 1) saveMoviesToDisk("trending_anifam", list)
+                }
+                if (list.isNotEmpty()) list else cached
+            } catch (e: Exception) {
+                cached.ifEmpty { memoryTrendingCache[providerKey] ?: emptyList() }
+            }
+        } else {
+            try {
+                val response = retryWithBackoff { api.getTrending(page, pageSize) }
+                val list = response.data?.let { data ->
+                    if (data.list.isNotEmpty()) data.list else data.items
+                } ?: emptyList()
+                if ((response.code == 200 || response.code == 0) && list.isNotEmpty()) {
+                    if (page == 1) {
+                        memoryTrendingCache[providerKey] = list
+                        saveMoviesToDisk("trending_${providerKey}", list)
+                    }
+                    list
+                } else {
+                    cached.ifEmpty { memoryTrendingCache[providerKey] ?: emptyList() }
+                }
+            } catch (e: Exception) {
+                cached.ifEmpty { memoryTrendingCache[providerKey] ?: emptyList() }
+            }
         }
     }
 
@@ -375,20 +414,40 @@ class MovieRepository(
     }
 
     suspend fun getDetailRec(subjectId: String): List<MovieSubject> = withContext(Dispatchers.IO) {
-        if (isLegacyProviderId(subjectId)) return@withContext emptyList()
-        try {
-            val req = mapOf(
-                "subjectId" to subjectId,
-                "page" to 1,
-                "pageSize" to 15
-            )
-            val response = api.getDetailRec(req)
-            val list = response.data?.let { data ->
-                if (data.list.isNotEmpty()) data.list else data.items
-            } ?: emptyList()
-            if (response.code == 0 || response.code == 200) list else emptyList()
-        } catch (e: Exception) {
+        if (isMxPlayer || isMxPlayerSubject(subjectId)) {
+            try {
+                MxPlayerNetworkClient.getRecommendations(subjectId)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } else if (isCastle) {
+            try {
+                CastleNetworkClient.getRecommendations(subjectId)
+            } catch (e: Exception) {
+                emptyList()
+            }
+        } else if (isAniFam) {
+            val numId = parseAniFamId(subjectId)
+            val cached = if (numId != null) aniFamDetailCache[numId] else null
+            if (cached != null && cached.recommended.isNotEmpty()) {
+                return@withContext cached.recommended.map { it.toMovieSubject() }
+            }
             emptyList()
+        } else {
+            try {
+                val req = mapOf(
+                    "subjectId" to subjectId,
+                    "page" to 1,
+                    "pageSize" to 15
+                )
+                val response = api.getDetailRec(req)
+                val list = response.data?.let { data ->
+                    if (data.list.isNotEmpty()) data.list else data.items
+                } ?: emptyList()
+                if (response.code == 0 || response.code == 200) list else emptyList()
+            } catch (e: Exception) {
+                emptyList()
+            }
         }
     }
 
@@ -396,21 +455,93 @@ class MovieRepository(
         val providerKey = providerCacheKey
         val cacheKey = "${providerKey}_$categoryId"
         val cached = if (page == 1) getCachedCategorySections(categoryId) else (memorySectionsCache[cacheKey] ?: emptyList())
-        if (categoryId == 28) return@withContext emptyList()
-        try {
-            val response = retryWithBackoff { api.getList(GetListRequest(categoryId, page, pageSize)) }
-            val sections = response.data?.sections ?: emptyList()
-            if ((response.code == 200 || response.code == 0) && sections.isNotEmpty()) {
-                if (page == 1) {
+        if (isMxPlayer) {
+            try {
+                val sections = MxPlayerNetworkClient.getHomeSections()
+                if (sections.isNotEmpty()) {
                     memorySectionsCache[cacheKey] = sections
-                    saveSectionsToDisk(cacheKey, sections)
-                }
-                sections
-            } else {
+                    if (page == 1) saveSectionsToDisk(cacheKey, sections)
+                    sections
+                } else cached
+            } catch (e: Exception) {
                 cached
             }
-        } catch (e: Exception) {
-            cached
+        } else if (isCastle) {
+            try {
+                val sections = CastleNetworkClient.getCategorySections(categoryId, page)
+                if (sections.isNotEmpty()) {
+                    memorySectionsCache[cacheKey] = sections
+                    if (page == 1) saveSectionsToDisk(cacheKey, sections)
+                    sections
+                } else cached
+            } catch (e: Exception) {
+                cached
+            }
+        } else if (isAniFam) {
+            try {
+                if (categoryId == 0 || categoryId == 2) {
+                    val home = retryWithBackoff { aniFamApi.getHome() }
+                    val sections = mutableListOf<CategorySection>()
+                    if (home.spotlight.isNotEmpty()) {
+                        sections.add(CategorySection("Spotlight", "SPOTLIGHT", home.spotlight.map { it.toMovieSubject() }))
+                    }
+                    if (home.trending.isNotEmpty()) {
+                        sections.add(CategorySection("Trending Anime", "TRENDING", home.trending.map { it.toMovieSubject() }, deepLink = "anifam://browse?sort=popular"))
+                    }
+                    if (home.latest.isNotEmpty()) {
+                        sections.add(CategorySection("Latest Episodes", "LATEST", home.latest.map { it.toMovieSubject() }, deepLink = "anifam://browse"))
+                    }
+                    if (home.new_releases.isNotEmpty()) {
+                        sections.add(CategorySection("New Releases", "NEW", home.new_releases.map { it.toMovieSubject() }, deepLink = "anifam://browse?sort=recent"))
+                    }
+                    if (home.top_airing.isNotEmpty()) {
+                        sections.add(CategorySection("Top Airing", "AIRING", home.top_airing.map { it.toMovieSubject() }, deepLink = "anifam://browse?status=airing&sort=popular"))
+                    }
+                    if (home.most_popular.isNotEmpty()) {
+                        sections.add(CategorySection("Most Popular", "POPULAR", home.most_popular.map { it.toMovieSubject() }, deepLink = "anifam://browse?sort=popular"))
+                    }
+                    if (home.completed.isNotEmpty()) {
+                        sections.add(CategorySection("Completed Anime", "COMPLETED", home.completed.map { it.toMovieSubject() }, deepLink = "anifam://browse?status=completed&sort=popular"))
+                    }
+                    if (home.top_movies.isNotEmpty()) {
+                        sections.add(CategorySection("Top Anime Movies", "MOVIES", home.top_movies.map { it.toMovieSubject() }, deepLink = "anifam://browse?type=movie&sort=popular"))
+                    }
+                    if (sections.isNotEmpty()) {
+                        memorySectionsCache[cacheKey] = sections
+                        if (page == 1) saveSectionsToDisk(cacheKey, sections)
+                    }
+                    if (sections.isNotEmpty()) sections else cached
+                } else {
+                    val genreItem = getAniFamGenres().find { it.id == categoryId }
+                    val slug = genreItem?.slug
+                    val browse = retryWithBackoff { aniFamApi.browse(genre = slug, page = page) }
+                    val items = browse.data.map { it.toMovieSubject() }
+                    val sec = listOf(CategorySection(genreItem?.name ?: "Anime", "GENRE", items, deepLink = "anifam://browse?genre=${slug ?: ""}"))
+                    if (items.isNotEmpty()) {
+                        memorySectionsCache[cacheKey] = sec
+                        if (page == 1) saveSectionsToDisk(cacheKey, sec)
+                    }
+                    if (items.isNotEmpty()) sec else cached
+                }
+            } catch (e: Exception) {
+                cached
+            }
+        } else {
+            try {
+                val response = retryWithBackoff { api.getList(GetListRequest(categoryId, page, pageSize)) }
+                val sections = response.data?.sections ?: emptyList()
+                if ((response.code == 200 || response.code == 0) && sections.isNotEmpty()) {
+                    if (page == 1) {
+                        memorySectionsCache[cacheKey] = sections
+                        saveSectionsToDisk(cacheKey, sections)
+                    }
+                    sections
+                } else {
+                    cached
+                }
+            } catch (e: Exception) {
+                cached
+            }
         }
     }
 
@@ -418,28 +549,39 @@ class MovieRepository(
         val providerKey = providerCacheKey
         val cacheKey = "${providerKey}_$categoryId"
         val cached = if (page == 1) getCachedCategoryList(categoryId) else (memoryCategoryCache[cacheKey] ?: emptyList())
-        if (categoryId == 28) return@withContext emptyList()
-        try {
-            val response = retryWithBackoff { api.getList(GetListRequest(categoryId, page, pageSize)) }
-            val sections = response.data?.sections ?: emptyList()
-            if (sections.isNotEmpty() && page == 1) {
-                memorySectionsCache[cacheKey] = sections
-                saveSectionsToDisk(cacheKey, sections)
-            }
-            val list = response.data?.let { data ->
-                if (data.list.isNotEmpty()) data.list else data.items
-            } ?: emptyList()
-            if ((response.code == 200 || response.code == 0) && list.isNotEmpty()) {
-                if (page == 1) {
-                    memoryCategoryCache[cacheKey] = list
-                    saveMoviesToDisk(cacheKey, list)
-                }
-                list
+        if (isCastle || isAniFam) {
+            val sections = getCategorySections(categoryId, page, pageSize)
+            val allItems = sections.flatMap { it.items }
+            if (allItems.isNotEmpty()) {
+                memoryCategoryCache[cacheKey] = allItems
+                if (page == 1) saveMoviesToDisk(cacheKey, allItems)
+                allItems
             } else {
                 cached
             }
-        } catch (e: Exception) {
-            cached
+        } else {
+            try {
+                val response = retryWithBackoff { api.getList(GetListRequest(categoryId, page, pageSize)) }
+                val sections = response.data?.sections ?: emptyList()
+                if (sections.isNotEmpty() && page == 1) {
+                    memorySectionsCache[cacheKey] = sections
+                    saveSectionsToDisk(cacheKey, sections)
+                }
+                val list = response.data?.let { data ->
+                    if (data.list.isNotEmpty()) data.list else data.items
+                } ?: emptyList()
+                if ((response.code == 200 || response.code == 0) && list.isNotEmpty()) {
+                    if (page == 1) {
+                        memoryCategoryCache[cacheKey] = list
+                        saveMoviesToDisk(cacheKey, list)
+                    }
+                    list
+                } else {
+                    cached
+                }
+            } catch (e: Exception) {
+                cached
+            }
         }
     }
 
@@ -484,8 +626,21 @@ class MovieRepository(
         }
     }
 
-    private fun isLegacyProviderId(subjectId: String): Boolean =
-        listOf("anifam_", "castle_", "mxplayer_", "pikashow_").any { subjectId.startsWith(it, ignoreCase = true) }
+    private fun isPikaShowSubject(subjectId: String): Boolean {
+        return subjectId.startsWith("pikashow_")
+    }
+
+    private fun isCastleSubject(subjectId: String): Boolean {
+        return subjectId.startsWith("castle_") || (isCastle && !subjectId.startsWith("anifam_") && !subjectId.startsWith("mxplayer_") && !subjectId.startsWith("pikashow_") && !subjectId.startsWith("moviebox_") && !subjectId.startsWith("mb_") && !subjectId.startsWith("tmdb_"))
+    }
+
+    private fun isAniFamSubject(subjectId: String): Boolean {
+        return subjectId.startsWith("anifam_") || (isAniFam && !subjectId.startsWith("castle_") && !subjectId.startsWith("mxplayer_") && !subjectId.startsWith("pikashow_") && !subjectId.startsWith("moviebox_") && !subjectId.startsWith("mb_") && !subjectId.startsWith("tmdb_"))
+    }
+
+    private fun isMxPlayerSubject(subjectId: String): Boolean {
+        return subjectId.startsWith("mxplayer_") || (isMxPlayer && !subjectId.startsWith("castle_") && !subjectId.startsWith("anifam_") && !subjectId.startsWith("pikashow_") && !subjectId.startsWith("moviebox_") && !subjectId.startsWith("mb_") && !subjectId.startsWith("tmdb_"))
+    }
 
     private fun parseAniFamId(subjectId: String): Int? {
         return subjectId.removePrefix("anifam_").toIntOrNull()
@@ -495,39 +650,164 @@ class MovieRepository(
         val cached = detailCache[subjectId]
         if (cached != null) return@withContext cached
 
-        if (isLegacyProviderId(subjectId)) return@withContext null
-        try {
-            val response = api.getDetail(subjectId)
-            if ((response.code == 200 || response.code == 0) && response.data != null) {
-                detailCache[subjectId] = response.data
-                response.data
-            } else {
+        if (isPikaShowSubject(subjectId)) {
+            val res = com.example.data.network.PikaShowNetworkClient.getDetail(subjectId)
+            if (res != null) {
+                detailCache[subjectId] = res
+                detailCache[res.id] = res
+            }
+            res
+        } else if (isMxPlayerSubject(subjectId)) {
+            val res = MxPlayerNetworkClient.getDetail(subjectId)
+            if (res != null) {
+                detailCache[subjectId] = res
+                detailCache[res.id] = res
+            }
+            res
+        } else if (isCastleSubject(subjectId)) {
+            val res = CastleNetworkClient.getDetail(subjectId)
+            if (res != null) {
+                detailCache[subjectId] = res
+                detailCache[res.id] = res
+            }
+            res
+        } else if (isAniFamSubject(subjectId)) {
+            val numId = parseAniFamId(subjectId) ?: return@withContext null
+            try {
+                val detail = aniFamApi.getAnimeDetail(numId)
+                aniFamDetailCache[numId] = detail
+
+                // Pre-fetch episodes so seasonList is properly populated
+                val epResponse = try { aniFamApi.getEpisodes(numId) } catch (e: Exception) { null }
+                val epList = epResponse?.data ?: emptyList()
+
+                epList.forEach { ep ->
+                    aniFamEpisodeMap["${numId}_${ep.episodeNumber}"] = ep.id
+                    aniFamEpisodeItemMap[ep.id] = ep
+                }
+
+                // Determine sub/dub options from episodes
+                val hasAnySub = epList.any { it.isSubAvailable }
+                val hasAnyDub = epList.any { it.isDubAvailable }
+                val dubOptions = mutableListOf<String>()
+                if (hasAnySub) dubOptions.add("Sub")
+                if (hasAnyDub) dubOptions.add("Dub")
+                if (dubOptions.isEmpty()) dubOptions.add("Sub")
+
+                val resourceDetectors = mutableListOf<ResourceDetector>()
+                if (hasAnySub) {
+                    resourceDetectors.add(ResourceDetector("sub", "Sub"))
+                    resourceDetectors.add(ResourceDetector("sub_server_2", "Sub 1"))
+                    resourceDetectors.add(ResourceDetector("sub_server_3", "Sub 2"))
+                    resourceDetectors.add(ResourceDetector("sub_server_4", "Sub 3"))
+                    resourceDetectors.add(ResourceDetector("sub_server_5", "Sub 4"))
+                }
+                if (hasAnyDub) {
+                    resourceDetectors.add(ResourceDetector("dub", "Dub"))
+                    resourceDetectors.add(ResourceDetector("dub_server_2", "Dub 1"))
+                    resourceDetectors.add(ResourceDetector("dub_server_3", "Dub 2"))
+                    resourceDetectors.add(ResourceDetector("dub_server_4", "Dub 3"))
+                    resourceDetectors.add(ResourceDetector("dub_server_5", "Dub 4"))
+                }
+                if (resourceDetectors.isEmpty()) {
+                    resourceDetectors.add(ResourceDetector("sub", "Sub"))
+                }
+
+                val episodeInfoList = epList.map { ep ->
+                    EpisodeInfo(
+                        episode = ep.episodeNumber,
+                        title = ep.title ?: "Episode ${ep.episodeNumber}",
+                        duration = detail.duration ?: "24 min",
+                        stillPath = detail.fullPosterUrl
+                    )
+                }
+
+                val movieSubject = MovieSubject(
+                    id = if (subjectId.startsWith("anifam_")) subjectId else "anifam_$subjectId",
+                    name = detail.displayName,
+                    poster = detail.fullPosterUrl,
+                    backdrop = detail.fullBannerUrl,
+                    description = detail.synopsis ?: "",
+                    rating = detail.score?.let { String.format("%.1f", it) },
+                    year = detail.type ?: "Anime",
+                    genres = detail.genres.map { it.name },
+                    isTvShow = detail.type?.equals("Movie", ignoreCase = true) != true,
+                    totalSeasons = 1,
+                    duration = detail.duration,
+                    dubs = dubOptions,
+                    cast = detail.characters.map { it.toCastMember() },
+                    resourceDetectors = resourceDetectors,
+                    seasonList = listOf(SeasonInfo(season = 1, episodeList = episodeInfoList))
+                )
+
+                detailCache[subjectId] = movieSubject
+                detailCache[movieSubject.id] = movieSubject
+                movieSubject
+            } catch (e: Exception) {
                 null
             }
-        } catch (e: Exception) {
-            null
+        } else {
+            try {
+                val response = api.getDetail(subjectId)
+                if ((response.code == 200 || response.code == 0) && response.data != null) {
+                    detailCache[subjectId] = response.data
+                    response.data
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                null
+            }
         }
     }
 
     suspend fun getEpisodes(subjectId: String, season: Int): List<Episode> = withContext(Dispatchers.IO) {
-        if (isLegacyProviderId(subjectId)) return@withContext emptyList()
-        val detail = getDetail(subjectId)
-        if (detail != null && detail.seasonList.isNotEmpty()) {
-            val seasonInfo = detail.seasonList.find { it.season == season }
-            if (seasonInfo != null) {
-                return@withContext seasonInfo.episodeList.map { epInfo ->
+        if (isPikaShowSubject(subjectId)) {
+            com.example.data.network.PikaShowNetworkClient.getEpisodes(subjectId, season)
+        } else if (isMxPlayerSubject(subjectId)) {
+            MxPlayerNetworkClient.getEpisodes(subjectId, season)
+        } else if (isCastleSubject(subjectId)) {
+            CastleNetworkClient.getEpisodes(subjectId, season)
+        } else if (isAniFamSubject(subjectId)) {
+            val numId = parseAniFamId(subjectId) ?: return@withContext emptyList()
+            try {
+                val epResponse = aniFamApi.getEpisodes(numId)
+                val detail = detailCache[subjectId] ?: detailCache["anifam_$numId"] ?: detailCache[numId.toString()]
+                val still = detail?.poster ?: ""
+                epResponse.data.map { ep ->
+                    aniFamEpisodeMap["${numId}_${ep.episodeNumber}"] = ep.id
+                    aniFamEpisodeItemMap[ep.id] = ep
                     Episode(
-                        episodeId = "${subjectId}_S${season}_E${epInfo.episode}",
-                        title = epInfo.title.ifEmpty { "Episode ${epInfo.episode}" },
-                        episodeNumber = epInfo.episode,
-                        seasonNumber = season,
-                        duration = epInfo.duration.ifEmpty { "45 min" },
-                        stillPath = epInfo.stillPath
+                        episodeId = "anifam_${numId}_${ep.episodeNumber}",
+                        title = ep.title ?: "Episode ${ep.episodeNumber}",
+                        episodeNumber = ep.episodeNumber,
+                        seasonNumber = 1,
+                        duration = detail?.duration ?: "24 min",
+                        stillPath = still
                     )
                 }
+            } catch (e: Exception) {
+                emptyList()
             }
+        } else {
+            val detail = getDetail(subjectId)
+            if (detail != null && detail.seasonList.isNotEmpty()) {
+                val seasonInfo = detail.seasonList.find { it.season == season }
+                if (seasonInfo != null) {
+                    return@withContext seasonInfo.episodeList.map { epInfo ->
+                        Episode(
+                            episodeId = "${subjectId}_S${season}_E${epInfo.episode}",
+                            title = epInfo.title.ifEmpty { "Episode ${epInfo.episode}" },
+                            episodeNumber = epInfo.episode,
+                            seasonNumber = season,
+                            duration = epInfo.duration.ifEmpty { "45 min" },
+                            stillPath = epInfo.stillPath
+                        )
+                    }
+                }
+            }
+            emptyList()
         }
-        emptyList()
     }
 
     suspend fun getPlayInfo(
@@ -537,12 +817,161 @@ class MovieRepository(
         quality: String = "1080p",
         resourceId: String? = null
     ): PlayInfo = withContext(Dispatchers.IO) {
-        if (isLegacyProviderId(subjectId)) return@withContext PlayInfo()
-        try {
-            val rawInfo = api.playInfo(subjectId, season, episode, quality, resourceId)
-            rawInfo.copy(subTitleList = deduplicateSubtitles(rawInfo.subTitleList))
-        } catch (e: Exception) {
-            PlayInfo(emptyList(), emptyList())
+        if (isPikaShowSubject(subjectId)) {
+            com.example.data.network.PikaShowNetworkClient.getPlayInfo(subjectId, season, episode, resourceId)
+        } else if (isMxPlayerSubject(subjectId)) {
+            MxPlayerNetworkClient.getPlayInfo(subjectId, episode, season)
+        } else if (isCastleSubject(subjectId)) {
+            CastleNetworkClient.getPlayInfo(subjectId, episode, season, resourceId)
+        } else if (isAniFamSubject(subjectId)) {
+            val numId = parseAniFamId(subjectId) ?: return@withContext PlayInfo()
+            val epId = aniFamEpisodeMap["${numId}_${episode}"]
+                ?: try {
+                    val epResponse = aniFamApi.getEpisodes(numId)
+                    val found = epResponse.data.find { it.episodeNumber == episode }
+                    found?.id
+                } catch (e: Exception) { null }
+
+            if (epId == null) return@withContext PlayInfo()
+
+            val track = if (resourceId?.lowercase()?.contains("dub") == true) "dub" else "sub"
+            val targetServerId = Regex("_server_(\\d+)").find(resourceId ?: "")?.groupValues?.get(1)?.toIntOrNull()
+            try {
+                val playResp = aniFamApi.playEpisode(epId, mapOf("track" to track))
+                val streams = mutableListOf<StreamItem>()
+                val subtitles = mutableListOf<SubtitleItem>()
+
+                var directSource: AniFamPlaySource? = null
+
+                if (targetServerId != null) {
+                    try {
+                        val resolved = aniFamApi.resolveSource(epId, mapOf("server_id" to targetServerId, "track" to track))
+                        if (!resolved.url.isNullOrEmpty()) {
+                            directSource = resolved
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.w("MovieRepository", "Failed to resolve AniFam server $targetServerId: ${e.message}")
+                    }
+                }
+
+                if (directSource == null || directSource.url.isNullOrEmpty()) {
+                    directSource = playResp.sources.find { it.kind == "hls" && !it.url.isNullOrEmpty() }
+                }
+                if (directSource == null || directSource.url.isNullOrEmpty()) {
+                    val sId = playResp.sources.firstOrNull { it.server_id != null }?.server_id ?: 2
+                    try {
+                        val resolved = aniFamApi.resolveSource(epId, mapOf("server_id" to sId, "track" to track))
+                        if (!resolved.url.isNullOrEmpty()) {
+                            directSource = resolved
+                        }
+                    } catch (_: Exception) {}
+                }
+                if (directSource == null) {
+                    directSource = playResp.sources.firstOrNull { !it.url.isNullOrEmpty() }
+                }
+
+                if (directSource?.url != null) {
+                    val mainUrl = directSource.url
+                    val cookies = directSource.media_headers?.entries?.joinToString("; ") { "${it.key}=${it.value}" } ?: ""
+
+                    if (directSource.qualities.isNotEmpty()) {
+                        directSource.qualities.forEach { q ->
+                            val height = q.height ?: 1080
+                            val qLabel = "${height}p"
+                            streams.add(StreamItem(quality = qLabel, url = mainUrl, cookie = cookies))
+                        }
+                    } else {
+                        streams.add(StreamItem(quality = "1080p", url = mainUrl, cookie = cookies))
+                        streams.add(StreamItem(quality = "720p", url = mainUrl, cookie = cookies))
+                    }
+
+                    directSource.subtitles.forEach { sub ->
+                        if (!sub.url.isNullOrEmpty()) {
+                            val label = sub.label?.trim()
+                            val cleanLang = when {
+                                !label.isNullOrBlank() -> {
+                                    // Remove long uploader tags like "(Subtitled by @Shridhuu)" but keep language name
+                                    if (label.contains("English", ignoreCase = true) && label.contains("subtitled by", ignoreCase = true)) {
+                                        "English"
+                                    } else {
+                                        label
+                                    }
+                                }
+                                sub.lang?.equals("en", ignoreCase = true) == true -> "English"
+                                !sub.lang.isNullOrBlank() -> sub.lang.uppercase()
+                                else -> "English"
+                            }
+                            subtitles.add(SubtitleItem(language = cleanLang, url = sub.url))
+                        }
+                    }
+                }
+
+                var skipIntro = directSource?.skip?.intro
+                if (skipIntro == null && directSource?.server_id != null) {
+                    try {
+                        val resolvedForSkip = aniFamApi.resolveSource(
+                            epId,
+                            mapOf("server_id" to directSource.server_id!!, "track" to track)
+                        )
+                        skipIntro = resolvedForSkip.skip?.intro
+                    } catch (_: Exception) {}
+                }
+                val introStart = skipIntro?.getOrNull(0)
+                val introEnd = skipIntro?.getOrNull(1)
+                val validIntro = introStart != null && introEnd != null && introEnd > introStart
+
+                // Also scan the alternate track (sub vs dub) so all language subtitles are available
+                val altTrack = if (track == "dub") "sub" else "dub"
+                try {
+                    val altResp = aniFamApi.playEpisode(epId, mapOf("track" to altTrack))
+                    val altSources = mutableListOf<AniFamPlaySource>()
+                    altSources.addAll(altResp.sources)
+                    if (altResp.sources.none { it.subtitles.isNotEmpty() }) {
+                        val altSid = altResp.sources.firstOrNull { it.server_id != null }?.server_id
+                        if (altSid != null) {
+                            try {
+                                altSources.add(aniFamApi.resolveSource(epId, mapOf("server_id" to altSid, "track" to altTrack)))
+                            } catch (_: Exception) {}
+                        }
+                    }
+                    altSources.forEach { src ->
+                        src.subtitles.forEach { sub ->
+                            if (!sub.url.isNullOrEmpty()) {
+                                val label = sub.label?.trim()
+                                val cleanLang = when {
+                                    !label.isNullOrBlank() -> {
+                                        if (label.contains("English", ignoreCase = true) && label.contains("subtitled by", ignoreCase = true)) {
+                                            "English"
+                                        } else {
+                                            label
+                                        }
+                                    }
+                                    sub.lang?.equals("en", ignoreCase = true) == true -> "English"
+                                    !sub.lang.isNullOrBlank() -> sub.lang.uppercase()
+                                    else -> "English"
+                                }
+                                subtitles.add(SubtitleItem(language = cleanLang, url = sub.url))
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+
+                PlayInfo(
+                    streamList = streams,
+                    subTitleList = deduplicateSubtitles(subtitles),
+                    skipIntroStartSec = if (validIntro) introStart else null,
+                    skipIntroEndSec = if (validIntro) introEnd else null
+                )
+            } catch (e: Exception) {
+                PlayInfo()
+            }
+        } else {
+            try {
+                val rawInfo = api.playInfo(subjectId, season, episode, quality, resourceId)
+                rawInfo.copy(subTitleList = deduplicateSubtitles(rawInfo.subTitleList))
+            } catch (e: Exception) {
+                PlayInfo(emptyList(), emptyList())
+            }
         }
     }
 
@@ -570,18 +999,39 @@ class MovieRepository(
     suspend fun search(query: String, page: Int = 1): List<MovieSubject> = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         if (cleanQuery.isBlank()) return@withContext emptyList()
-        try {
-            val response = retryWithBackoff { api.search(cleanQuery, page, 30) }
-            val items = response.data?.let { data ->
-                if (data.items.isNotEmpty()) data.items else data.list
-            } ?: emptyList()
-            if ((response.code == 200 || response.code == 0) && items.isNotEmpty()) {
-                items
-            } else {
+        if (isMxPlayer) {
+            try {
+                MxPlayerNetworkClient.search(cleanQuery)
+            } catch (e: Exception) {
                 emptyList()
             }
-        } catch (e: Exception) {
-            emptyList()
+        } else if (isCastle) {
+            try {
+                CastleNetworkClient.search(cleanQuery, page)
+            } catch (e: Exception) {
+                emptyList()
+            }
+        } else if (isAniFam) {
+            try {
+                val browse = retryWithBackoff { aniFamApi.search(cleanQuery, page) }
+                browse.data.map { it.toMovieSubject() }
+            } catch (e: Exception) {
+                emptyList()
+            }
+        } else {
+            try {
+                val response = retryWithBackoff { api.search(cleanQuery, page, 30) }
+                val items = response.data?.let { data ->
+                    if (data.items.isNotEmpty()) data.items else data.list
+                } ?: emptyList()
+                if ((response.code == 200 || response.code == 0) && items.isNotEmpty()) {
+                    items
+                } else {
+                    emptyList()
+                }
+            } catch (e: Exception) {
+                emptyList()
+            }
         }
     }
 
@@ -603,6 +1053,24 @@ class MovieRepository(
     suspend fun getSearchSuggestions(query: String? = null): List<String> = withContext(Dispatchers.IO) {
         val cleanQuery = query?.trim()
         if (!cleanQuery.isNullOrEmpty()) {
+            val tmdbSuggestions = try {
+                com.example.data.network.TmdbOttService.searchSuggestions(cleanQuery, animeOnly = isAniFam)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (isAniFam) {
+                val aniFamExtra = if (tmdbSuggestions.size < 6) {
+                    try {
+                        aniFamApi.searchSuggest(cleanQuery).map { it.displayName }
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                } else emptyList()
+                return@withContext (tmdbSuggestions + aniFamExtra).distinctBy { it.lowercase() }.take(15)
+            }
+            if (tmdbSuggestions.isNotEmpty()) {
+                return@withContext tmdbSuggestions
+            }
             return@withContext try {
                 val response = api.getSearchSuggestions(cleanQuery)
                 if (response.code == 0 || response.code == 200) response.data else emptyList()
@@ -611,40 +1079,71 @@ class MovieRepository(
             }
         }
 
-        try {
-            val response = api.getSearchSuggestions(null)
-            if ((response.code == 0 || response.code == 200) && response.data.isNotEmpty()) {
-                response.data
-            } else {
-                listOf(
-                    "Deadpool & Wolverine",
-                    "Dune: Part Two",
-                    "Loki",
-                    "Stranger Things",
-                    "House of the Dragon",
-                    "Oppenheimer",
-                    "The Boys",
-                    "Avengers: Endgame",
-                    "Breaking Bad",
-                    "Spider-Man: Across the Spider-Verse"
-                )
-            }
-        } catch (e: Exception) {
-            if (query.isNullOrBlank()) {
-                listOf(
-                    "Deadpool & Wolverine",
-                    "Dune: Part Two",
-                    "Loki",
-                    "Stranger Things",
-                    "House of the Dragon",
-                    "Oppenheimer",
-                    "The Boys",
-                    "Avengers: Endgame",
-                    "Breaking Bad",
-                    "Spider-Man: Across the Spider-Verse"
-                )
-            } else {
-                emptyList()
+        if (isCastle) {
+            listOf(
+                "Mirzapur",
+                "Panchayat",
+                "Naruto: Shippuden",
+                "Demon Slayer: Kimetsu no Yaiba",
+                "Jujutsu Kaisen",
+                "Kalki 2898 AD",
+                "Jawan",
+                "Pushpa: The Rise",
+                "Stree 2",
+                "Kota Factory",
+                "Money Heist",
+                "Squid Game",
+                "Stranger Things"
+            )
+        } else if (isAniFam) {
+            listOf(
+                "Solo Leveling",
+                "Demon Slayer: Kimetsu no Yaiba",
+                "Jujutsu Kaisen",
+                "Attack on Titan",
+                "One Piece",
+                "Naruto: Shippuden",
+                "Bleach: Thousand-Year Blood War",
+                "Chainsaw Man",
+                "Spy x Family",
+                "Death Note"
+            )
+        } else {
+            try {
+                val response = api.getSearchSuggestions(null)
+                if ((response.code == 0 || response.code == 200) && response.data.isNotEmpty()) {
+                    response.data
+                } else {
+                    listOf(
+                        "Deadpool & Wolverine",
+                        "Dune: Part Two",
+                        "Loki",
+                        "Stranger Things",
+                        "House of the Dragon",
+                        "Oppenheimer",
+                        "The Boys",
+                        "Avengers: Endgame",
+                        "Breaking Bad",
+                        "Spider-Man: Across the Spider-Verse"
+                    )
+                }
+            } catch (e: Exception) {
+                if (query.isNullOrBlank()) {
+                    listOf(
+                        "Deadpool & Wolverine",
+                        "Dune: Part Two",
+                        "Loki",
+                        "Stranger Things",
+                        "House of the Dragon",
+                        "Oppenheimer",
+                        "The Boys",
+                        "Avengers: Endgame",
+                        "Breaking Bad",
+                        "Spider-Man: Across the Spider-Verse"
+                    )
+                } else {
+                    emptyList()
+                }
             }
         }
     }
