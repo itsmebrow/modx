@@ -900,7 +900,7 @@ fun AppUpdateDialog(
 fun MainContent(viewModel: MovieViewModel) {
     var activeTab by remember { mutableStateOf("home") } // home, search, watchlist, history, account
     var homeChromeHidden by remember { mutableStateOf(false) }
-    LaunchedEffect(activeTab) { if (activeTab != "home") homeChromeHidden = false }
+    LaunchedEffect(activeTab) { if (activeTab != "home") { homeChromeHidden = false; viewModel.lockAdultCategory() } }
     val updateInfo = viewModel.availableUpdateInfo
     val isForceUpdateActive = updateInfo?.isForceUpdate == true
     var forceUpdateAllowDownloadsOnly by remember { mutableStateOf(false) }
@@ -1014,7 +1014,8 @@ fun MainContent(viewModel: MovieViewModel) {
                         viewModel, 
                         onNavigateToHistory = { activeTab = "history" },
                         onNavigateToWatchlist = { activeTab = "watchlist" },
-                        onNavigateToManageCategories = { activeTab = "manage_categories" }
+                        onNavigateToManageCategories = { activeTab = "manage_categories" },
+                        onNavigateToDownloads = { activeTab = "download" }
                     )
                     "manage_categories" -> ManageCategoriesScreen(
                         viewModel,
