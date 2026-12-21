@@ -2,6 +2,10 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,7 +158,7 @@ fun UniversalDownloadSheet(
     LaunchedEffect(options, resourceId, probe) {
         if (!isInitialSelection) {
             loadingVariant = true
-            val info = runCatching { resolveVariant(options, resourceId, probe) }.getOrNull()
+            val info = try { resolveVariant(options, resourceId, probe) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             if (info != null) {
                 val usable = info.streamList.filter { it.url.isNotBlank() }
                 qualities = usable.map { it.quality }
@@ -186,7 +190,7 @@ fun UniversalDownloadSheet(
     val storageMode = remember { PreferencesManager(context).downloadStorageMode }
     val directory = remember(storageMode) { DownloadStorageAccess.directory(context, storageMode) }
     val availableSpace = remember(directory) { DownloadOptionsHelper.availableBytes(directory) }
-    val reportedSizeBytes = streamSizes[quality.lowercase(Locale.ROOT)]?.toLongOrNull()?.takeIf { it > 0L }
+    val reportedSizeBytes = parseReportedSize(streamSizes[quality.lowercase(Locale.ROOT)])
     val estimatedBytes = reportedSizeBytes ?: options.durationMinutes
         ?.takeIf { !options.isSeries && quality.isNotBlank() }
         ?.let { DownloadOptionsHelper.estimateBytes(quality, it) }
@@ -227,7 +231,7 @@ fun UniversalDownloadSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (options.isSeries) "Download episodes" else "Download movie",
+                        text = if (options.isSeries) "Download episodes · Offline viewing" else "Download movie · Offline viewing",
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -250,13 +254,13 @@ fun UniversalDownloadSheet(
                 // Series season & episode selector
                 if (options.isSeries && options.episodes.isNotEmpty()) {
                     item {
-                        SheetSectionTitle("Season")
+                        SheetSectionTitle("01  ·  Select season")
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             options.seasons.sorted().forEach { s ->
                                 FilterChip(
                                     selected = season == s,
                                     onClick = { season = s },
-                                    label = { Text("S${s.toString().padStart(2, '0')}", fontSize = 12.sp) },
+                                    label = { Text("Season $s", fontSize = 12.sp) },
                                     colors = sheetChipColors()
                                 )
                             }
@@ -305,16 +309,20 @@ fun UniversalDownloadSheet(
                                 val checked = selectedEpisodes.any { it.id == ep.id }
                                 Box(
                                     Modifier.weight(1f).height(44.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (checked) Color.White else ObsidianCard)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (checked) Color.White else Color(0xFF222222))
+                                        .border(1.dp, if (checked) Color.White else Color(0xFF333333), RoundedCornerShape(10.dp))
                                         .clickable {
                                             if (checked) selectedEpisodes.removeAll { it.id == ep.id }
                                             else selectedEpisodes.add(ep)
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("E${ep.number}", color = if (checked) Color.Black else Color.White,
-                                        fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("E${ep.number}", color = if (checked) Color.Black else Color.White,
+                                            fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                        if (checked) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(14.dp))
+                                    }
                                 }
                             }
                             repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -325,17 +333,15 @@ fun UniversalDownloadSheet(
                 // Audio / Language selector
                 if (options.audios.isNotEmpty()) {
                     item {
-                        SheetSectionTitle("Audio / language")
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            options.audios.forEach { value ->
-                                FilterChip(
+                        SheetSectionTitle("Audio language")
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            options.audios.distinctBy { it.resourceId }.forEach { value ->
+                                DownloadOptionRow(
+                                    title = value.name.ifBlank { "Source" },
+                                    subtitle = null,
+                                    trailing = null,
                                     selected = audio?.resourceId == value.resourceId,
-                                    onClick = { audio = value },
-                                    label = { Text(value.name.ifBlank { "Source" }, fontSize = 12.sp) },
-                                    colors = sheetChipColors()
+                                    onSelect = { audio = value }
                                 )
                             }
                         }
@@ -369,12 +375,12 @@ fun UniversalDownloadSheet(
                         }
                         else -> {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                qualities.forEach { value ->
+                                qualities.distinctBy { it.lowercase(Locale.ROOT) }.sortedByDescending { DownloadOptionsHelper.qualityRank(it) }.forEach { value ->
                                     val checked = quality.equals(value, ignoreCase = true)
                                     val reported = streamSizes[value.lowercase(Locale.ROOT)]
-                                    val size = reported?.toLongOrNull()?.takeIf { it > 0L }?.let { DownloadOptionsHelper.formatBytes(it) }
-                                        ?: reported?.takeIf { it.isNotBlank() && !it.equals("Unknown", true) && !it.equals("1.2 GB", true) }
-                                        ?: "Unknown"
+                                    val size = parseReportedSize(reported)?.let { DownloadOptionsHelper.formatBytes(it) }
+                                        ?: options.durationMinutes?.takeIf { !options.isSeries }?.let { "≈ " + DownloadOptionsHelper.formatBytes(DownloadOptionsHelper.estimateBytes(value, it)) }
+                                        ?: "Size unknown"
                                     val rank = DownloadOptionsHelper.qualityRank(value)
                                     val description = when {
                                         rank >= 2160 -> "4K"
@@ -384,19 +390,11 @@ fun UniversalDownloadSheet(
                                         rank >= 360 -> "Low"
                                         else -> "Available source"
                                     }
-                                    Row(
-                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ObsidianCard)
-                                            .clickable { quality = value }.padding(end = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        RadioButton(selected = checked, onClick = { quality = value },
-                                            colors = RadioButtonDefaults.colors(selectedColor = Color.White, unselectedColor = TextSecondary))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(value, color = Color.White, fontWeight = FontWeight.Bold)
-                                            Text(description, color = TextSecondary, fontSize = 11.sp)
-                                        }
-                                        Text(size, color = TextSecondary, fontSize = 12.sp)
-                                    }
+                                    DownloadOptionRow(
+                                        title = value, subtitle = description,
+                                        trailing = size, selected = checked,
+                                        onSelect = { quality = value }
+                                    )
                                 }
                             }
                         }
@@ -440,7 +438,7 @@ fun UniversalDownloadSheet(
                             FilterChip(
                                 selected = selectedSubtitles.isEmpty(),
                                 onClick = { selectedSubtitles = emptySet() },
-                                label = { Text("None", fontSize = 12.sp) },
+                                label = { Text("Off", fontSize = 12.sp) },
                                 colors = sheetChipColors()
                             )
                             subtitleLanguages.forEach { lang ->
@@ -479,10 +477,13 @@ fun UniversalDownloadSheet(
                         if (options.isSeries) "${selectedEpisodes.size} episode${if (selectedEpisodes.size == 1) "" else "s"}" else "1 movie"
                     )
                     SheetSummaryRow(
-                        "Estimated size",
+                        if (options.isSeries && selectedEpisodes.size > 1) "Size · sample episode" else "Download size",
                         if (estimatedBytes > 0L) (if (reportedSizeBytes != null) DownloadOptionsHelper.formatBytes(estimatedBytes) else "≈ ${DownloadOptionsHelper.formatBytes(estimatedBytes)}") else "Unknown"
                     )
-                    SheetSummaryRow("Storage free", DownloadOptionsHelper.formatBytes(availableSpace))
+                    if (options.isSeries && selectedEpisodes.size > 1) {
+                        Text("Total size varies by episode and is not yet known.", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 4.dp))
+                    }
+                    SheetSummaryRow("Storage free", if (availableSpace == 0L) "0 B or unavailable" else DownloadOptionsHelper.formatBytes(availableSpace))
                     SheetSummaryRow("Destination", directory.absolutePath, small = true)
                 }
             }
@@ -537,7 +538,7 @@ fun UniversalDownloadSheet(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (options.isSeries) {
+                        text = if (loadingVariant) "Checking options…" else if (options.isSeries) {
                             "Download ${selectedEpisodes.size} episode${if (selectedEpisodes.size == 1) "" else "s"}"
                         } else {
                             "Download · $quality"
@@ -557,9 +558,9 @@ private fun SheetSectionTitle(text: String) {
     Text(
         text = text,
         color = TextPrimary,
-        fontSize = 13.sp,
+        fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(bottom = 6.dp)
+        modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
     )
 }
 
@@ -591,3 +592,50 @@ private fun sheetChipColors() = FilterChipDefaults.filterChipColors(
     containerColor = ObsidianCard,
     labelColor = TextSecondary
 )
+
+@Composable
+private fun DownloadOptionRow(
+    title: String,
+    subtitle: String?,
+    trailing: String?,
+    selected: Boolean,
+    onSelect: () -> Unit
+) {
+    val foreground = if (selected) Color.Black else Color.White
+    val secondary = if (selected) Color(0xFF454545) else Color(0xFFAAAAAA)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Color.White else Color(0xFF222222))
+            .border(1.dp, if (selected) Color.White else Color(0xFF333333), RoundedCornerShape(12.dp))
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = foreground, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, color = secondary, fontSize = 11.sp)
+        }
+        if (trailing != null) Text(trailing, color = secondary, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+        if (selected) {
+            Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(20.dp))
+        } else {
+            Box(Modifier.size(18.dp).border(1.5.dp, Color(0xFF777777), CircleShape))
+        }
+    }
+}
+
+private fun parseReportedSize(raw: String?): Long? {
+    val value = raw?.trim().orEmpty()
+    value.toLongOrNull()?.takeIf { it > 0L }?.let { return it }
+    val match = Regex("""^(\d+(?:\.\d+)?)\s*(B|KB|KIB|MB|MIB|GB|GIB)$""", RegexOption.IGNORE_CASE).matchEntire(value) ?: return null
+    val number = match.groupValues[1].toDoubleOrNull() ?: return null
+    val multiplier = when (match.groupValues[2].uppercase(Locale.ROOT)) {
+        "GB", "GIB" -> 1024.0 * 1024 * 1024
+        "MB", "MIB" -> 1024.0 * 1024
+        "KB", "KIB" -> 1024.0
+        else -> 1.0
+    }
+    return (number * multiplier).takeIf { it.isFinite() && it > 0 && it < Long.MAX_VALUE.toDouble() }?.toLong()
+}
