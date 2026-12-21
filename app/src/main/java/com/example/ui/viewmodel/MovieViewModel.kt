@@ -141,6 +141,28 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         set(value) { homeViewModel.selectedCategoryTab = value }
 
     var selectedSubject by mutableStateOf<MovieSubject?>(null)
+    var detailsSession by mutableStateOf(0)
+        private set
+    var isLoadingDetails by mutableStateOf(false)
+        private set
+    private var detailRequest: kotlinx.coroutines.Job? = null
+    private var playbackRequest: kotlinx.coroutines.Job? = null
+    private var playbackGeneration = 0
+
+    fun closeDetails() {
+        detailsSession++
+        playbackGeneration++
+        detailRequest?.cancel()
+        playbackRequest?.cancel()
+        isLoadingDetails = false
+        isLoadingEpisodes = false
+        isPlaybackLoading = false
+        isPlaying = false
+        playInfo = null
+        selectedStream = null
+        currentEpisode = null
+        selectedSubject = null
+    }
     var originalSubjectDetail by mutableStateOf<MovieSubject?>(null)
     var maxSeasonLimitConstraint by mutableStateOf<Int?>(null)
     var selectedResource by mutableStateOf<com.example.data.model.ResourceDetector?>(null)
@@ -609,7 +631,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         prefs.activeProvider = provider
         activeProvider = provider
 
-        selectedSubject = null
+        closeDetails()
         originalSubjectDetail = null
         episodesList = emptyList()
         seasonsList = emptyList()
@@ -1469,6 +1491,16 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectSubject(subject: MovieSubject) {
+        detailRequest?.cancel()
+        playbackRequest?.cancel()
+        playbackGeneration++
+        detailsSession++
+        val session = detailsSession
+        isLoadingDetails = true
+        isPlaybackLoading = false
+        isPlaying = false
+        selectedStream = null
+        streamRefreshError = null
         maxSeasonLimitConstraint = parseMaxSeasonFromName(subject.name)
         currentEpisode = null
         playInfo = null
@@ -1481,7 +1513,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         if (subject.id.startsWith("tmdb_") && !isAniFam) {
             selectedSubject = subject
             originalSubjectDetail = subject
-            viewModelScope.launch {
+            detailRequest = viewModelScope.launch {
                 try {
                     val searchResults = repository.search(subject.name)
                     val matched = searchResults.firstOrNull { 
@@ -1490,24 +1522,33 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                         it.name.contains(subject.name, ignoreCase = true) || subject.name.contains(it.name, ignoreCase = true)
                     } ?: searchResults.firstOrNull()
 
+                    if (session != detailsSession) return@launch
                     if (matched != null) {
                         val fullDetail = repository.getDetail(matched.id)
+                        if (session != detailsSession) return@launch
                         if (fullDetail != null) {
                             setupSubjectWithDetail(fullDetail)
                             selectedSubject = fullDetail
                             originalSubjectDetail = fullDetail
                             if (fullDetail.isTvShow) {
-                                episodesList = repository.getEpisodes(fullDetail.id, selectedSeason)
+                                val loadedEpisodes = repository.getEpisodes(fullDetail.id, selectedSeason)
+                            if (session != detailsSession) return@launch
+                            episodesList = loadedEpisodes
                             }
                             try {
-                                detailRecommendations = repository.getDetailRec(fullDetail.id)
+                                val loadedRecommendations = repository.getDetailRec(fullDetail.id)
+                            if (session != detailsSession) return@launch
+                            detailRecommendations = loadedRecommendations
                             } catch (_: Exception) {}
                         }
                     }
                 } catch (e: Exception) {
                     android.util.Log.e("MovieViewModel", "Error resolving TMDB subject to MovieBox", e)
                 } finally {
-                    isLoadingEpisodes = false
+                    if (session == detailsSession) {
+                        isLoadingEpisodes = false
+                        isLoadingDetails = false
+                    }
                 }
             }
             return
@@ -1530,9 +1571,10 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             selectedResource = autoMatch
         }
         
-        viewModelScope.launch {
+        detailRequest = viewModelScope.launch {
             try {
                 val recs = repository.getDetailRec(subject.id)
+                if (session != detailsSession) return@launch
                 detailRecommendations = recs
                 // Warm up recommendation poster images immediately like Vega
                 val app = getApplication<Application>()
@@ -1554,16 +1596,20 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             }
             try {
                 val fullDetail = repository.getDetail(subject.id)
+                if (session != detailsSession) return@launch
                 if (fullDetail != null) {
                     setupSubjectWithDetail(fullDetail)
                     if (isAniFam || isCastle || isMxPlayer) {
-                        detailRecommendations = repository.getDetailRec(subject.id)
+                        val loadedRecommendations = repository.getDetailRec(subject.id)
+                            if (session != detailsSession) return@launch
+                            detailRecommendations = loadedRecommendations
                     }
                     
                     val currentAutoMatch = selectedResource
                     if (!isAniFam && currentAutoMatch != null && currentAutoMatch.resourceId.startsWith("dub_")) {
                         val dubSubjectId = currentAutoMatch.resourceId.substringAfter("dub_")
                         val dubDetail = repository.getDetail(dubSubjectId)
+                        if (session != detailsSession) return@launch
                         if (dubDetail != null) {
                             selectedSubject = dubDetail
                             val rawSeasons = if (dubDetail.isTvShow) dubDetail.seasonList.filter { it.episodeList.isNotEmpty() }.map { it.season }.sorted() else emptyList()
@@ -1571,16 +1617,23 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                             if (!seasonsList.contains(selectedSeason)) {
                                 selectedSeason = seasonsList.firstOrNull() ?: 1
                             }
-                            episodesList = repository.getEpisodes(dubSubjectId, selectedSeason)
+                            val loadedEpisodes = repository.getEpisodes(dubSubjectId, selectedSeason)
+                            if (session != detailsSession) return@launch
+                            episodesList = loadedEpisodes
                         }
                     } else if (fullDetail.isTvShow) {
-                        episodesList = repository.getEpisodes(fullDetail.id, selectedSeason)
+                        val loadedEpisodes = repository.getEpisodes(fullDetail.id, selectedSeason)
+                            if (session != detailsSession) return@launch
+                            episodesList = loadedEpisodes
                     }
                 }
             } catch (e: Exception) {
                 android.util.Log.e("MovieViewModel", "Failed to fetch full subject detail", e)
             } finally {
-                isLoadingEpisodes = false
+                if (session == detailsSession) {
+                    isLoadingEpisodes = false
+                    isLoadingDetails = false
+                }
             }
         }
     }
@@ -1606,6 +1659,9 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectEpisode(episode: Episode) {
         val subject = selectedSubject ?: return
+        playbackRequest?.cancel()
+        val generation = ++playbackGeneration
+        streamRefreshError = null
         isPlaying = false
         isPlaybackLoading = true
         currentEpisode = episode
@@ -1634,7 +1690,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        viewModelScope.launch {
+        playbackRequest = viewModelScope.launch {
             if (needsSeasonSync && episodesList.none { it.seasonNumber == episode.seasonNumber }) {
                 try {
                     val fetchedEps = repository.getEpisodes(activeSubjectId, episode.seasonNumber)
@@ -1664,6 +1720,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 } else 0L
 
+                if (generation != playbackGeneration || selectedSubject == null) return@launch
                 currentEpisode = episode
                 playbackProgressMs = resumePos
                 mediaDurationMs = existingProgress?.totalTime ?: 0L
@@ -1675,6 +1732,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                     resourceId = selectedResource?.resourceId
                 )
 
+                if (generation != playbackGeneration || selectedSubject == null) return@launch
                 applyMxPlayerAudioTracks(subject)
                 selectedStream = selectStreamByPreference(resolvedPlayInfo.streamList, defaultStreamQuality)
                 val isDubSelected = selectedResource?.name?.contains("dub", ignoreCase = true) == true
@@ -1684,7 +1742,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 android.util.Log.e("MovieViewModel", "Failed to fetch episode play info", e)
             } finally {
-                isPlaybackLoading = false
+                if (generation == playbackGeneration) isPlaybackLoading = false
             }
         }
     }
@@ -1697,10 +1755,13 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun retryCurrentStream(resumePositionMs: Long, onStreamResolved: (() -> Unit)? = null) {
         val subject = selectedSubject ?: return
+        playbackRequest?.cancel()
+        val generation = ++playbackGeneration
+        streamRefreshError = null
         val episode = currentEpisode
         android.util.Log.i("MovieViewModel", "retryCurrentStream: re-resolving stream at ${resumePositionMs}ms")
         isPlaybackLoading = true
-        viewModelScope.launch {
+        playbackRequest = viewModelScope.launch {
             try {
                 val resolvedPlayInfo = if (episode != null && subject.isTvShow) {
                     repository.getPlayInfo(
@@ -1714,6 +1775,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                     repository.getPlayInfo(subject.id, 0, 0, resourceId = selectedResource?.resourceId)
                 }
 
+                if (generation != playbackGeneration || selectedSubject == null) return@launch
                 applyMxPlayerAudioTracks(subject)
                 val newStream = selectStreamByPreference(resolvedPlayInfo.streamList, defaultStreamQuality)
                 if (newStream == null) {
@@ -1743,7 +1805,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 streamRefreshError = "Stream refresh failed. Please check your connection and try again."
                 // Leave playbackProgressMs untouched so the user keeps their resume position.
             } finally {
-                isPlaybackLoading = false
+                if (generation == playbackGeneration) isPlaybackLoading = false
             }
         }
     }
@@ -1900,13 +1962,16 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun selectMovieDirect() {
         val subject = selectedSubject ?: return
+        playbackRequest?.cancel()
+        val generation = ++playbackGeneration
+        streamRefreshError = null
         if (subject.id.startsWith("tmdb_") && !isAniFam) {
             isPlaybackLoading = true
             selectedStream = null
             if (playInfo == null) {
                 playInfo = PlayInfo()
             }
-            viewModelScope.launch {
+            playbackRequest = viewModelScope.launch {
                 try {
                     val searchResults = repository.search(subject.name)
                     val matched = searchResults.firstOrNull { 
@@ -1915,8 +1980,10 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                         it.name.contains(subject.name, ignoreCase = true) || subject.name.contains(it.name, ignoreCase = true)
                     } ?: searchResults.firstOrNull()
 
+                    if (generation != playbackGeneration) return@launch
                     if (matched != null) {
                         val fullDetail = repository.getDetail(matched.id)
+                        if (generation != playbackGeneration) return@launch
                         if (fullDetail != null) {
                             setupSubjectWithDetail(fullDetail)
                             selectedSubject = fullDetail
@@ -1927,7 +1994,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (e: Exception) {
                     android.util.Log.e("MovieViewModel", "Failed to resolve tmdb for direct play", e)
                 } finally {
-                    isPlaybackLoading = false
+                    if (generation == playbackGeneration) isPlaybackLoading = false
                 }
             }
             return
@@ -1937,7 +2004,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         if (playInfo == null) {
             playInfo = PlayInfo()
         }
-        viewModelScope.launch {
+        playbackRequest = viewModelScope.launch {
             try {
                 val resolvedPlayInfo = repository.getPlayInfo(
                     subject.id,
@@ -1955,6 +2022,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val existingProgress = repository.getHistoryById("${prefix}_$cleanSubjectId")
                     ?: repository.getHistoryById(subject.id)
+                if (generation != playbackGeneration || selectedSubject == null) return@launch
                 if (existingProgress != null) {
                     playbackProgressMs = existingProgress.seeTime
                     mediaDurationMs = existingProgress.totalTime
@@ -1963,6 +2031,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                     mediaDurationMs = 0L
                 }
 
+                if (generation != playbackGeneration || selectedSubject == null) return@launch
                 applyMxPlayerAudioTracks(subject)
                 selectedStream = selectStreamByPreference(resolvedPlayInfo.streamList, defaultStreamQuality)
                 val isDubSelected = selectedResource?.name?.contains("dub", ignoreCase = true) == true
@@ -1972,7 +2041,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 android.util.Log.e("MovieViewModel", "Failed to fetch movie play info", e)
             } finally {
-                isPlaybackLoading = false
+                if (generation == playbackGeneration) isPlaybackLoading = false
             }
         }
     }
