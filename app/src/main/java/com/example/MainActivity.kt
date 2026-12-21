@@ -125,6 +125,11 @@ class MainActivity : AppCompatActivity() {
         viewModel.handleNotificationIntent(intent)
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && !isInPictureInPictureMode) viewModel.lockAdultCategory()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         if (!com.example.cast.CastForegroundService.isCasting) {
