@@ -48,7 +48,9 @@ data class MovieSubject(
     val backdrop: String? = null,
     val deepLink: String = "",
     val itemType: String = "SUBJECT",
-    val originalLanguage: String? = null
+    val originalLanguage: String? = null,
+    val englishTitle: String? = null,
+    val englishDescription: String? = null
 )
 
 // Original language is kept separately from available dubs. Do not infer it from the country.
@@ -362,7 +364,9 @@ class MovieSubjectAdapter {
             }
         }
 
-        val description = (item["description"] ?: "").toString()
+        val description = (item["description"] ?: item["synopsis"] ?: item["overview"] ?: map["description"] ?: "").toString()
+        val englishTitle = readEnglishMetadata(item, map, listOf("englishTitle", "titleEn", "title_en", "enTitle", "englishName", "name_en", "nameEn"), listOf("title", "name"))
+        val englishDescription = readEnglishMetadata(item, map, listOf("englishDescription", "descriptionEn", "description_en", "enDescription", "synopsis_en", "englishSynopsis", "overview_en"), listOf("description", "synopsis", "overview"))
 
         // Cast mapping
         val castList = mutableListOf<CastMember>()
@@ -529,7 +533,9 @@ class MovieSubjectAdapter {
             backdrop = backdropUrl,
             deepLink = deepLink,
             itemType = itemType,
-            originalLanguage = readOriginalAudioLanguage(item) ?: readOriginalAudioLanguage(map)
+            originalLanguage = readOriginalAudioLanguage(item) ?: readOriginalAudioLanguage(map),
+            englishTitle = englishTitle,
+            englishDescription = englishDescription
         )
     }
 
@@ -554,6 +560,8 @@ class MovieSubjectAdapter {
             "deepLink" to subject.deepLink,
             "itemType" to subject.itemType,
             "originalLanguage" to subject.originalLanguage,
+            "englishTitle" to subject.englishTitle,
+            "englishDescription" to subject.englishDescription,
             "seasonList" to subject.seasonList.map { s ->
                 mapOf(
                     "season" to s.season,
@@ -625,3 +633,24 @@ data class SearchSuggestionsResponse(
     val code: Int = 0,
     val data: List<String> = emptyList()
 )
+
+private fun readEnglishMetadata(item: Map<*, *>, root: Map<*, *>, explicitKeys: List<String>, fields: List<String>): String? {
+    fun english(value: Any?): String? = (value as? String)?.trim()?.takeIf {
+        it.isNotEmpty() && !it.equals("null", true) && it.none { ch -> ch in '\u0980'..'\u09FF' }
+    }
+    for (source in listOf(item, root)) {
+        explicitKeys.firstNotNullOfOrNull { english(source[it]) }?.let { return it }
+        for (field in fields) {
+            val localized = source[field] as? Map<*, *> ?: continue
+            listOf("en", "en-US", "en_US", "en-GB", "English").firstNotNullOfOrNull { english(localized[it]) }?.let { return it }
+        }
+        for (key in listOf("translations", "localizations", "localized")) {
+            val localized = source[key] as? Map<*, *> ?: continue
+            for (language in listOf("en", "en-US", "en_US", "en-GB", "English")) {
+                val entry = localized[language] as? Map<*, *> ?: continue
+                fields.firstNotNullOfOrNull { english(entry[it]) }?.let { return it }
+            }
+        }
+    }
+    return null
+}
