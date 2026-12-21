@@ -92,11 +92,10 @@ class PreferencesManager(context: Context) {
     }
 
     var activeProvider: String
-        get() {
-            val saved = prefs.getString(KEY_ACTIVE_PROVIDER, PROVIDER_MOVIEBOX) ?: PROVIDER_MOVIEBOX
-            return if (saved == PROVIDER_MXPLAYER) PROVIDER_MOVIEBOX else saved
+        get() = PROVIDER_MOVIEBOX
+        set(value) {
+            prefs.edit().putString(KEY_ACTIVE_PROVIDER, PROVIDER_MOVIEBOX).apply()
         }
-        set(value) = prefs.edit().putString(KEY_ACTIVE_PROVIDER, value).apply()
 
     val isAniFam: Boolean
         get() = activeProvider == PROVIDER_ANIFAM

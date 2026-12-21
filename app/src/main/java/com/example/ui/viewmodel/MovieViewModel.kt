@@ -603,6 +603,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     fun scanDownloadedFiles() = downloadsViewModel.scanDownloadedFiles()
     fun switchProvider(provider: String) {
+        if (provider != PreferencesManager.PROVIDER_MOVIEBOX) return
         if (activeProvider == provider) return
         val oldProvider = activeProvider
         providerSelectedTab[oldProvider] = selectedCategoryTab

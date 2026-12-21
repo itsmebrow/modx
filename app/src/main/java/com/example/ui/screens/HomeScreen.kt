@@ -130,14 +130,51 @@ fun HomeScreen(viewModel: MovieViewModel) {
                 .fillMaxSize()
                 .background(ObsidianDark)
         ) {
+            // CineFlix content tabs
+            item {
+                Column(modifier = Modifier.padding(top = 4.dp)) {
+                    val categories by viewModel.activeCategories.collectAsState()
+
+                    LaunchedEffect(categories) {
+                        if (categories.isNotEmpty() && categories.none { it.first == viewModel.selectedCategoryTab }) {
+                            viewModel.loadCategoryList(categories.first().first)
+                        }
+                    }
+
+                    // Hide category tab row when only 1 category exists
+                    if (categories.size > 1) {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = if (categories.size <= 4) Arrangement.SpaceBetween else Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                        ) {
+                            items(categories) { cat ->
+                                FilterChip(
+                                    selected = viewModel.selectedCategoryTab == cat.first,
+                                    onClick = { viewModel.loadCategoryList(cat.first) },
+                                    label = { Text(cat.second) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Color.White,
+                                        selectedLabelColor = Color.Black,
+                                        containerColor = ObsidianCard,
+                                        labelColor = TextSecondary
+                                    ),
+                                    border = null
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Hero Slider/Banner Section (Auto-cycling Carousel)
-            if (bannerMovies.isNotEmpty()) {
+            if (viewModel.selectedCategoryTab == 0 && bannerMovies.isNotEmpty()) {
                 item {
                     val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { bannerMovies.size })
 
                     LaunchedEffect(pagerState, bannerMovies) {
                         while (bannerMovies.isNotEmpty()) {
-                            kotlinx.coroutines.delay(4500)
+                            kotlinx.coroutines.delay(5000)
                             val nextPage = (pagerState.currentPage + 1) % bannerMovies.size
                             pagerState.animateScrollToPage(nextPage)
                         }
@@ -146,7 +183,7 @@ fun HomeScreen(viewModel: MovieViewModel) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(420.dp)
+                            .padding(horizontal = 12.dp).height(390.dp).clip(RoundedCornerShape(14.dp))
                     ) {
                         androidx.compose.foundation.pager.HorizontalPager(
                             state = pagerState,
@@ -270,7 +307,7 @@ fun HomeScreen(viewModel: MovieViewModel) {
                                         // Primary Play Button
                                         Button(
                                             onClick = { viewModel.selectSubject(heroMovie) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                                             shape = RoundedCornerShape(24.dp),
                                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                                         ) {
@@ -312,64 +349,6 @@ fun HomeScreen(viewModel: MovieViewModel) {
                                         }
                                     }
                                 }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. OTT Platform Icons row (MovieBox & Castle separated)
-            if (viewModel.isMovieBox) {
-                item {
-                    OttPlatformRow(
-                        platforms = TmdbOttService.movieBoxPlatforms,
-                        onPlatformClick = { platform ->
-                            selectedOttPlatform = platform
-                        }
-                    )
-                }
-            } else if (viewModel.isCastle) {
-                item {
-                    OttPlatformRow(
-                        platforms = TmdbOttService.castlePlatforms,
-                        onPlatformClick = { platform ->
-                            selectedOttPlatform = platform
-                        }
-                    )
-                }
-            }
-
-            // Horizontal Category filter chips (Immediately beneath OTT Row)
-            item {
-                Column(modifier = Modifier.padding(top = 16.dp)) {
-                    val categories by viewModel.activeCategories.collectAsState()
-
-                    LaunchedEffect(categories) {
-                        if (categories.isNotEmpty() && categories.none { it.first == viewModel.selectedCategoryTab }) {
-                            viewModel.loadCategoryList(categories.first().first)
-                        }
-                    }
-
-                    // Hide category tab row when only 1 category exists
-                    if (categories.size > 1) {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = if (categories.size <= 4) Arrangement.SpaceBetween else Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                        ) {
-                            items(categories) { cat ->
-                                FilterChip(
-                                    selected = viewModel.selectedCategoryTab == cat.first,
-                                    onClick = { viewModel.loadCategoryList(cat.first) },
-                                    label = { Text(cat.second) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = CinematicRed,
-                                        selectedLabelColor = Color.White,
-                                        containerColor = ObsidianCard,
-                                        labelColor = TextSecondary
-                                    ),
-                                    border = null
-                                )
                             }
                         }
                     }
@@ -511,7 +490,7 @@ fun HomeScreen(viewModel: MovieViewModel) {
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Check network or switch provider in Settings",
+                                text = "Check your network and retry",
                                 color = TextSecondary,
                                 fontSize = 13.sp
                             )
