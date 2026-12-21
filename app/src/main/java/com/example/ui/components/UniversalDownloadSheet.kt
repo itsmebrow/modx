@@ -335,7 +335,7 @@ fun UniversalDownloadSheet(
                     item {
                         SheetSectionTitle("Audio language")
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            options.audios.distinctBy { it.resourceId }.forEach { value ->
+                            options.audios.forEach { value ->
                                 DownloadOptionRow(
                                     title = value.name.ifBlank { "Source" },
                                     subtitle = null,
