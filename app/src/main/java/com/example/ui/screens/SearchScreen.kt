@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.PosterAudioBadges
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -137,6 +139,7 @@ fun MovieGridItem(
                 error = placeholderPainter,
                 modifier = Modifier.fillMaxSize()
             )
+            PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd))
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -358,6 +361,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                         val searchThumb = androidx.compose.runtime.remember(movie.poster) {
                             com.example.util.ImageOptimizer.getOptimalUrl(movie.poster, 180)
                         }
+                        Box(Modifier.size(width = 60.dp, height = 90.dp).clip(RoundedCornerShape(6.dp))) {
                         AsyncImage(
                             model = searchThumb,
                             contentDescription = movie.name,
@@ -365,9 +369,10 @@ fun SearchScreen(viewModel: MovieViewModel) {
                             placeholder = androidx.compose.ui.graphics.painter.ColorPainter(com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue, androidx.compose.ui.graphics.Color.DarkGray)),
                             error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
                             modifier = Modifier
-                                .size(width = 60.dp, height = 90.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .fillMaxSize()
                         )
+                        PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd), compact = true)
+                        }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(movie.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
