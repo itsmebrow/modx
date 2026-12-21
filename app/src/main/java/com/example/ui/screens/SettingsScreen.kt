@@ -42,11 +42,20 @@ fun SettingsScreen(
     viewModel: MovieViewModel,
     onNavigateToHistory: () -> Unit = {},
     onNavigateToWatchlist: () -> Unit = {},
-    onNavigateToManageCategories: () -> Unit = {}
+    onNavigateToManageCategories: () -> Unit = {},
+    onNavigateToDownloads: () -> Unit = {}
 ) {
     var showLoginForm by remember { mutableStateOf(false) }
     var showMxNoLoginDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    var showAdultPin by remember { mutableStateOf(false) }
+    var adultPinCreated by remember { mutableStateOf(com.example.util.AdultPinStore(context).hasPin) }
+    if (showAdultPin) AdultPinDialog(manage = true, onDismiss = { showAdultPin = false }, onSuccess = {
+        adultPinCreated = true
+        viewModel.lockAdultCategory()
+        showAdultPin = false
+        Toast.makeText(context, "PIN saved", Toast.LENGTH_SHORT).show()
+    })
     val history by viewModel.historyList.collectAsState()
     val favorites by viewModel.favoritesList.collectAsState()
 
@@ -192,6 +201,7 @@ fun SettingsScreen(
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.Top
             ) {
+                Text("My Profile", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
                 // Section 1: Hero Profile Card
                 Card(
                     modifier = Modifier
@@ -218,8 +228,8 @@ fun SettingsScreen(
                         // Avatar Circle
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
-                                .clip(CircleShape)
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(18.dp))
                                 .background(Color(0xFF222538))
                                 .clickable {
                                     if (viewModel.isLoggedIn) {
@@ -266,7 +276,7 @@ fun SettingsScreen(
                         // Nickname and status
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (viewModel.isLoggedIn && !user?.nickname.isNullOrEmpty()) user!!.nickname else "Log in to your account",
+                                text = if (viewModel.isLoggedIn && !user?.nickname.isNullOrEmpty()) user!!.nickname else "Guest User",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
@@ -296,7 +306,7 @@ fun SettingsScreen(
                                         showLoginForm = true
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                                 modifier = Modifier.height(36.dp)
@@ -315,6 +325,34 @@ fun SettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(Triple("My List", Icons.Filled.Bookmark, onNavigateToWatchlist),
+                        Triple("History", Icons.Filled.History, onNavigateToHistory),
+                        Triple("Downloads", Icons.Filled.Download, onNavigateToDownloads)).forEach { (label, icon, action) ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(ObsidianCard)
+                            .clickable(onClick = action).padding(vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.height(6.dp))
+                            Text(label, color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("PRIVACY & SECURITY", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ObsidianCard)
+                    .clickable { showAdultPin = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.White)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("18+ PIN", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(if (adultPinCreated) "PIN enabled · Change PIN" else "Create 4-digit PIN", color = TextSecondary, fontSize = 12.sp)
+                    }
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary)
+                }
+                Spacer(Modifier.height(18.dp))
 
                 // Section Label: MEDIA LIBRARY
                 Text(
