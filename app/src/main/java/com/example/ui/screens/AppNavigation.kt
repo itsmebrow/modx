@@ -119,7 +119,7 @@ fun SplashScreen(
 
     LaunchedEffect(isReady) {
         val startTime = System.currentTimeMillis()
-        val minDisplayTimeMs = 7000L // Guaranteed minimum 7-8s display
+        val minDisplayTimeMs = 5000L // CineFlix minimum splash display
         val maxWaitTimeMs = 8500L    // Maximum safety timeout (8.5 seconds)
 
         while (isActive) {
@@ -142,9 +142,9 @@ fun SplashScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF140204),
+                        Color.Black,
                         ObsidianDark,
-                        Color(0xFF07080D)
+                        Color.Black
                     )
                 )
             ),
@@ -159,8 +159,8 @@ fun SplashScreen(
         ) {
             // Standalone App Logo sitting cleanly on dark background
             androidx.compose.foundation.Image(
-                painter = painterResource(id = R.drawable.ic_popup_logo),
-                contentDescription = "AnyFilm Logo",
+                painter = painterResource(id = R.drawable.cineflix_splash_mark),
+                contentDescription = "CineFlix Logo",
                 modifier = Modifier.size(110.dp)
             )
 
@@ -169,10 +169,7 @@ fun SplashScreen(
             // Cinematic App Title
             Text(
                 text = buildAnnotatedString {
-                    append("ANY")
-                    withStyle(SpanStyle(color = Color(0xFFFF2A6D))) {
-                        append("FILM")
-                    }
+                    withStyle(SpanStyle(color = CinematicRed)) { append("CineFlix") }
                 },
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -195,7 +192,7 @@ fun SplashScreen(
             // Smooth sleek loading bar
             CircularProgressIndicator(
                 modifier = Modifier.size(24.dp),
-                color = CinematicRed,
+                color = Color.White,
                 strokeWidth = 2.dp
             )
         }
@@ -428,8 +425,8 @@ fun TelegramJoinDialog(
             ) {
                 // App Logo sitting cleanly on dark background
                 Image(
-                    painter = painterResource(id = R.drawable.ic_popup_logo),
-                    contentDescription = "AnyFilm Logo",
+                    painter = painterResource(id = R.drawable.cineflix_splash_mark),
+                    contentDescription = "CineFlix Logo",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.size(76.dp)
                 )
@@ -551,7 +548,7 @@ fun ForceUpdateFullScreen(
         ) {
             // Standalone App Logo sitting cleanly on dark background
             Image(
-                painter = painterResource(id = R.drawable.ic_popup_logo),
+                painter = painterResource(id = R.drawable.cineflix_splash_mark),
                 contentDescription = "AnyFilm",
                 modifier = Modifier.size(100.dp)
             )
@@ -962,7 +959,7 @@ fun MainContent(viewModel: MovieViewModel) {
                 if (!showMusicShell && viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
                     NavigationBar(
                         containerColor = ObsidianDark,
-                        tonalElevation = 8.dp
+                        tonalElevation = 0.dp
                     ) {
                         if (!isForceUpdateActive) {
                             NavigationBarItem(
@@ -971,8 +968,8 @@ fun MainContent(viewModel: MovieViewModel) {
                                 icon = { Icon(if (activeTab == "home") Icons.Filled.Home else Icons.Outlined.Home, contentDescription = "Home") },
                                 label = { Text("Home", fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CinematicRed,
-                                    selectedTextColor = CinematicRed,
+                                    selectedIconColor = Color.White,
+                                    selectedTextColor = Color.White,
                                     indicatorColor = ObsidianCard,
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary
@@ -985,8 +982,8 @@ fun MainContent(viewModel: MovieViewModel) {
                                 icon = { Icon(if (activeTab == "search") Icons.Filled.Search else Icons.Outlined.Search, contentDescription = "Search") },
                                 label = { Text("Search", fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CinematicRed,
-                                    selectedTextColor = CinematicRed,
+                                    selectedIconColor = Color.White,
+                                    selectedTextColor = Color.White,
                                     indicatorColor = ObsidianCard,
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary
@@ -999,8 +996,8 @@ fun MainContent(viewModel: MovieViewModel) {
                                 icon = { Icon(if (activeTab == "livetv") Icons.Filled.LiveTv else Icons.Outlined.LiveTv, contentDescription = "Live TV") },
                                 label = { Text("Live TV", fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CinematicRed,
-                                    selectedTextColor = CinematicRed,
+                                    selectedIconColor = Color.White,
+                                    selectedTextColor = Color.White,
                                     indicatorColor = ObsidianCard,
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary
@@ -1015,8 +1012,8 @@ fun MainContent(viewModel: MovieViewModel) {
                             icon = { Icon(if (activeTab == "download") Icons.Filled.Download else Icons.Outlined.Download, contentDescription = "Download") },
                             label = { Text("Download", fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = CinematicRed,
-                                selectedTextColor = CinematicRed,
+                                selectedIconColor = Color.White,
+                                selectedTextColor = Color.White,
                                 indicatorColor = ObsidianCard,
                                 unselectedIconColor = TextSecondary,
                                 unselectedTextColor = TextSecondary
@@ -1031,8 +1028,8 @@ fun MainContent(viewModel: MovieViewModel) {
                                 icon = { Icon(if (activeTab == "settings") Icons.Filled.Settings else Icons.Outlined.Settings, contentDescription = "Settings") },
                                 label = { Text("Settings", fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CinematicRed,
-                                    selectedTextColor = CinematicRed,
+                                    selectedIconColor = Color.White,
+                                    selectedTextColor = Color.White,
                                     indicatorColor = ObsidianCard,
                                     unselectedIconColor = TextSecondary,
                                     unselectedTextColor = TextSecondary
