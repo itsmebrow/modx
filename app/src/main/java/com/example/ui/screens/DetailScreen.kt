@@ -81,6 +81,24 @@ fun DetailScreen(viewModel: MovieViewModel) {
     val subject = viewModel.selectedSubject ?: return
     val isFav by viewModel.isFavoriteFlow(subject.id).collectAsState(false)
     val context = LocalContext.current
+    // Autoplay only once for each opened title, after metadata and episodes arrive.
+    var autoStarted by rememberSaveable(viewModel.detailsSession) { mutableStateOf(false) }
+    LaunchedEffect(viewModel.detailsSession, viewModel.isLoadingDetails, viewModel.isLoadingEpisodes, viewModel.episodesList, viewModel.playInfo) {
+        if (autoStarted || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes) return@LaunchedEffect
+        if (viewModel.playInfo != null) {
+            autoStarted = true
+            return@LaunchedEffect
+        }
+        if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) return@LaunchedEffect
+        if (subject.isTvShow) {
+            val first = viewModel.episodesList.firstOrNull() ?: return@LaunchedEffect
+            autoStarted = true
+            viewModel.selectEpisode(first)
+        } else {
+            autoStarted = true
+            viewModel.selectMovieDirect()
+        }
+    }
     var downloadOptions by remember(subject.id) { mutableStateOf<com.example.download.DownloadOptions?>(null) }
     var isPreparingDownload by remember(subject.id) { mutableStateOf(false) }
     val downloadScope = rememberCoroutineScope()
@@ -103,9 +121,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
         }
     }
 
-    BackHandler {
-        viewModel.selectedSubject = null
-    }
+    BackHandler(enabled = viewModel.playInfo == null) { viewModel.closeDetails() }
 
     Box(
         modifier = Modifier
@@ -118,7 +134,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(320.dp)
+                        .aspectRatio(16f / 9f)
                 ) {
                     val optimalBackdropUrl = androidx.compose.runtime.remember(subject.backdrop, subject.poster) {
                         val sourceUrl = subject.backdrop?.ifBlank { null } ?: subject.poster
@@ -161,9 +177,13 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             )
                     )
 
+                    if (viewModel.isLoadingDetails || viewModel.isLoadingEpisodes) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center).size(28.dp), strokeWidth = 2.dp)
+                    }
+
                     // Close Button
                     IconButton(
-                        onClick = { viewModel.selectedSubject = null },
+                        onClick = { viewModel.closeDetails() },
                         modifier = Modifier
                             .statusBarsPadding()
                             .padding(top = 16.dp, start = 16.dp)
