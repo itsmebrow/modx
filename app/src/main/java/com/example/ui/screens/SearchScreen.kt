@@ -1,6 +1,13 @@
 package com.example.ui.screens
 
 import com.example.ui.components.PosterAudioBadges
+import com.example.data.model.isNigeriaCatalogTitle
+import com.example.data.model.isNigeriaCatalogLabel
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -163,260 +170,177 @@ fun MovieGridItem(
 
 @Composable
 fun SearchScreen(viewModel: MovieViewModel) {
+    val context = LocalContext.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    val results by viewModel.searchResults.collectAsState()
-    var searchInput by remember { mutableStateOf(viewModel.searchQuery) }
-    var isSearchSubmitted by remember { mutableStateOf(false) }
-    val searchListState = rememberLazyListState()
-
-    LaunchedEffect(viewModel.customCountryIso) {
-        viewModel.loadSearchSuggestions()
+    val rawResults by viewModel.searchResults.collectAsState()
+    val results = remember(rawResults) { rawResults.filterNot { it.isNigeriaCatalogTitle() }.distinctBy { it.id } }
+    val rawSuggestions by viewModel.searchSuggestions.collectAsState()
+    val suggestions = remember(rawSuggestions) { rawSuggestions.filterNot { isNigeriaCatalogLabel(it) }.distinctBy { it.lowercase() } }
+    var searchInput by rememberSaveable { mutableStateOf(viewModel.searchQuery) }
+    var isSearchSubmitted by rememberSaveable { mutableStateOf(viewModel.searchQuery.isNotBlank()) }
+    val searchGridState = rememberLazyGridState()
+    val historyPrefs = remember(context) { context.getSharedPreferences("cineflix_recent_searches", android.content.Context.MODE_PRIVATE) }
+    var recentSearches by remember {
+        mutableStateOf(runCatching {
+            val json = org.json.JSONArray(historyPrefs.getString("queries", "[]") ?: "[]")
+            (0 until json.length()).map { json.optString(it) }.filter { it.isNotBlank() }.take(12)
+        }.getOrDefault(emptyList()))
     }
-
-    // Auto-load more results when scrolling near the bottom of search results
-    val shouldLoadMore = remember {
-        derivedStateOf {
-            val totalItems = searchListState.layoutInfo.totalItemsCount
-            val lastVisible = searchListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            totalItems > 0 && lastVisible >= totalItems - 4
-        }
+    fun saveRecent(values: List<String>) {
+        recentSearches = values.take(12)
+        val array = org.json.JSONArray()
+        recentSearches.forEach { array.put(it) }
+        historyPrefs.edit().putString("queries", array.toString()).apply()
     }
-    LaunchedEffect(shouldLoadMore.value) {
-        if (shouldLoadMore.value && viewModel.canSearchLoadMore && !viewModel.isSearchLoadingMore) {
-            viewModel.loadMoreSearchResults()
-        }
+    fun submit(value: String) {
+        val query = value.trim()
+        if (query.isBlank()) return
+        searchInput = query
+        isSearchSubmitted = true
+        saveRecent(listOf(query) + recentSearches.filterNot { it.equals(query, true) })
+        viewModel.searchMovies(query, immediate = true)
+        focusManager.clearFocus()
     }
-
-    BackHandler(enabled = searchInput.isNotEmpty()) {
+    fun clearSearch() {
         searchInput = ""
         isSearchSubmitted = false
         viewModel.searchMovies("")
+    }
+    LaunchedEffect(viewModel.customCountryIso) {
+        if (!isSearchSubmitted) viewModel.loadSearchSuggestions(searchInput.ifBlank { null })
+    }
+    LaunchedEffect(viewModel.searchQuery, isSearchSubmitted) {
+        if (isSearchSubmitted) searchGridState.scrollToItem(0)
+    }
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val total = searchGridState.layoutInfo.totalItemsCount
+            val last = searchGridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            total > 0 && last >= total - 6
+        }
+    }
+    LaunchedEffect(shouldLoadMore, results.size, isSearchSubmitted, viewModel.isSearching, viewModel.isSearchLoadingMore, viewModel.canSearchLoadMore) {
+        if (isSearchSubmitted && shouldLoadMore && !viewModel.isSearching && !viewModel.isSearchLoadingMore && viewModel.canSearchLoadMore) {
+            viewModel.loadMoreSearchResults()
+        }
+    }
+    BackHandler(enabled = searchInput.isNotBlank()) {
+        clearSearch()
         focusManager.clearFocus()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ObsidianDark)
-            .padding(16.dp)
-    ) {
+    Column(Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 16.dp)) {
+        Text("Search", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 14.dp))
         OutlinedTextField(
             value = searchInput,
-            onValueChange = {
-                searchInput = it
+            onValueChange = { value ->
+                searchInput = value
                 isSearchSubmitted = false
-                if (it.isBlank()) {
-                    viewModel.searchMovies("")
-                } else {
-                    viewModel.loadSearchSuggestions(it)
-                }
+                viewModel.searchMovies("")
+                if (value.isNotBlank()) viewModel.loadSearchSuggestions(value)
             },
-            placeholder = { Text("Search", color = TextSecondary) },
-            leadingIcon = {
-                IconButton(onClick = {
-                    if (searchInput.isNotBlank()) {
-                        isSearchSubmitted = true
-                        viewModel.searchMovies(searchInput, immediate = true)
-                        focusManager.clearFocus()
-                    }
-                }) {
-                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = if (searchInput.isNotBlank()) Color.White else TextSecondary)
-                }
-            },
+            placeholder = { Text("Movies, series, anime and more", color = TextSecondary, fontSize = 13.sp) },
+            leadingIcon = { IconButton(onClick = { submit(searchInput) }) {
+                Icon(Icons.Filled.Search, contentDescription = "Search", tint = Color.White)
+            } },
             trailingIcon = {
-                if (searchInput.isNotEmpty()) {
-                    IconButton(onClick = {
-                        searchInput = ""
-                        isSearchSubmitted = false
-                        viewModel.searchMovies("")
-                    }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Clear", tint = TextSecondary)
-                    }
+                if (searchInput.isNotBlank()) IconButton(onClick = { clearSearch() }) {
+                    Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = TextSecondary)
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(
-                onSearch = {
-                    if (searchInput.isNotBlank()) {
-                        isSearchSubmitted = true
-                        viewModel.searchMovies(searchInput, immediate = true)
-                        focusManager.clearFocus()
-                    }
-                }
-            ),
+            keyboardActions = KeyboardActions(onSearch = { submit(searchInput) }),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = TextPrimary,
-                unfocusedTextColor = TextPrimary,
-                focusedContainerColor = ObsidianCard,
-                unfocusedContainerColor = ObsidianCard,
-                focusedBorderColor = Color.White,
-                unfocusedBorderColor = Color.Transparent
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                focusedContainerColor = Color(0xFF1C1C1C), unfocusedContainerColor = Color(0xFF1C1C1C),
+                focusedBorderColor = Color.White.copy(alpha = 0.65f), unfocusedBorderColor = Color.Transparent,
+                cursorColor = Color.White
             ),
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("search_text_input")
+            shape = RoundedCornerShape(16.dp), singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("search_text_input")
         )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        val suggestions by viewModel.searchSuggestions.collectAsState()
-
-        if (viewModel.isSearching) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color.White)
-            }
-        } else if (!isSearchSubmitted || searchInput.isEmpty()) {
+        Spacer(Modifier.height(14.dp))
+        if (!isSearchSubmitted) {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (suggestions.isNotEmpty()) {
+                if (searchInput.isBlank() && recentSearches.isNotEmpty()) {
                     item {
-                        Text(
-                            text = if (searchInput.isEmpty()) "Trending Searches" else "Suggestions",
-                            color = TextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Recent searches", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { saveRecent(emptyList()) }) { Text("Clear all", color = TextSecondary) }
+                        }
+                    }
+                    items(recentSearches, key = { "recent:$it" }) { query ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF171717)).clickable { submit(query) }.padding(start = 12.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.History, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(19.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(query, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            IconButton(onClick = { saveRecent(recentSearches.filterNot { it == query }) }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Remove search", tint = TextSecondary, modifier = Modifier.size(17.dp))
+                            }
+                        }
                     }
                 }
-                
-                itemsIndexed(suggestions) { index, suggestion ->
+                item {
+                    Text(if (searchInput.isBlank()) "Trending searches" else "Suggestions", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                }
+                itemsIndexed(suggestions, key = { _, name -> "suggestion:$name" }) { index, name ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                searchInput = suggestion
-                                isSearchSubmitted = true
-                                viewModel.searchMovies(suggestion, immediate = true)
-                                focusManager.clearFocus()
-                            }
-                            .background(ObsidianCard, RoundedCornerShape(8.dp))
-                            .padding(12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF171717)).clickable { submit(name) }.padding(13.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (searchInput.isEmpty()) {
-                            Text(
-                                text = "${index + 1}",
-                                color = if (index < 3) Color.White else TextSecondary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                modifier = Modifier.width(32.dp)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = "Suggestion",
-                                tint = TextSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
+                        Box(Modifier.size(30.dp).background(Color(0xFF282828), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                            if (searchInput.isBlank()) Text((index + 1).toString().padStart(2, '0'), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            else Icon(Icons.Filled.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(17.dp))
                         }
-                        Text(
-                            text = suggestion,
-                            color = TextPrimary,
-                            fontSize = 14.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (searchInput.isEmpty()) {
-                            Icon(
-                                imageVector = Icons.Filled.TrendingUp,
-                                contentDescription = "Trending",
-                                tint = if (index < 3) Color.White else TextSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(name, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Icon(if (searchInput.isBlank()) Icons.Filled.TrendingUp else Icons.Filled.NorthWest, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                    }
+                }
+                if (searchInput.isNotBlank() && suggestions.isEmpty()) {
+                    item {
+                        TextButton(onClick = { submit(searchInput) }) { Text("Search for \"$searchInput\"", color = Color.White) }
                     }
                 }
             }
+        } else if (viewModel.isSearching && results.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White, modifier = Modifier.size(32.dp)) }
         } else if (results.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Filled.SearchOff, contentDescription = "No Results", tint = TextSecondary, modifier = Modifier.size(64.dp))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("No results found for \"$searchInput\"", color = TextSecondary, fontSize = 15.sp)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                    Icon(Icons.Filled.SearchOff, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(56.dp))
+                    Spacer(Modifier.height(16.dp))
+                    Text("No results found", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Try a different title or spelling.", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
+                    TextButton(onClick = { submit(searchInput) }) { Text("Try again", color = Color.White) }
                 }
             }
         } else {
-            LazyColumn(
-                state = searchListState,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Search results", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("${results.size} loaded", color = TextSecondary, fontSize = 12.sp)
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3), state = searchGridState,
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 20.dp), modifier = Modifier.fillMaxSize()
             ) {
-                items(results) { movie ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                focusManager.clearFocus()
-                                viewModel.selectSubject(movie)
-                            }
-                            .background(ObsidianCard, RoundedCornerShape(8.dp))
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val searchThumb = androidx.compose.runtime.remember(movie.poster) {
-                            com.example.util.ImageOptimizer.getOptimalUrl(movie.poster, 180)
-                        }
-                        Box(Modifier.size(width = 60.dp, height = 90.dp).clip(RoundedCornerShape(6.dp))) {
-                        AsyncImage(
-                            model = searchThumb,
-                            contentDescription = movie.name,
-                            contentScale = ContentScale.Crop,
-                            placeholder = androidx.compose.ui.graphics.painter.ColorPainter(com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue, androidx.compose.ui.graphics.Color.DarkGray)),
-                            error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
-                            modifier = Modifier
-                                .fillMaxSize()
-                        )
-                        PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd), compact = true)
-                        }
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(movie.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (movie.genres.isNotEmpty()) {
-                                Text(movie.genres.joinToString(", "), fontSize = 13.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (!movie.rating.isNullOrBlank() && movie.rating != "Not available") {
-                                    Icon(Icons.Filled.Star, contentDescription = "Rating", tint = AccentAmber, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(movie.rating, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                }
-                                Text(movie.year ?: "", fontSize = 12.sp, color = TextSecondary)
-                                if (movie.isTvShow) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(3.dp))
-                                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                                    ) {
-                                        Text("TV", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                items(results, key = { it.id }) { movie ->
+                    MovieGridItem(movie = movie, modifier = Modifier.fillMaxWidth(), titleMaxLines = 2, onClick = {
+                        focusManager.clearFocus()
+                        viewModel.selectSubject(movie)
+                    })
                 }
-
-                if (viewModel.isSearchLoadingMore) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = CinematicRed,
-                                strokeWidth = 2.dp
-                            )
-                        }
+                if (viewModel.isSearchLoadingMore) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     }
                 }
             }
