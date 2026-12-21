@@ -1399,6 +1399,9 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadDashboardContent(forceNetwork: Boolean = false) = homeViewModel.loadDashboardContent(forceNetwork)
     fun loadCategoryList(categoryId: Int, forceNetwork: Boolean = false) = homeViewModel.loadCategoryList(categoryId, forceNetwork)
+    val isFeedLoadingMore: Boolean get() = homeViewModel.isFeedLoadingMore
+    val canFeedLoadMore: Boolean get() = homeViewModel.canFeedLoadMore
+    fun loadNextFeedPage() = homeViewModel.loadNextFeedPage()
     suspend fun getPlaylistContentForSection(section: CategorySection): List<MovieSubject> = homeViewModel.getPlaylistContentForSection(section)
     suspend fun getGenreTopForSection(section: CategorySection): List<MovieSubject> = homeViewModel.getGenreTopForSection(section)
     suspend fun getRankingListForSection(section: CategorySection): List<MovieSubject> = homeViewModel.getRankingListForSection(section)
