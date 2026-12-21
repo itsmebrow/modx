@@ -171,6 +171,29 @@ fun HomeScreen(
         }
     }
 
+    // Keep the real catalog shelves from Trending Now onward on Home only.
+    val homeSections = remember(validSections, trending) {
+        val exactTrending = validSections.indexOfFirst {
+            it.title.trim().equals("Trending Now", ignoreCase = true)
+        }
+        val trendingIndex = if (exactTrending >= 0) exactTrending else validSections.indexOfFirst {
+            it.title.contains("trending", ignoreCase = true) ||
+                it.type.equals("TRENDING", ignoreCase = true)
+        }
+        if (trendingIndex >= 0) {
+            validSections.drop(trendingIndex)
+        } else {
+            // Some providers do not label their trending shelf; use their existing
+            // trending feed and keep regular catalog shelves, not shortcut chips.
+            val catalog = validSections.filter {
+                it.cardShape.uppercase() !in setOf("CHIP", "STAR", "SQUARE", "WIDE", "TALL_CARD")
+            }
+            val trendingItems = trending.filter { it.id.isNotBlank() && it.id != "0" }.distinctBy { it.id }
+            if (trendingItems.isNotEmpty()) listOf(CategorySection("Trending Now", "TRENDING", trendingItems)) + catalog
+            else catalog
+        }
+    }
+
     val bannerMovies = remember(categorySections, categoryMovies, validSections) {
         val bannerSec = categorySections.firstOrNull { 
             it.type.contains("BANNER", ignoreCase = true) || it.title.contains("Banner", ignoreCase = true) ||
@@ -508,34 +531,14 @@ fun HomeScreen(
                 }
             }
 
-            // 2. OTT Platform Icons row (MovieBox & Castle separated)
-            if (isHomeTab && viewModel.isMovieBox) {
-                item {
-                    OttPlatformRow(
-                        platforms = TmdbOttService.movieBoxPlatforms,
-                        onPlatformClick = { platform ->
-                            selectedOttPlatform = platform
-                        }
-                    )
-                }
-            } else if (isHomeTab && viewModel.isCastle) {
-                item {
-                    OttPlatformRow(
-                        platforms = TmdbOttService.castlePlatforms,
-                        onPlatformClick = { platform ->
-                            selectedOttPlatform = platform
-                        }
-                    )
-                }
-            }
-
             // Category Content & Thematic Sections
             if (isHomeTab || catalogMovies.isEmpty()) {
-                validSections.forEachIndexed { index, section ->
+                val displayedSections = if (isHomeTab) homeSections else validSections
+                displayedSections.forEachIndexed { index, section ->
                     item {
                         MovieBoxSectionRow(
                             section = section,
-                            index = index,
+                            index = if (isHomeTab) index + 1 else index,
                             onSeeAll = { selectedCatalogSection = section },
                             onItemClick = { clicked ->
                                 val secShape = section.cardShape.uppercase()
