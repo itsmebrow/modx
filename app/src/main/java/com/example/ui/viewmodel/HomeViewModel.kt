@@ -82,7 +82,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             else -> "moviebox_${prefs.localIso.lowercase().ifEmpty { "in" }}"
         }
 
-    private val defaultMovieBoxCategories = listOf(0 to "Home", 5 to "Series", 8 to "Anime", 15 to "Hindi", 22 to "Bangla", 9 to "18+", 18 to "Asian")
+    private val defaultMovieBoxCategories = listOf(0 to "Home", 2 to "Movie", 5 to "Series", 8 to "Anime", 15 to "Hindi", 22 to "Bangla", 9 to "18+", 18 to "Asian")
     private val defaultAniFamCategories = listOf(0 to "Home")
     private val defaultCastleCategories = listOf(0 to "Home", 2 to "Movies", 1 to "Series", 5 to "Anime")
     private val defaultMxPlayerCategories = listOf(0 to "Home")
@@ -448,7 +448,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _categorySections.value = cachedSec
         canFeedLoadMore = paged?.hasMore ?: true
         isCategoryLoading = cachedCat.isEmpty() && cachedSec.isEmpty()
-        if (!forceNetwork && (cachedCat.isNotEmpty() || cachedSec.isNotEmpty())) return
+        // A grid-only cache must not prevent fetching provider category sections.
+        if (!forceNetwork && cachedCat.isNotEmpty() && cachedSec.isNotEmpty()) return
 
         categoryJob = viewModelScope.launch {
             try {
