@@ -498,7 +498,7 @@ fun DownloadItemOptionsMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
             shape = RoundedCornerShape(12.dp),
-            containerColor = Color(0xFF222226),
+            containerColor = Color(0xFF222222),
             tonalElevation = 0.dp,
             shadowElevation = 8.dp
         ) {
@@ -793,7 +793,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
     ) {
         if (!isScanLoaded && downloadedFiles.isEmpty() && activeDownloads.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = CinematicRed, modifier = Modifier.size(36.dp))
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(36.dp))
             }
         } else if (downloadedFiles.isEmpty() && activeDownloads.isEmpty()) {
             Column(
@@ -835,7 +835,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 ) {
                     if (activeDownloads.isNotEmpty()) {
                         item {
-                            Text("Downloading...", color = CinematicRed, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+                            Text("Downloading...", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
                         }
                         items(activeDownloads) { active ->
                             val anyFilmDir = remember {
@@ -1196,7 +1196,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                             modifier = Modifier.size(56.dp, 84.dp).background(ObsidianDark, RoundedCornerShape(6.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = CinematicRed, modifier = Modifier.size(24.dp))
+                                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(24.dp))
                                         }
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -1234,7 +1234,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                 expanded = showMenuExpanded,
                                                 onDismissRequest = { showMenuExpanded = false },
                                                 shape = RoundedCornerShape(12.dp),
-                                                containerColor = Color(0xFF222226),
+                                                containerColor = Color(0xFF222222),
                                                 tonalElevation = 0.dp,
                                                 shadowElevation = 8.dp
                                             ) {
@@ -1319,7 +1319,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = CinematicRed, modifier = Modifier.size(20.dp))
+                                                Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(20.dp))
                                                 Spacer(modifier = Modifier.width(10.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     val epMatch = Regex("_S(\\d+)E(\\d+)").find(file.nameWithoutExtension)
@@ -1437,14 +1437,14 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                     .background(CinematicRed.copy(alpha = 0.2f), RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = CinematicRed, modifier = Modifier.size(28.dp))
+                                Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(28.dp))
                             }
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "AnyFilm Player",
+                                    text = "CineFlix Player",
                                     color = TextPrimary,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
@@ -1466,7 +1466,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                 fontSize = 12.sp
                             )
                         }
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = CinematicRed)
+                        Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White)
                     }
 
                     if (externalPlayers.isNotEmpty()) {
