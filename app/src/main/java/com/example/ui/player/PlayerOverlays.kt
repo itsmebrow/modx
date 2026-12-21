@@ -396,42 +396,15 @@ fun FullscreenQuickActionButton(
     label: String,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(48.dp)
     ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-        } else if (badge != null) {
-            Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = Color.White.copy(alpha = 0.18f),
-                modifier = Modifier.padding(end = 6.dp)
-            ) {
-                Text(
-                    text = badge,
-                    color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                )
-            }
-        }
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1
+        Icon(
+            imageVector = icon ?: Icons.Filled.HighQuality,
+            contentDescription = label,
+            tint = Color.White,
+            modifier = Modifier.size(25.dp)
         )
     }
 }
