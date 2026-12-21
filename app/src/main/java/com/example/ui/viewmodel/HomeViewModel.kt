@@ -35,7 +35,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         prefs
     )
 
+    private var adultUnlocked by mutableStateOf(false)
     var selectedCategoryTab by mutableStateOf(0)
+    fun unlockAdultCategory() { adultUnlocked = true; loadCategoryList(9) }
+    fun lockAdultCategory() {
+        adultUnlocked = false
+        if (selectedCategoryTab == 9) loadCategoryList(0)
+    }
     var isDashboardLoading by mutableStateOf(false)
     var isCategoryLoading by mutableStateOf(false)
     var isSearching by mutableStateOf(false)
@@ -112,6 +118,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadNextFeedPage() {
         if (isFeedLoadingMore || isCategoryLoading || isDashboardLoading || !canFeedLoadMore) return
+        if (selectedCategoryTab == 9 && !adultUnlocked) { loadCategoryList(0); return }
         val tab = selectedCategoryTab
         val provider = currentProviderKey
         val key = "${provider}_$tab"
@@ -424,6 +431,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadCategoryList(categoryId: Int, forceNetwork: Boolean = false) {
+        if (categoryId == 9 && !adultUnlocked) return
+        if (categoryId != 9) adultUnlocked = false
         categoryJob?.cancel()
         resetFeedPaging()
         selectedCategoryTab = categoryId
