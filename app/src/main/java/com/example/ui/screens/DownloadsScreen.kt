@@ -823,12 +823,20 @@ fun DownloadScreen(viewModel: MovieViewModel) {
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
                 Text(
-                    text = "My Downloads",
+                    text = "Downloads",
                     color = TextPrimary,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(16.dp)
                 )
+                val completedBytes = remember(downloadedFiles) { downloadedFiles.sumOf { it.length().coerceAtLeast(0L) } }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Downloaded storage", color = TextSecondary, fontSize = 12.sp)
+                        Text(formatDownloadSize(completedBytes), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 androidx.compose.foundation.lazy.LazyColumn(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -886,13 +894,13 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                             .crossfade(100)
                                             .build(),
                                         contentDescription = "Poster",
-                                        modifier = Modifier.size(56.dp, 42.dp).clip(RoundedCornerShape(6.dp)),
+                                        modifier = Modifier.size(72.dp, 104.dp).clip(RoundedCornerShape(6.dp)),
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
                                     Box(
                                         modifier = Modifier
-                                            .size(56.dp, 42.dp)
+                                            .size(72.dp, 104.dp)
                                             .background(ObsidianDark, RoundedCornerShape(6.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -913,8 +921,8 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                     LinearProgressIndicator(
                                         progress = { if (active.progress > 0) active.progress / 100f else 0f },
                                         modifier = Modifier.fillMaxWidth().height(4.dp),
-                                        color = CinematicRed,
-                                        trackColor = ObsidianDark
+                                        color = Color.White,
+                                        trackColor = Color(0xFF333333)
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     val statusText = when (active.status) {
@@ -927,7 +935,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                             }
                                         }
                                         android.app.DownloadManager.STATUS_PENDING -> "Pending..."
-                                        else -> ""
+                                        else -> "Downloading"
                                     }
                                     val sizeLabel = if (active.totalBytes > 0) {
                                         "${active.progress}% (${formatDownloadSize(active.downloadedBytes)} / ${formatDownloadSize(active.totalBytes)})"
@@ -974,7 +982,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                     Icon(
                                         imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                                         contentDescription = if (isPaused) "Resume" else "Pause",
-                                        tint = if (isPaused) Color(0xFF10B981) else Color.White,
+                                        tint = Color.White,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
