@@ -55,6 +55,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -325,7 +326,7 @@ fun HomeScreen(
                         )
                     }
                 }
-            } else if (viewModel.isDashboardLoading || (viewModel.isCategoryLoading && bannerMovies.isEmpty() && validSections.isEmpty() && categoryMovies.isEmpty())) {
+            } else if ((viewModel.isDashboardLoading || viewModel.isCategoryLoading) && bannerMovies.isEmpty() && validSections.isEmpty() && categoryMovies.isEmpty()) {
                 Box(modifier = Modifier.weight(1f)) { DashboardShimmerScreen() }
             } else {
                 scrollStates.SaveableStateProvider("${viewModel.activeProvider}_${viewModel.selectedCategoryTab}") {
@@ -514,7 +515,7 @@ fun HomeScreen(
             }
 
             if (isHomeTab && history.isNotEmpty()) {
-                item {
+                item(key = "continue_watching") {
                     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                         Text("Continue Watching", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                         LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -539,7 +540,7 @@ fun HomeScreen(
 
             // 2. OTT Platform Icons row (MovieBox & Castle separated)
             if (isHomeTab && viewModel.isMovieBox) {
-                item {
+                item(key = "ott_platforms") {
                     OttPlatformRow(
                         platforms = TmdbOttService.movieBoxPlatforms,
                         onPlatformClick = { platform ->
@@ -548,7 +549,7 @@ fun HomeScreen(
                     )
                 }
             } else if (isHomeTab && viewModel.isCastle) {
-                item {
+                item(key = "ott_platforms") {
                     OttPlatformRow(
                         platforms = TmdbOttService.castlePlatforms,
                         onPlatformClick = { platform ->
@@ -561,8 +562,12 @@ fun HomeScreen(
             // Category Content & Thematic Sections
             if (isHomeTab || catalogMovies.isEmpty()) {
                 val displayedSections = if (isHomeTab) homeSections else validSections
+                val sectionKeys = mutableMapOf<String, Int>()
                 displayedSections.forEachIndexed { index, section ->
-                    item {
+                    val baseKey = "section:${section.title}:${section.type}:${section.deepLink}"
+                    val occurrence = sectionKeys.getOrDefault(baseKey, 0)
+                    sectionKeys[baseKey] = occurrence + 1
+                    item(key = "$baseKey:$occurrence") {
                         MovieBoxSectionRow(
                             section = section,
                             index = if (isHomeTab) index + 1 else index,
@@ -634,11 +639,11 @@ fun HomeScreen(
 
             val singleList = catalogMovies
             if (singleList.isNotEmpty()) {
-                    if (isHomeTab) item {
+                    if (isHomeTab) item(key = "explore_more") {
                         Text("Explore More", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
                     }
                     val chunked = singleList.chunked(3)
-                    items(chunked) { rowItems ->
+                    items(chunked, key = { row -> "grid:" + row.joinToString("|") { it.id } }) { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -660,7 +665,7 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                color = CinematicRed,
+                                color = Color.White,
                                 modifier = Modifier.size(36.dp)
                             )
                         }
@@ -854,7 +859,10 @@ private fun ObserveHomeChrome(listState: LazyListState, onHidden: (Boolean) -> U
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }
             .distinctUntilChanged()
-            .collect { moving -> callback(moving) }
+            .collectLatest { moving ->
+                if (!moving) kotlinx.coroutines.delay(200L)
+                callback(moving)
+            }
     }
     DisposableEffect(listState) {
         onDispose { callback(false) }
@@ -1251,7 +1259,7 @@ fun AllCatalogScreen(
                     )
                     if (isLoadingCatalog && displayList.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = CinematicRed)
+                            CircularProgressIndicator(color = Color.White)
                         }
                     } else if (displayList.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1541,7 +1549,7 @@ fun AllCatalogScreen(
                 contentAlignment = Alignment.TopCenter
             ) {
                 if (isLoadingCatalog) {
-                    CircularProgressIndicator(color = CinematicRed)
+                    CircularProgressIndicator(color = Color.White)
                 } else {
                     Text("No anime found", color = TextSecondary, fontSize = 14.sp)
                 }
