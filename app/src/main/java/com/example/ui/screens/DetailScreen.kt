@@ -81,6 +81,12 @@ import androidx.compose.ui.draw.rotate
 fun DetailScreen(viewModel: MovieViewModel) {
     val subject = viewModel.selectedSubject ?: return
     val isFav by viewModel.isFavoriteFlow(subject.id).collectAsState(false)
+    val historyEntries by viewModel.historyList.collectAsState()
+    val episodeProgress = remember(historyEntries, subject.id, viewModel.originalSubjectDetail?.id) {
+        val ids = listOfNotNull(subject.id, viewModel.originalSubjectDetail?.id).map { it.removePrefix("moviebox_").removePrefix("castle_").removePrefix("anifam_").removePrefix("mxplayer_") }.toSet()
+        historyEntries.filter { it.isTvShow && it.subjectId.removePrefix("moviebox_").removePrefix("castle_").removePrefix("anifam_").removePrefix("mxplayer_") in ids && it.totalTime > 0L }
+            .groupBy { it.season to it.episode }.mapValues { (_, entries) -> entries.maxOf { (it.seeTime.toFloat() / it.totalTime).coerceIn(0f, 1f) } }
+    }
     val context = LocalContext.current
     // Autoplay only once for each opened title, after metadata and episodes arrive.
     var autoStarted by rememberSaveable(viewModel.detailsSession) { mutableStateOf(false) }
@@ -113,6 +119,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
         }
         if (subject.isTvShow) {
             (viewModel.currentEpisode ?: viewModel.episodesList.firstOrNull())?.let { viewModel.selectEpisode(it) }
+                ?: viewModel.loadEpisodesForSeason(viewModel.selectedSeason)
         } else viewModel.selectMovieDirect()
     }
     var downloadOptions by remember(subject.id) { mutableStateOf<com.example.download.DownloadOptions?>(null) }
@@ -296,8 +303,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Description text
-                    Text(
-                        text = subject.description.ifEmpty { "No description available for this item." },
+                    if (subject.description.isNotBlank()) Text(
+                        text = subject.description,
                         fontSize = 14.sp,
                         color = TextSecondary,
                         lineHeight = 20.sp
@@ -373,9 +380,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
-
                     if (subject.isTvShow) {
+                        Spacer(modifier = Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Episodes", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             Box {
@@ -457,6 +463,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                         AsyncImage(model = ep.stillPath.ifBlank { subject.poster }, contentDescription = ep.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
                                         Icon(if (playing && viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = "Play episode", tint = Color.White, modifier = Modifier.size(28.dp))
+                                        val progress = episodeProgress[ep.seasonNumber to ep.episodeNumber] ?: 0f
+                                        if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(3.dp).background(Color.White))
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("S${ep.seasonNumber} E${ep.episodeNumber}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -504,6 +512,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                                 else { if (!playing) viewModel.selectEpisode(ep); showAllEpisodes = false }
                                             }, contentAlignment = Alignment.Center) {
                                             Text(ep.episodeNumber.toString(), color = if (playing) Color.Black else Color.White)
+                                            val progress = episodeProgress[ep.seasonNumber to ep.episodeNumber] ?: 0f
+                                            if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(2.dp).background(if (playing) Color.Black else Color.White))
                                         }
                                     }
                                     repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
