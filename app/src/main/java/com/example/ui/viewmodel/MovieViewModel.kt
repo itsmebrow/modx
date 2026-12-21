@@ -2701,6 +2701,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 totalSeasons = (m["totalSeasons"] as? Number)?.toInt() ?: 1,
                 duration = m["duration"]?.toString(),
                 dubs = dubsRaw,
+                originalLanguage = com.example.data.model.readOriginalAudioLanguage(m),
                 backdrop = m["backdrop"]?.toString(),
                 deepLink = m["deepLink"]?.toString() ?: "",
                 itemType = m["itemType"]?.toString() ?: "SUBJECT"
