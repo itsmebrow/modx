@@ -217,7 +217,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                         focusManager.clearFocus()
                     }
                 }) {
-                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = if (searchInput.isNotBlank()) CinematicRed else TextSecondary)
+                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = if (searchInput.isNotBlank()) Color.White else TextSecondary)
                 }
             },
             trailingIcon = {
@@ -246,7 +246,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 unfocusedTextColor = TextPrimary,
                 focusedContainerColor = ObsidianCard,
                 unfocusedContainerColor = ObsidianCard,
-                focusedBorderColor = CinematicRed,
+                focusedBorderColor = Color.White,
                 unfocusedBorderColor = Color.Transparent
             ),
             shape = RoundedCornerShape(12.dp),
@@ -262,7 +262,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
 
         if (viewModel.isSearching) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = CinematicRed)
+                CircularProgressIndicator(color = Color.White)
             }
         } else if (!isSearchSubmitted || searchInput.isEmpty()) {
             LazyColumn(
@@ -298,7 +298,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                         if (searchInput.isEmpty()) {
                             Text(
                                 text = "${index + 1}",
-                                color = if (index < 3) CinematicRed else TextSecondary,
+                                color = if (index < 3) Color.White else TextSecondary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 modifier = Modifier.width(32.dp)
@@ -322,7 +322,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                             Icon(
                                 imageVector = Icons.Filled.TrendingUp,
                                 contentDescription = "Trending",
-                                tint = if (index < 3) CinematicRed else TextSecondary,
+                                tint = if (index < 3) Color.White else TextSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
