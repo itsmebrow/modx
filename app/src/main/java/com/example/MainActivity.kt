@@ -125,7 +125,13 @@ class MainActivity : AppCompatActivity() {
         viewModel.handleNotificationIntent(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        com.example.data.network.AppDohDns.startAutoMonitoring()
+    }
+
     override fun onStop() {
+        com.example.data.network.AppDohDns.stopAutoMonitoring()
         super.onStop()
         if (!isChangingConfigurations && !isInPictureInPictureMode) viewModel.lockAdultCategory()
     }
