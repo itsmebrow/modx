@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -73,7 +77,37 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
     val favorites by viewModel.favoritesList.collectAsState()
     val categories by viewModel.activeCategories.collectAsState()
     val history by viewModel.historyList.collectAsState()
-    val isHomeTab = viewModel.selectedCategoryTab == 0
+    var specialTab by rememberSaveable(viewModel.activeProvider) { mutableStateOf<Int?>(null) }
+    var confirmAdult by remember { mutableStateOf(false) }
+    val specialCache = remember(viewModel.activeProvider) { mutableStateMapOf<Int, CineflixCategoryPage>() }
+    val displayCategories = remember(categories, viewModel.isMovieBox) {
+        val ordered = if (viewModel.isMovieBox) listOf(
+            0 to "Home", -101 to "Movie", 5 to "Series", 8 to "Anime",
+            -102 to "Drama", 15 to "Hindi", 22 to "Bangla", -103 to "Animation", 9 to "18+"
+        ) else emptyList()
+        (ordered + categories).distinctBy { it.first }
+    }
+    val selectedTab = specialTab ?: viewModel.selectedCategoryTab
+    val isHomeTab = selectedTab == 0
+    BackHandler(enabled = specialTab != null) { specialTab = null }
+    if (confirmAdult) {
+        AlertDialog(
+            onDismissRequest = { confirmAdult = false },
+            containerColor = ObsidianCard,
+            title = { Text("18+ Mature Content", color = Color.White) },
+            text = { Text("This category is only for viewers aged 18 and older.", color = TextSecondary) },
+            dismissButton = { TextButton(onClick = { confirmAdult = false }) { Text("Cancel", color = Color.White) } },
+            confirmButton = {
+                Button(onClick = {
+                    confirmAdult = false
+                    specialTab = null
+                    viewModel.loadCategoryList(9)
+                }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                    Text("I'm 18 or older")
+                }
+            }
+        )
+    }
     val scrollStates = rememberSaveableStateHolder()
     val catalogMovies = remember(categoryMovies, categorySections, isHomeTab) {
         val shelves = categorySections.filter { section ->
@@ -177,30 +211,36 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
                     Text("Search movies & series", color = TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (categories.size > 1) {
+            if (displayCategories.size > 1) {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    items(categories.sortedBy { cat ->
-                        when {
-                            cat.first == 0 -> 0
-                            cat.second.contains("movie", true) -> 1
-                            cat.second.contains("series", true) -> 2
-                            cat.second.contains("anime", true) -> 3
-                            else -> 4
-                        }
-                    }, key = { it.first }) { cat ->
-                        val selected = viewModel.selectedCategoryTab == cat.first
+                    items(displayCategories, key = { it.first }) { cat ->
+                        val selected = selectedTab == cat.first
                         val tint = if (selected) Color(0xFF101010) else Color(0xFFE0E0E0)
                         val icon = when {
                             cat.first == 0 -> Icons.Filled.Home
+                            cat.first == 9 -> Icons.Filled.Lock
+                            cat.second.equals("Animation", true) -> Icons.Filled.Animation
+                            cat.second.equals("Hindi", true) || cat.second.equals("Bangla", true) -> Icons.Filled.Language
                             cat.second.contains("anime", true) -> Icons.Filled.AutoAwesome
                             cat.second.contains("series", true) || cat.second.contains("drama", true) -> Icons.Filled.Tv
                             else -> Icons.Filled.Movie
                         }
                         Surface(
-                            onClick = { if (!selected) viewModel.loadCategoryList(cat.first) },
+                            onClick = {
+                                if (!selected) {
+                                    when (cat.first) {
+                                        9 -> confirmAdult = true
+                                        -101, -102, -103 -> specialTab = cat.first
+                                        else -> {
+                                            specialTab = null
+                                            if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
+                                        }
+                                    }
+                                }
+                            },
                             color = if (selected) Color.White else Color(0xFF141414),
                             shape = RoundedCornerShape(20.dp),
                             border = BorderStroke(1.dp, if (selected) Color(0xFFE0E0E0) else Color(0xFF303030)),
@@ -218,7 +258,18 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
                     }
                 }
             }
-            if (viewModel.isDashboardLoading || (viewModel.isCategoryLoading && bannerMovies.isEmpty() && validSections.isEmpty() && categoryMovies.isEmpty())) {
+            if (specialTab != null) {
+                val tab = specialTab!!
+                Box(Modifier.weight(1f)) {
+                    scrollStates.SaveableStateProvider("${viewModel.activeProvider}_special_$tab") {
+                        CineflixFilteredCategory(
+                            tab = tab, viewModel = viewModel,
+                            cached = specialCache[tab],
+                            onCache = { specialCache[tab] = it }
+                        )
+                    }
+                }
+            } else if (viewModel.isDashboardLoading || (viewModel.isCategoryLoading && bannerMovies.isEmpty() && validSections.isEmpty() && categoryMovies.isEmpty())) {
                 Box(modifier = Modifier.weight(1f)) { DashboardShimmerScreen() }
             } else {
                 scrollStates.SaveableStateProvider("${viewModel.activeProvider}_${viewModel.selectedCategoryTab}") {
@@ -660,6 +711,78 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
             },
             onDismiss = { selectedStaffItem = null }
         )
+    }
+}
+
+private data class CineflixCategoryPage(
+    val movies: List<MovieSubject>,
+    val nextPage: Int,
+    val hasMore: Boolean
+)
+
+@Composable
+private fun CineflixFilteredCategory(
+    tab: Int,
+    viewModel: MovieViewModel,
+    cached: CineflixCategoryPage?,
+    onCache: (CineflixCategoryPage) -> Unit
+) {
+    val listState = rememberLazyListState()
+    var state by remember(tab) { mutableStateOf(cached ?: CineflixCategoryPage(emptyList(), 1, true)) }
+    var loading by remember(tab) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun loadPage() {
+        if (loading || !state.hasMore) return
+        loading = true
+        scope.launch {
+            try {
+                val page = state.nextPage
+                val channels = when (tab) { -102 -> listOf(2); -103 -> listOf(1, 2); else -> listOf(1) }
+                val genre = when (tab) { -102 -> "Drama"; -103 -> "Animation"; else -> "All" }
+                val incoming = channels.flatMap { channel ->
+                    viewModel.loadFilterItems(channelId = channel, genre = genre, country = "All", year = "All", page = page)
+                }.filter { it.id.isNotBlank() && it.id != "0" }
+                val existing = state.movies.map { it.id }.toHashSet()
+                val fresh = incoming.distinctBy { it.id }.filter { it.id !in existing }
+                state = CineflixCategoryPage(state.movies + fresh, page + 1, fresh.isNotEmpty())
+                onCache(state)
+            } finally {
+                loading = false
+            }
+        }
+    }
+    val nearEnd by remember(listState) { derivedStateOf {
+        val info = listState.layoutInfo
+        info.totalItemsCount == 0 || (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 4
+    } }
+    LaunchedEffect(nearEnd, state.nextPage, state.hasMore, loading) {
+        if (nearEnd && !loading && state.hasMore) loadPage()
+    }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        items(state.movies.chunked(3)) { row ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { movie ->
+                    Box(Modifier.weight(1f)) {
+                        MovieGridItem(movie, modifier = Modifier.fillMaxWidth()) { viewModel.selectSubject(movie) }
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (loading) item {
+            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+        }
+        if (!loading && !state.hasMore && state.movies.isEmpty()) item {
+            Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("No titles available", color = TextSecondary)
+                TextButton(onClick = { state = CineflixCategoryPage(emptyList(), 1, true) }) {
+                    Text("Retry", color = Color.White)
+                }
+            }
+        }
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
