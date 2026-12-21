@@ -627,7 +627,8 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     fun switchProvider(provider: String) {
         if (activeProvider == provider) return
         val oldProvider = activeProvider
-        providerSelectedTab[oldProvider] = selectedCategoryTab
+        providerSelectedTab[oldProvider] = if (selectedCategoryTab == 9) 0 else selectedCategoryTab
+        homeViewModel.lockAdultCategory()
         prefs.activeProvider = provider
         activeProvider = provider
 
@@ -1421,6 +1422,8 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadDashboardContent(forceNetwork: Boolean = false) = homeViewModel.loadDashboardContent(forceNetwork)
     fun loadCategoryList(categoryId: Int, forceNetwork: Boolean = false) = homeViewModel.loadCategoryList(categoryId, forceNetwork)
+    fun unlockAdultCategory() = homeViewModel.unlockAdultCategory()
+    fun lockAdultCategory() { if (selectedCategoryTab == 9 && selectedSubject != null) closeDetails(); homeViewModel.lockAdultCategory() }
     val isFeedLoadingMore: Boolean get() = homeViewModel.isFeedLoadingMore
     val canFeedLoadMore: Boolean get() = homeViewModel.canFeedLoadMore
     fun loadNextFeedPage() = homeViewModel.loadNextFeedPage()
