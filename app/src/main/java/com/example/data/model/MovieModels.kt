@@ -337,7 +337,9 @@ class MovieSubjectAdapter {
         }
         val isTvShow = (subjectType == 2) || (item["episodeCount"] != null) || (item["seasonCount"] != null)
 
-        val seasonListRaw = item["seasonList"] ?: map["seasonList"]
+        val resource = (item["resource"] ?: map["resource"]) as? Map<*, *>
+        val seasonListRaw = resource?.get("seasons") ?: resource?.get("seasonList")
+            ?: item["seasonList"] ?: item["seasons"] ?: map["seasonList"] ?: map["seasons"]
         val totalSeasonsVal = (item["seasonCount"] ?: 1)
         var totalSeasons = when (totalSeasonsVal) {
             is Number -> totalSeasonsVal.toInt()
@@ -419,7 +421,7 @@ class MovieSubjectAdapter {
                 if (s is Map<*, *>) {
                     val seasonNum = (s["season"] ?: s["seasonNumber"] ?: s["se"] ?: 1).toString().toDoubleOrNull()?.toInt() ?: 1
                     val epsList = mutableListOf<EpisodeInfo>()
-                    val episodeListRaw = s["episodeList"] ?: s["episodes"] ?: s["list"] ?: s["items"]
+                    val episodeListRaw = s["episodeList"] ?: s["episodes"] ?: s["allEp"] ?: s["epList"] ?: s["list"] ?: s["items"]
                     if (episodeListRaw is List<*>) {
                         for (ep in episodeListRaw) {
                             if (ep is Map<*, *>) {
@@ -427,7 +429,10 @@ class MovieSubjectAdapter {
                                 val epTitle = (ep["title"] ?: ep["name"] ?: "Episode $epNum").toString()
                                 val epDuration = (ep["duration"] ?: ep["runtime"] ?: "").toString()
                                 val epStill = (ep["stillPath"] ?: ep["poster"] ?: "").toString()
-                                epsList.add(EpisodeInfo(episode = epNum, title = epTitle, duration = epDuration, stillPath = epStill))
+                                if (epNum > 0) epsList.add(EpisodeInfo(episode = epNum, title = epTitle, duration = epDuration, stillPath = epStill))
+                            } else {
+                                val epNum = ep?.toString()?.toDoubleOrNull()?.toInt() ?: 0
+                                if (epNum > 0) epsList.add(EpisodeInfo(episode = epNum, title = "Episode $epNum"))
                             }
                         }
                     }
@@ -452,8 +457,14 @@ class MovieSubjectAdapter {
                         key to count
                     }?.toMap() ?: emptyMap()
                     resEpCounts.putAll(existingCounts)
-
-                    seasonList.add(SeasonInfo(season = seasonNum, episodeList = epsList, resolutions = resList, resolutionEpCounts = resEpCounts))
+                    val explicitCount = listOf("episodeCount", "epNum", "totalEpisodes", "totalEpisode", "episodeNum")
+                        .mapNotNull { key -> s[key]?.toString()?.toDoubleOrNull()?.toInt() }
+                        .maxOrNull() ?: 0
+                    val count = maxOf(explicitCount, resEpCounts.values.maxOrNull() ?: 0).coerceIn(0, 10000)
+                    val known = epsList.distinctBy { it.episode }.associateBy { it.episode }
+                    val merged = if (count > known.size) (1..count).map { ep -> known[ep] ?: EpisodeInfo(ep, "Episode $ep") } + known.values.filter { it.episode > count }
+                        else known.values.toList()
+                    seasonList.add(SeasonInfo(season = seasonNum, episodeList = merged.sortedBy { it.episode }, resolutions = resList, resolutionEpCounts = resEpCounts))
                 }
             }
         }
