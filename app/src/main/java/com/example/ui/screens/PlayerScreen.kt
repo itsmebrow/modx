@@ -344,30 +344,6 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     var isLongPressFastForwarding by remember { mutableStateOf(false) }
     var speedBeforeLongPress by remember { mutableStateOf(1.0f) }
 
-    BackHandler {
-        if (activeSheet != null) {
-            activeSheet = null
-        } else if (isDownloadSelectionMode) {
-            isDownloadSelectionMode = false
-        } else if (isFullscreen) {
-            val activity = context as? android.app.Activity
-            if (activity != null) {
-                activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                activity.window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
-            }
-        } else {
-            if (viewModel.activeW2GRoom != null) {
-                viewModel.leaveActiveW2GRoom()
-                viewModel.selectedSubject = null
-            }
-            viewModel.closeDetails()
-            val activity = context as? android.app.Activity
-            if (activity != null) {
-                activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                activity.window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
-            }
-        }
-    }
 
     // Google Cast Session State & Listener
     var isCastConnected by remember { mutableStateOf(false) }
@@ -501,6 +477,42 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                 playWhenReady = viewModel.isPlaying
             }
     }
+    // Mini and fullscreen use the SAME remembered engine. Do not clear playInfo,
+    // re-resolve the stream, seek to an old history value, or release on rotation.
+    fun changePlayerFullscreen(fullscreen: Boolean) {
+        val activity = context as? android.app.Activity ?: return
+        if (exoPlayer.duration > 0 && !viewModel.isPlaybackLoading) {
+            viewModel.updatePlaybackProgress(exoPlayer.currentPosition.coerceAtLeast(0L), exoPlayer.duration)
+        }
+        isScreenLocked = false
+        isControllerVisible = true
+        activeSheet = null
+        activity.requestedOrientation = if (fullscreen)
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        activity.window.decorView.systemUiVisibility = if (fullscreen)
+            android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        else android.view.View.SYSTEM_UI_FLAG_VISIBLE
+    }
+
+    BackHandler {
+        when {
+            activeSheet != null -> activeSheet = null
+            isDownloadSelectionMode -> isDownloadSelectionMode = false
+            isFullscreen -> changePlayerFullscreen(false)
+            else -> {
+                if (viewModel.activeW2GRoom != null) viewModel.leaveActiveW2GRoom()
+                viewModel.closeDetails()
+                (context as? android.app.Activity)?.let { activity ->
+                    activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    activity.window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                }
+            }
+        }
+    }
+
     DisposableEffect(exoPlayer) {
         try {
             val audioSessionId = exoPlayer.audioSessionId
@@ -1745,7 +1757,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             }
                         }
                     } else if (isFullscreen) {
-                        // Fullscreen Controls Overlay (Matches Reference Image 3)
+                        // CineFlix fullscreen controls: title, fit, cast, lock, transport and bottom actions
                         Box(modifier = Modifier.fillMaxSize()) {
                             // Top Bar: Back, Title + Episode Subtitle, Night Mode, Lock, HW Badge, Settings
                             Row(
@@ -1768,9 +1780,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     modifier = Modifier.weight(1f, fill = false)
                                 ) {
                                     IconButton(onClick = {
-                                        val activity = context as? android.app.Activity
-                                        activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                                        activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                                        changePlayerFullscreen(false)
                                     }) {
                                         Icon(
                                             imageVector = Icons.Filled.ArrowBack,
@@ -1783,7 +1793,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         Text(
                                             text = subject.name,
                                             color = Color.White,
-                                            fontSize = 15.sp,
+                                            fontSize = 18.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1822,14 +1832,15 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         )
                                     }
 
-                                    // Night mode / Screen Dim
-                                    IconButton(onClick = { isNightMode = !isNightMode }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Bedtime,
-                                            contentDescription = "Night Mode",
-                                            tint = if (isNightMode) Color(0xFFFBBF24) else Color.White,
-                                            modifier = Modifier.size(22.dp)
-                                        )
+                                    IconButton(onClick = {
+                                        currentResizeMode = when (currentResizeMode) {
+                                            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                            else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                        }
+                                        mainPlayerViewRef?.resizeMode = currentResizeMode
+                                    }) {
+                                        Icon(Icons.Filled.AspectRatio, contentDescription = "Screen size", tint = Color.White, modifier = Modifier.size(24.dp))
                                     }
 
                                     // Lock Screen Controls
@@ -1842,28 +1853,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         )
                                     }
 
-                                    // HW / SW Decoder Badge Toggle
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = if (isHardwareDecoder) Color.White.copy(alpha = 0.18f) else CinematicRed.copy(alpha = 0.35f),
-                                        border = BorderStroke(1.dp, if (isHardwareDecoder) Color.White.copy(alpha = 0.35f) else CinematicRed),
-                                        modifier = Modifier
-                                            .padding(horizontal = 4.dp)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .clickable {
-                                                isHardwareDecoder = !isHardwareDecoder
-                                                val modeName = if (isHardwareDecoder) "Hardware Decoder (HW)" else "Software Decoder (SW)"
-                                                Toast.makeText(context, modeName, Toast.LENGTH_SHORT).show()
-                                            }
-                                    ) {
-                                        Text(
-                                            text = if (isHardwareDecoder) "HW" else "SW",
-                                            color = Color.White,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
+
                                 }
                             }
 
@@ -1875,10 +1865,15 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(48.dp)
                             ) {
+                                IconButton(onClick = {
+                                    if (exoPlayer.isCurrentMediaItemSeekable) exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                }, modifier = Modifier.size(64.dp)) {
+                                    Icon(Icons.Filled.Replay10, contentDescription = "Rewind 10 seconds", tint = Color.White, modifier = Modifier.size(37.dp))
+                                }
                                 // Center Play / Pause (Large)
                                 Box(
                                     modifier = Modifier
-                                        .size(68.dp)
+                                        .size(78.dp)
                                         .clip(CircleShape)
                                         .background(Color.Black.copy(alpha = 0.55f))
                                         .clickable {
@@ -1896,9 +1891,17 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         imageVector = if (viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                         contentDescription = "Play/Pause",
                                         tint = Color.White,
-                                        modifier = Modifier.size(42.dp)
+                                        modifier = Modifier.size(46.dp)
                                     )
                                 }
+                                IconButton(onClick = {
+                                    if (exoPlayer.isCurrentMediaItemSeekable && exoPlayer.duration > 0) {
+                                        exoPlayer.seekTo((exoPlayer.currentPosition + 10_000L).coerceAtMost(exoPlayer.duration))
+                                    }
+                                }, modifier = Modifier.size(64.dp)) {
+                                    Icon(Icons.Filled.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(37.dp))
+                                }
+
 
 
                             }
@@ -1938,8 +1941,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         .align(Alignment.BottomEnd)
                                         .padding(end = 24.dp, bottom = 96.dp)
                                         .clip(RoundedCornerShape(24.dp))
-                                        .background(Color.Black.copy(alpha = 0.85f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
+                                        .background(Color(0xFFB40712))
                                         .clickable { viewModel.playNextEpisode() }
                                         .padding(horizontal = 18.dp, vertical = 10.dp)
                                 ) {
@@ -2044,81 +2046,39 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     )
                                 }
 
-                                // Fullscreen Quick Actions Row (Audio, Subtitle, Speed, PIP, Quality, Fit, Episodes)
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
                                         .padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
                                 ) {
-                                    // 1. Audio
-                                    val audioLabel = viewModel.selectedResource?.name?.replace("dub", "", ignoreCase = true)?.trim()?.takeIf { it.isNotEmpty() } ?: "Auto"
                                     FullscreenQuickActionButton(
-                                        icon = Icons.Filled.GraphicEq,
-                                        label = audioLabel,
-                                        onClick = { activeSheet = "language" }
+                                        icon = Icons.Filled.Settings,
+                                        label = "Tools",
+                                        onClick = { activeSheet = "player_settings" }
                                     )
-
-                                    // 5. Video Quality
-                                    val qName = viewModel.selectedStream?.quality?.takeIf { it.isNotEmpty() } ?: "Auto"
+                                    val quality = viewModel.selectedStream?.quality?.takeIf { it.isNotBlank() } ?: "Auto"
                                     FullscreenQuickActionButton(
-                                        badge = if (qName.contains("1080") || qName.contains("4k", ignoreCase = true)) "HD" else "SD",
-                                        label = qName,
+                                        badge = if (quality.contains("1080") || quality.contains("4k", true)) "HD" else "Q",
+                                        label = quality,
                                         onClick = { activeSheet = "quality" }
                                     )
-
-                                    // 2. Subtitle
-                                    val subLabel = viewModel.selectedSubtitle?.language?.take(6) ?: "None"
+                                    FullscreenQuickActionButton(
+                                        icon = Icons.Filled.GraphicEq,
+                                        label = viewModel.selectedResource?.name?.takeIf { it.isNotBlank() } ?: "Original",
+                                        onClick = { activeSheet = "language" }
+                                    )
                                     FullscreenQuickActionButton(
                                         icon = Icons.Filled.Subtitles,
-                                        label = subLabel,
+                                        label = viewModel.selectedSubtitle?.language?.take(10) ?: "Off",
                                         onClick = { activeSheet = "subtitle" }
                                     )
-
-                                    // 3. Playback Speed
-                                    val currentSpeed = exoPlayer.playbackParameters.speed
-                                    val speedLabel = if (currentSpeed == 1.0f) "1.0x" else "${currentSpeed}x"
                                     FullscreenQuickActionButton(
                                         icon = Icons.Filled.Speed,
-                                        label = speedLabel,
+                                        label = "${selectedSpeed}x",
                                         onClick = { activeSheet = "speed" }
                                     )
-
-                                    // 4. PIP
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.PictureInPictureAlt,
-                                        label = "PIP",
-                                        onClick = {
-                                            val activity = context as? android.app.Activity
-                                            if (activity != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                                activity.enterPictureInPictureMode(
-                                                    android.app.PictureInPictureParams.Builder().build()
-                                                )
-                                            }
-                                        }
-                                    )
-
-                                    // 6. Fit / Aspect Ratio
-                                    val fitText = when (currentResizeMode) {
-                                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom"
-                                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Stretch"
-                                        else -> "Fit"
-                                    }
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.AspectRatio,
-                                        label = fitText,
-                                        onClick = {
-                                            currentResizeMode = when (currentResizeMode) {
-                                                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                                else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                            }
-                                            mainPlayerViewRef?.resizeMode = currentResizeMode
-                                        }
-                                    )
-
-                                    // 7. Episodes Button
                                     if (subject.isTvShow || viewModel.episodesList.isNotEmpty()) {
                                         FullscreenQuickActionButton(
                                             icon = Icons.AutoMirrored.Filled.PlaylistPlay,
@@ -2408,15 +2368,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     // Fullscreen Toggle Button
                                     IconButton(
                                         onClick = {
-                                            val activity = context as? android.app.Activity
-                                            if (activity != null) {
-                                                activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                                                activity.window.decorView.systemUiVisibility = (
-                                                    android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
-                                                    or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                                    or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                                                )
-                                            }
+                                            changePlayerFullscreen(true)
                                         },
                                         modifier = Modifier.size(32.dp)
                                     ) {
