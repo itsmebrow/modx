@@ -1,39 +1,4 @@
-# AnyFilm
 
-<p align="center">
-  <img src="assets/logo.png" alt="AnyFilm Logo" width="100" height="100" style="border-radius: 20px;"/>
-</p>
-
-<p align="center">
-  <strong>Free Ad-Free Android Streaming App — Movies, Series, Anime, Live TV & Offline Downloads</strong>
-</p>
-
-<p align="center">
-  <a href="https://github.com/solo12345689/AnyFilm/releases/latest"><img src="https://img.shields.io/badge/Download_APK-Latest-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download AnyFilm APK"/></a>
-  <a href="https://anyfilm.pages.dev/"><img src="https://img.shields.io/badge/Official_Website-anyfilm.pages.dev-1E88E5.svg?style=for-the-badge&logo=googlechrome&logoColor=white" alt="AnyFilm Official Website"/></a>
-  <a href="https://t.me/AnyFilmOfficial"><img src="https://img.shields.io/badge/Telegram-@AnyFilmOfficial-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white" alt="Join AnyFilm Telegram"/></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/solo12345689/AnyFilm/releases"><img src="https://img.shields.io/github/v/release/solo12345689/AnyFilm?label=Version&color=red&style=for-the-badge&logo=android" alt="Latest Version"/></a>
-  <a href="https://github.com/solo12345689/AnyFilm"><img src="https://img.shields.io/badge/Kotlin-2.0-blue.svg?style=for-the-badge&logo=kotlin" alt="Kotlin"/></a>
-  <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-green.svg?style=for-the-badge&logo=jetpackcompose" alt="Compose"/></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge" alt="License"/></a>
-</p>
----
-
-## 📱 Screenshots
-
-<p align="center">
-  <img src="assets/screenshots/home-screen.png" alt="Home Screen" width="28%" />
-  <img src="assets/screenshots/search-screen.png" alt="Search Screen" width="28%" />
-  <img src="assets/screenshots/livetv-screen.png" alt="Live TV Screen" width="28%" />
-</p>
-<p align="center">
-  <img src="assets/screenshots/player-screen.png" alt="Video Player Screen" width="80%" />
-</p>
-
----
 
 ## 🌟 Key Features
 
