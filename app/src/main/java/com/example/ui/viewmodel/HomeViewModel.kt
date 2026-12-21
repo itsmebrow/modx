@@ -11,6 +11,7 @@ import com.example.data.local.MovieDatabase
 import com.example.data.model.AniFamGenreItem
 import com.example.data.model.CategorySection
 import com.example.data.model.MovieSubject
+import com.example.data.model.isNigeriaCatalogTitle
 import com.example.data.network.MovieBoxRetrofitClient
 import com.example.data.preferences.PreferencesManager
 import com.example.data.repository.MovieRepository
@@ -171,6 +172,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearAllFeeds() {
+        searchGeneration++
+        suggestionGeneration++
+        searchJob?.cancel()
+        searchMoreJob?.cancel()
+        suggestionsJob?.cancel()
+        isSearching = false
+        isSearchLoadingMore = false
+        canSearchLoadMore = false
         categoryJob?.cancel()
         resetFeedPaging()
         feedPages.clear()
@@ -589,9 +598,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         searchJob = viewModelScope.launch {
             try {
                 if (!immediate) delay(350)
-                val raw = repository.search(query.trim(), 1)
+                var page = 1
+                var raw = repository.search(query.trim(), page)
+                var visible = raw.filterNot { it.isNigeriaCatalogTitle() }.distinctBy { it.id }
+                // Skip a bounded number of fully filtered pages, rather than displaying a false empty result.
+                while (visible.isEmpty() && raw.size >= 10 && page < 4) {
+                    if (generation != searchGeneration) return@launch
+                    raw = repository.search(query.trim(), ++page)
+                    visible = raw.filterNot { it.isNigeriaCatalogTitle() }.distinctBy { it.id }
+                }
                 if (generation != searchGeneration) return@launch
-                _searchResults.value = raw.filterNot { com.example.data.model.isNigeriaCatalogItem(mapOf("productionCountries" to it.productionCountries, "genres" to it.genres)) }.distinctBy { it.id }
+                searchPage = page
+                _searchResults.value = visible
                 canSearchLoadMore = raw.size >= 10
             } catch (e: CancellationException) {
                 throw e
@@ -610,13 +628,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         isSearchLoadingMore = true
         searchMoreJob = viewModelScope.launch {
             try {
-                val nextPage = searchPage + 1
-                val raw = repository.search(query, nextPage)
-                if (generation != searchGeneration) return@launch
-                searchPage = nextPage
+                var nextPage = searchPage + 1
                 val current = _searchResults.value
                 val existingIds = current.map { it.id }.toHashSet()
-                val added = raw.filterNot { com.example.data.model.isNigeriaCatalogItem(mapOf("productionCountries" to it.productionCountries, "genres" to it.genres)) }.filter { existingIds.add(it.id) }
+                var raw = repository.search(query, nextPage)
+                var added = raw.filterNot { it.isNigeriaCatalogTitle() }.filter { existingIds.add(it.id) }
+                var skipped = 0
+                while (added.isEmpty() && raw.size >= 10 && skipped < 3) {
+                    if (generation != searchGeneration) return@launch
+                    skipped++
+                    raw = repository.search(query, ++nextPage)
+                    added = raw.filterNot { it.isNigeriaCatalogTitle() }.filter { existingIds.add(it.id) }
+                }
+                if (generation != searchGeneration) return@launch
+                searchPage = nextPage
                 _searchResults.value = current + added
                 canSearchLoadMore = raw.size >= 10 && added.isNotEmpty()
             } catch (e: CancellationException) {
