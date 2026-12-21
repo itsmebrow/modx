@@ -76,7 +76,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             else -> "moviebox_${prefs.localIso.lowercase().ifEmpty { "in" }}"
         }
 
-    private val defaultMovieBoxCategories = listOf(0 to "Home", 5 to "Series", 8 to "Anime", 18 to "Asian")
+    private val defaultMovieBoxCategories = listOf(0 to "Home", 5 to "Series", 8 to "Anime", 15 to "Hindi", 22 to "Bangla", 9 to "18+", 18 to "Asian")
     private val defaultAniFamCategories = listOf(0 to "Home")
     private val defaultCastleCategories = listOf(0 to "Home", 2 to "Movies", 1 to "Series", 5 to "Anime")
     private val defaultMxPlayerCategories = listOf(0 to "Home")
@@ -192,7 +192,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val otherTabs = _activeCategories.value
                 .map { it.first }
-                .filter { it != currentTab }
+                .filter { it != currentTab && it != 9 }
 
             otherTabs.forEach { tabId ->
                 launch(Dispatchers.IO) {
@@ -273,6 +273,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun prefetchCategory(categoryId: Int) {
+        if (categoryId == 9) return
         if (categoryCache.containsKey("${currentProviderKey}_$categoryId") ||
             categorySectionsCache.containsKey("${currentProviderKey}_$categoryId")) {
             return
@@ -387,7 +388,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
                 launch {
                     delay(3000)
-                    _activeCategories.value.filter { it.first != selectedCategoryTab }.forEach { cat ->
+                    _activeCategories.value.filter { it.first != selectedCategoryTab && it.first != 9 }.forEach { cat ->
                         try {
                             val catData = repository.getCategoryList(cat.first, 1, 30)
                             categoryCache["${currentProviderKey}_${cat.first}"] = catData
