@@ -47,8 +47,23 @@ data class MovieSubject(
     val averageHue: String? = null,
     val backdrop: String? = null,
     val deepLink: String = "",
-    val itemType: String = "SUBJECT"
+    val itemType: String = "SUBJECT",
+    val originalLanguage: String? = null
 )
+
+// Original language is kept separately from available dubs. Do not infer it from the country.
+internal fun readOriginalAudioLanguage(map: Map<*, *>): String? {
+    for (key in listOf("originalLanguage", "original_language", "originalAudioLanguage", "original_audio_language", "originalLang", "originalLangCode")) {
+        val raw = map[key]
+        val value = when (raw) {
+            is String -> raw
+            is Map<*, *> -> (raw["name"] ?: raw["lanName"] ?: raw["language"] ?: raw["code"])?.toString()
+            else -> null
+        }
+        if (!value.isNullOrBlank()) return value.trim()
+    }
+    return null
+}
 
 @JsonClass(generateAdapter = true)
 data class Episode(
@@ -487,7 +502,8 @@ class MovieSubjectAdapter {
             averageHue = averageHue,
             backdrop = backdropUrl,
             deepLink = deepLink,
-            itemType = itemType
+            itemType = itemType,
+            originalLanguage = readOriginalAudioLanguage(item) ?: readOriginalAudioLanguage(map)
         )
     }
 
@@ -511,6 +527,7 @@ class MovieSubjectAdapter {
             "backdrop" to subject.backdrop,
             "deepLink" to subject.deepLink,
             "itemType" to subject.itemType,
+            "originalLanguage" to subject.originalLanguage,
             "seasonList" to subject.seasonList.map { s ->
                 mapOf(
                     "season" to s.season,
