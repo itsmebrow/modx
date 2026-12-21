@@ -3044,7 +3044,9 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                             val pageSz = 50
                             val needsPaging = allEps.size > pageSz
                             val numPages = if (needsPaging) ((allEps.size + pageSz - 1) / pageSz) else 1
-                            var gridPage by remember(subject.id, viewModel.selectedSeason, allEps.size) { mutableIntStateOf(0) }
+                            var gridPage by remember(subject.id, viewModel.selectedSeason, allEps.size) {
+                                mutableIntStateOf(allEps.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }.coerceAtLeast(0) / pageSz)
+                            }
                             val safeGridPage = gridPage.coerceIn(0, (numPages - 1).coerceAtLeast(0))
                             val gridEpisodes = if (needsPaging) {
                                 val start = safeGridPage * pageSz
@@ -3087,6 +3089,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     }
                                 }
 
+                                Text("All ${allEps.size}", color = TextSecondary, fontSize = 13.sp)
                                 IconButton(
                                     onClick = { showAllEpisodesGrid = false },
                                     modifier = Modifier.size(32.dp)
@@ -3116,9 +3119,9 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSelectedPage) Color(0xFF115E59) else Color(0xFF26262A))
+                                                .background(if (isSelectedPage) Color.White else Color(0xFF26262A))
                                                 .then(
-                                                    if (isSelectedPage) Modifier.border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(8.dp)) else Modifier
+                                                    if (isSelectedPage) Modifier.border(1.dp, Color.Black, RoundedCornerShape(8.dp)) else Modifier
                                                 )
                                                 .clickable { gridPage = pageIdx }
                                                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -3126,7 +3129,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                         ) {
                                             Text(
                                                 text = "$firstNum–$lastNum",
-                                                color = if (isSelectedPage) Color(0xFF2DD4BF) else Color(0xFF9CA3AF),
+                                                color = if (isSelectedPage) Color.Black else Color(0xFF9CA3AF),
                                                 fontWeight = if (isSelectedPage) FontWeight.Bold else FontWeight.Medium,
                                                 fontSize = 12.sp
                                             )
@@ -3158,7 +3161,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     .fillMaxWidth()
                                     .padding(bottom = 24.dp)
                             ) {
-                                gridEpisodes.chunked(6).forEach { rowItems ->
+                                gridEpisodes.chunked(5).forEach { rowItems ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -3170,10 +3173,13 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(44.dp)
-                                                    .clickable { viewModel.selectEpisode(ep) },
+                                                    .clickable {
+                                                        viewModel.selectEpisode(ep)
+                                                        showAllEpisodesGrid = false
+                                                    },
                                                 shape = RoundedCornerShape(8.dp),
                                                 colors = CardDefaults.cardColors(
-                                                    containerColor = if (isCurrentEp) Color(0xFF115E59) else Color(0xFF222227)
+                                                    containerColor = if (isCurrentEp) Color.White else Color(0xFF222227)
                                                 )
                                             ) {
                                                 Box(
@@ -3182,7 +3188,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                 ) {
                                                     Text(
                                                         text = ep.episodeNumber.toString().padStart(2, '0'),
-                                                        color = if (isCurrentEp) Color(0xFF2DD4BF) else Color.White,
+                                                        color = if (isCurrentEp) Color.Black else Color.White,
                                                         fontWeight = FontWeight.Bold,
                                                         fontSize = 14.sp
                                                     )
@@ -3194,14 +3200,14 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                                                 .fillMaxWidth(epProgress.coerceIn(0.18f, 1f))
                                                                 .height(2.5.dp)
                                                                 .clip(RoundedCornerShape(2.dp))
-                                                                .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else CinematicRed)
+                                                                .background(Color.White)
                                                         )
                                                     }
                                                 }
                                             }
                                         }
-                                        if (rowItems.size < 6) {
-                                            Spacer(modifier = Modifier.weight((6 - rowItems.size).toFloat()))
+                                        if (rowItems.size < 5) {
+                                            Spacer(modifier = Modifier.weight((5 - rowItems.size).toFloat()))
                                         }
                                     }
                                 }
@@ -3846,73 +3852,11 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                     }
                                 }
                             } else {
-                                // Normal 4-Column Watch Grid (with range chips for long series > 50 episodes)
+                                // Compact episode preview, with the current episode's 12-item group.
                                 val allEpisodes = viewModel.episodesList
-                                val pageSize = if (allEpisodes.size > 200) 100 else 50
-                                val usePaging = allEpisodes.size > 50
-                                val totalPages = if (usePaging) (allEpisodes.size + pageSize - 1) / pageSize else 1
-                                var selectedEpPage by remember(subject.id, viewModel.selectedSeason, allEpisodes.size) {
-                                    val curIdx = allEpisodes.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }
-                                    mutableStateOf(if (curIdx >= 0 && usePaging) curIdx / pageSize else 0)
-                                }
-                                androidx.compose.runtime.LaunchedEffect(viewModel.currentEpisode?.episodeId, allEpisodes.size) {
-                                    if (usePaging) {
-                                        val curIdx = allEpisodes.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }
-                                        if (curIdx >= 0) {
-                                            selectedEpPage = curIdx / pageSize
-                                        }
-                                    }
-                                }
-
-                                if (usePaging) {
-                                    val rangeListState = androidx.compose.foundation.lazy.rememberLazyListState()
-                                    androidx.compose.runtime.LaunchedEffect(selectedEpPage) {
-                                        if (selectedEpPage in 0 until totalPages) {
-                                            rangeListState.animateScrollToItem(selectedEpPage)
-                                        }
-                                    }
-                                    LazyRow(
-                                        state = rangeListState,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(bottom = 12.dp)
-                                    ) {
-                                        items(totalPages) { pageIdx ->
-                                            val start = pageIdx * pageSize
-                                            val end = minOf(start + pageSize, allEpisodes.size)
-                                            val firstNum = allEpisodes[start].episodeNumber
-                                            val lastNum = allEpisodes[end - 1].episodeNumber
-                                            val isSelectedPage = selectedEpPage == pageIdx
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(if (isSelectedPage) Color(0xFF115E59) else Color(0xFF26262A))
-                                                    .then(
-                                                        if (isSelectedPage) Modifier.border(1.dp, Color(0xFF2DD4BF), RoundedCornerShape(8.dp)) else Modifier
-                                                    )
-                                                    .clickable { selectedEpPage = pageIdx }
-                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = "$firstNum–$lastNum",
-                                                    color = if (isSelectedPage) Color(0xFF2DD4BF) else Color(0xFF9CA3AF),
-                                                    fontWeight = if (isSelectedPage) FontWeight.Bold else FontWeight.Medium,
-                                                    fontSize = 12.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                val safePage = selectedEpPage.coerceIn(0, (totalPages - 1).coerceAtLeast(0))
-                                val displayedEpisodes = if (usePaging) {
-                                    val start = safePage * pageSize
-                                    val end = minOf(start + pageSize, allEpisodes.size)
-                                    allEpisodes.subList(start, end)
-                                } else {
-                                    allEpisodes
+                                val displayedEpisodes = remember(allEpisodes, viewModel.currentEpisode?.episodeId) {
+                                    val currentIndex = allEpisodes.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }.coerceAtLeast(0)
+                                    allEpisodes.drop((currentIndex / 12) * 12).take(12)
                                 }
                                 val historyEntries by viewModel.historyList.collectAsState()
                                 val cleanSubIdForHistory = subject.id.removePrefix("anifam_").removePrefix("moviebox_").removePrefix("castle_").removePrefix("mxplayer_")
@@ -3932,59 +3876,59 @@ fun PlayerScreen(viewModel: MovieViewModel) {
                                 }
                                 LazyRow(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 20.dp)
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
                                 ) {
-                                    item {
-                                        Card(
-                                            modifier = Modifier
-                                                .width(56.dp)
-                                                .height(46.dp)
-                                                .clickable { showAllEpisodesGrid = true },
-                                            shape = RoundedCornerShape(8.dp),
-                                            colors = CardDefaults.cardColors(containerColor = Color(0xFF222227))
-                                        ) {
-                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Text("All", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                            }
-                                        }
-                                    }
                                     items(displayedEpisodes, key = { it.episodeId }) { ep ->
                                         val isCurrentEp = viewModel.currentEpisode?.episodeId == ep.episodeId
                                         val epProgress = epProgressMap[Pair(ep.seasonNumber, ep.episodeNumber)] ?: 0f
-                                        Card(
-                                            modifier = Modifier
-                                                .width(56.dp)
-                                                .height(46.dp)
-                                                .clickable { viewModel.selectEpisode(ep) },
-                                            shape = RoundedCornerShape(8.dp),
-                                            colors = CardDefaults.cardColors(
-                                                containerColor = if (isCurrentEp) Color(0xFF115E59) else Color(0xFF222227)
-                                            )
+                                        Column(
+                                            modifier = Modifier.width(146.dp).clip(RoundedCornerShape(8.dp))
+                                                .clickable { viewModel.selectEpisode(ep) }
                                         ) {
-                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Text(
-                                                    text = ep.episodeNumber.toString().padStart(2, '0'),
-                                                    color = if (isCurrentEp) Color(0xFF2DD4BF) else Color.White,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp
+                                            Box(
+                                                modifier = Modifier.fillMaxWidth().height(82.dp)
+                                                    .clip(RoundedCornerShape(8.dp)).background(ObsidianCard)
+                                                    .then(if (isCurrentEp) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                coil.compose.AsyncImage(
+                                                    model = com.example.util.ImageOptimizer.getOptimalUrl(ep.stillPath.ifBlank { subject.poster }, 360),
+                                                    contentDescription = ep.title,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
                                                 )
-                                                if (!isCurrentEp && epProgress > 0f) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .align(Alignment.BottomStart)
-                                                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                                                            .fillMaxWidth(epProgress.coerceIn(0.18f, 1f))
-                                                            .height(2.5.dp)
-                                                            .clip(RoundedCornerShape(2.dp))
-                                                            .background(if (epProgress >= 0.85f) Color(0xFF2DD4BF) else CinematicRed)
-                                                    )
+                                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f)))
+                                                Icon(if (isCurrentEp && viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                                    contentDescription = "Play episode ${ep.episodeNumber}",
+                                                    tint = Color.White, modifier = Modifier.size(28.dp))
+                                                if (epProgress > 0f) {
+                                                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(epProgress.coerceIn(0f, 1f))
+                                                        .height(3.dp).background(Color.White))
                                                 }
                                             }
+                                            Text("S${ep.seasonNumber} E${ep.episodeNumber}",
+                                                color = Color.White, fontSize = 13.sp,
+                                                fontWeight = if (isCurrentEp) FontWeight.Bold else FontWeight.Medium,
+                                                modifier = Modifier.padding(top = 5.dp))
+                                            Text(ep.title, color = TextSecondary, fontSize = 11.sp,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                 }
+                                if (allEpisodes.size > 12) {
+                                    OutlinedButton(
+                                        onClick = { showAllEpisodesGrid = true },
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF3A3A3A)),
+                                        colors = ButtonDefaults.outlinedButtonColors(containerColor = ObsidianCard, contentColor = Color.White)
+                                    ) {
+                                        Text("All ${allEpisodes.size} Episodes", fontWeight = FontWeight.SemiBold)
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(Icons.Filled.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+
                             }
 
                             // 5. More Like This Row (reusing existing recommendations, excluding current show)
