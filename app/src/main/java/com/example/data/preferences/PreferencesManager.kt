@@ -36,6 +36,7 @@ class PreferencesManager(context: Context) {
         const val KEY_MX_GEO_WARNING_SHOWN = "mx_geo_warning_shown"
         const val KEY_DOH_PROVIDER = "doh_provider"
         const val KEY_DOH_CUSTOM_URL = "doh_custom_url"
+        const val DOH_AUTO = "auto"
         const val DOH_OFF = "off"
         const val DOH_CLOUDFLARE = "cloudflare"
         const val DOH_GOOGLE = "google"
@@ -45,7 +46,7 @@ class PreferencesManager(context: Context) {
     }
 
     var dohProvider: String
-        get() = prefs.getString(KEY_DOH_PROVIDER, DOH_CLOUDFLARE) ?: DOH_CLOUDFLARE
+        get() = prefs.getString(KEY_DOH_PROVIDER, DOH_AUTO) ?: DOH_AUTO
         set(value) = prefs.edit().putString(KEY_DOH_PROVIDER, value).apply()
 
     var dohCustomUrl: String
