@@ -261,6 +261,7 @@ fun MovieGridItem(
                 error = placeholderPainter,
                 modifier = Modifier.fillMaxSize()
             )
+            PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd))
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
