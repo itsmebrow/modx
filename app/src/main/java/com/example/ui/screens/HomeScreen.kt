@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -72,6 +74,17 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
     val categories by viewModel.activeCategories.collectAsState()
     val history by viewModel.historyList.collectAsState()
     val isHomeTab = viewModel.selectedCategoryTab == 0
+    val scrollStates = rememberSaveableStateHolder()
+    val catalogMovies = remember(categoryMovies, categorySections, isHomeTab) {
+        val shelves = categorySections.filter { section ->
+            !section.type.contains("BANNER", true) && !section.type.contains("SPOTLIGHT", true) &&
+            section.cardShape.uppercase() !in setOf("CHIP", "STAR", "SQUARE", "WIDE", "TALL_CARD")
+        }.flatMap { it.items }
+        val candidates = (categoryMovies + if (isHomeTab) emptyList() else shelves)
+            .filter { it.id.isNotBlank() && it.id != "0" && it.itemType.uppercase() !in setOf("FILTER", "STAFF", "COLLECTION") }.distinctBy { it.id }
+        val shelfIds = shelves.map { it.id }.toHashSet()
+        if (isHomeTab) candidates.filter { it.id !in shelfIds } else candidates
+    }
     LaunchedEffect(categories) {
         if (categories.isNotEmpty() && categories.none { it.first == viewModel.selectedCategoryTab }) {
             viewModel.loadCategoryList(categories.first().first)
@@ -208,8 +221,19 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
             if (viewModel.isDashboardLoading || (viewModel.isCategoryLoading && bannerMovies.isEmpty() && validSections.isEmpty() && categoryMovies.isEmpty())) {
                 Box(modifier = Modifier.weight(1f)) { DashboardShimmerScreen() }
             } else {
-                key(viewModel.selectedCategoryTab) {
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
+                scrollStates.SaveableStateProvider("${viewModel.activeProvider}_${viewModel.selectedCategoryTab}") {
+                    val listState = rememberLazyListState()
+                    val nearEnd by remember(listState) { derivedStateOf {
+                        val info = listState.layoutInfo
+                        info.totalItemsCount > 0 &&
+                            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 5
+                    } }
+                    LaunchedEffect(nearEnd, viewModel.isFeedLoadingMore, viewModel.canFeedLoadMore, viewModel.isCategoryLoading) {
+                        if (nearEnd && viewModel.canFeedLoadMore && !viewModel.isFeedLoadingMore && !viewModel.isCategoryLoading) {
+                            viewModel.loadNextFeedPage()
+                        }
+                    }
+                    LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
             // Hero Slider/Banner Section (Auto-cycling Carousel)
             if (isHomeTab && bannerMovies.isNotEmpty()) {
                 item {
@@ -422,7 +446,7 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
             }
 
             // Category Content & Thematic Sections
-            if (validSections.size > 1) {
+            if (isHomeTab || catalogMovies.isEmpty()) {
                 validSections.forEachIndexed { index, section ->
                     item {
                         MovieBoxSectionRow(
@@ -492,27 +516,25 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
                         )
                     }
                 }
-            } else {
-                val singleList = if (validSections.size == 1) validSections[0].items else categoryMovies
-                if (singleList.isNotEmpty()) {
+            }
+
+            val singleList = catalogMovies
+            if (singleList.isNotEmpty()) {
+                    if (isHomeTab) item {
+                        Text("Explore More", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+                    }
                     val chunked = singleList.chunked(3)
                     items(chunked) { rowItems ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             rowItems.forEach { movie ->
                                 Box(modifier = Modifier.weight(1f)) {
-                                    MovieGridItem(movie, modifier = Modifier.fillMaxWidth()) {
-                                        viewModel.selectSubject(movie)
-                                    }
+                                    MovieGridItem(movie, modifier = Modifier.fillMaxWidth()) { viewModel.selectSubject(movie) }
                                 }
                             }
-                            repeat(3 - rowItems.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
+                            repeat(3 - rowItems.size) { Spacer(modifier = Modifier.weight(1f)) }
                         }
                     }
                 } else if (viewModel.isCategoryLoading) {
@@ -529,7 +551,7 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
                             )
                         }
                     }
-                } else {
+                } else if (validSections.isEmpty() && bannerMovies.isEmpty()) {
                     item {
                         Box(
                         modifier = Modifier
@@ -574,7 +596,11 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
                     }
                 }
             }
-        }
+            if (viewModel.isFeedLoadingMore) item {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+            }
 
             // Bottom space padding
             item { Spacer(modifier = Modifier.height(12.dp)) }
