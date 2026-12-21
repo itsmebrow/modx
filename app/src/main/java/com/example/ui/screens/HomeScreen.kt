@@ -1,6 +1,14 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,7 +78,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
+fun HomeScreen(
+    viewModel: MovieViewModel,
+    onSearch: () -> Unit = {},
+    onLiveTv: () -> Unit = {},
+    onChromeHidden: (Boolean) -> Unit = {}
+) {
+    var chromeHidden by remember { mutableStateOf(false) }
+    val latestChromeCallback by rememberUpdatedState(onChromeHidden)
+    val categoryBarState = rememberLazyListState()
+    val setChromeHidden: (Boolean) -> Unit = { hidden ->
+        chromeHidden = hidden
+        latestChromeCallback(hidden)
+    }
+    DisposableEffect(Unit) {
+        onDispose { latestChromeCallback(false) }
+    }
     val trending by viewModel.trendingMovies.collectAsState()
     val categoryMovies by viewModel.categoryMovies.collectAsState()
     val categorySections by viewModel.categorySections.collectAsState()
@@ -210,9 +233,17 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
                     Spacer(Modifier.width(7.dp))
                     Text("Search movies & series", color = TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                IconButton(onClick = onLiveTv, modifier = Modifier.size(42.dp)) {
+                    Icon(Icons.Filled.LiveTv, contentDescription = "Live TV", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
             }
-            if (displayCategories.size > 1) {
+            AnimatedVisibility(
+                visible = displayCategories.size > 1 && !chromeHidden,
+                enter = expandVertically(animationSpec = tween(200), expandFrom = Alignment.Top) + fadeIn(tween(200)),
+                exit = shrinkVertically(animationSpec = tween(180), shrinkTowards = Alignment.Top) + fadeOut(tween(180))
+            ) {
                 LazyRow(
+                    state = categoryBarState,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -265,7 +296,8 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
                         CineflixFilteredCategory(
                             tab = tab, viewModel = viewModel,
                             cached = specialCache[tab],
-                            onCache = { specialCache[tab] = it }
+                            onCache = { specialCache[tab] = it },
+                            onChromeHidden = setChromeHidden
                         )
                     }
                 }
@@ -274,6 +306,7 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
             } else {
                 scrollStates.SaveableStateProvider("${viewModel.activeProvider}_${viewModel.selectedCategoryTab}") {
                     val listState = rememberLazyListState()
+                    ObserveHomeChrome(listState, setChromeHidden)
                     val nearEnd by remember(listState) { derivedStateOf {
                         val info = listState.layoutInfo
                         info.totalItemsCount > 0 &&
@@ -714,6 +747,21 @@ fun HomeScreen(viewModel: MovieViewModel, onSearch: () -> Unit = {}) {
     }
 }
 
+// Vertical drag and fling share the same visibility state. Horizontal hero/tab
+// swipes do not change the vertical LazyListState.
+@Composable
+private fun ObserveHomeChrome(listState: LazyListState, onHidden: (Boolean) -> Unit) {
+    val callback by rememberUpdatedState(onHidden)
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { moving -> callback(moving) }
+    }
+    DisposableEffect(listState) {
+        onDispose { callback(false) }
+    }
+}
+
 private data class CineflixCategoryPage(
     val movies: List<MovieSubject>,
     val nextPage: Int,
@@ -725,9 +773,11 @@ private fun CineflixFilteredCategory(
     tab: Int,
     viewModel: MovieViewModel,
     cached: CineflixCategoryPage?,
-    onCache: (CineflixCategoryPage) -> Unit
+    onCache: (CineflixCategoryPage) -> Unit,
+    onChromeHidden: (Boolean) -> Unit
 ) {
     val listState = rememberLazyListState()
+    ObserveHomeChrome(listState, onChromeHidden)
     var state by remember(tab) { mutableStateOf(cached ?: CineflixCategoryPage(emptyList(), 1, true)) }
     var loading by remember(tab) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
