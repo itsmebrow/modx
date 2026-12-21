@@ -306,6 +306,11 @@ fun PlayerScreen(
     val screenWidth = configuration.screenWidthDp.dp
     val screenHeight = configuration.screenHeightDp.dp
     val isFullscreen = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    var requestedFullscreen by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(isFullscreen, requestedFullscreen) {
+        if (requestedFullscreen == isFullscreen) requestedFullscreen = null
+        else if (requestedFullscreen != null) { delay(1500); requestedFullscreen = null }
+    }
     val playerHeight = minOf((screenWidth - 24.dp) * (9f / 16f), 260.dp)
     var isControllerVisible by remember { mutableStateOf(true) }
     var isScreenLocked by remember { mutableStateOf(false) }
@@ -486,6 +491,8 @@ fun PlayerScreen(
     // re-resolve the stream, seek to an old history value, or release on rotation.
     fun changePlayerFullscreen(fullscreen: Boolean) {
         val activity = context as? android.app.Activity ?: return
+        if (requestedFullscreen != null || isFullscreen == fullscreen) return
+        requestedFullscreen = fullscreen
         if (exoPlayer.duration > 0 && !viewModel.isPlaybackLoading) {
             viewModel.updatePlaybackProgress(exoPlayer.currentPosition.coerceAtLeast(0L), exoPlayer.duration)
         }
@@ -506,6 +513,7 @@ fun PlayerScreen(
         when {
             activeSheet != null -> activeSheet = null
             isDownloadSelectionMode -> isDownloadSelectionMode = false
+            requestedFullscreen != null -> Unit
             isFullscreen -> changePlayerFullscreen(false)
             else -> {
                 if (viewModel.activeW2GRoom != null) viewModel.leaveActiveW2GRoom()
@@ -576,6 +584,8 @@ fun PlayerScreen(
     var isRetryingStream by remember { mutableStateOf(false) }
     // Bumps the media LaunchedEffect keys so a re-resolved (possibly identical) URL is rebuilt too
     var mediaRebuildTick by remember { mutableStateOf(0) }
+    var pendingPreviewSource by remember { mutableStateOf<androidx.media3.exoplayer.source.MediaSource?>(null) }
+    var previewPrepared by remember { mutableStateOf(false) }
 
     // Reset retry allowance whenever a new episode/media source becomes active
     LaunchedEffect(viewModel.currentEpisode?.episodeId, streamUrl) {
@@ -672,6 +682,10 @@ fun PlayerScreen(
 
     // Update stream and subtitle configuration
     LaunchedEffect(streamUrl, subtitleUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
+        previewPlayer.stop()
+        previewPlayer.clearMediaItems()
+        pendingPreviewSource = null
+        previewPrepared = false
         if (streamUrl.isEmpty()) {
             exoPlayer.stop()
             exoPlayer.clearMediaItems()
@@ -817,13 +831,21 @@ fun PlayerScreen(
                 exoPlayer.play()
             }
 
-            // Prepare read-only preview player for live scrubbing
+            // Defer preview buffering until the user actually scrubs.
+            pendingPreviewSource = mediaSourceFactory.createMediaSource(mediaItemBuilder.build())
+        }
+    }
+
+    LaunchedEffect(isSeeking, pendingPreviewSource) {
+        if (isSeeking && !previewPrepared) {
+            val source = pendingPreviewSource ?: return@LaunchedEffect
             try {
-                val previewMediaSource = mediaSourceFactory.createMediaSource(mediaItemBuilder.build())
-                previewPlayer.setMediaSource(previewMediaSource)
+                previewPlayer.setMediaSource(source)
                 previewPlayer.prepare()
-            } catch (e: Throwable) {
-                android.util.Log.e("PlayerScreen", "Failed to prepare preview player", e)
+                previewPlayer.seekTo(seekPositionMs.coerceAtLeast(0L))
+                previewPrepared = true
+            } catch (e: Exception) {
+                android.util.Log.w("PlayerScreen", "Seek preview unavailable", e)
             }
         }
     }
@@ -831,7 +853,8 @@ fun PlayerScreen(
     // Background Next-Episode preload into VideoCacheManager once current episode is actively playing
     LaunchedEffect(viewModel.currentEpisode?.episodeId, viewModel.isPlaying, viewModel.isPlaybackLoading) {
         if (!viewModel.isPlaying || viewModel.isPlaybackLoading || !subject.isTvShow) return@LaunchedEffect
-        delay(3500L)
+        delay(12000L)
+        if (!exoPlayer.isPlaying || exoPlayer.playbackState != androidx.media3.common.Player.STATE_READY) return@LaunchedEffect
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val (nextUrl, nextCookie) = viewModel.resolveNextEpisodePreload() ?: return@withContext
@@ -2500,7 +2523,7 @@ fun PlayerScreen(
         }
 
         // Portrait Details panel scroll container at bottom (only in portrait mode)
-        if (!isFullscreen && !isInPip) {
+        if (!isFullscreen && !isInPip && requestedFullscreen != true) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -5579,7 +5602,7 @@ fun OfflinePlayerScreen(
                     // Center Buffering Spinner
                     if (isOfflineBuffering) {
                         CircularProgressIndicator(
-                            color = CinematicRed,
+                            color = Color.White,
                             modifier = Modifier.align(Alignment.Center).size(48.dp)
                         )
                     }
