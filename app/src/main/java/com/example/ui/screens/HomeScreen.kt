@@ -130,6 +130,16 @@ fun HomeScreen(viewModel: MovieViewModel) {
                 .fillMaxSize()
                 .background(ObsidianDark)
         ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(painter = painterResource(com.example.R.drawable.cineflix_splash_mark), contentDescription = null, modifier = Modifier.size(36.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("CineFlix", color = CinematicRed, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
             // Hero Slider/Banner Section (Auto-cycling Carousel)
             if (bannerMovies.isNotEmpty()) {
                 item {
@@ -137,7 +147,7 @@ fun HomeScreen(viewModel: MovieViewModel) {
 
                     LaunchedEffect(pagerState, bannerMovies) {
                         while (bannerMovies.isNotEmpty()) {
-                            kotlinx.coroutines.delay(4500)
+                            kotlinx.coroutines.delay(5000)
                             val nextPage = (pagerState.currentPage + 1) % bannerMovies.size
                             pagerState.animateScrollToPage(nextPage)
                         }
@@ -146,7 +156,9 @@ fun HomeScreen(viewModel: MovieViewModel) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(420.dp)
+                            .padding(horizontal = 12.dp)
+                            .height(440.dp)
+                            .clip(RoundedCornerShape(16.dp))
                     ) {
                         androidx.compose.foundation.pager.HorizontalPager(
                             state = pagerState,
@@ -159,7 +171,7 @@ fun HomeScreen(viewModel: MovieViewModel) {
                                     .clickable { viewModel.selectSubject(heroMovie) }
                             ) {
                                 val optimalHeroUrl = androidx.compose.runtime.remember(heroMovie.backdrop, heroMovie.poster) {
-                                    val sourceUrl = heroMovie.backdrop?.ifBlank { null } ?: heroMovie.poster
+                                    val sourceUrl = heroMovie.poster.ifBlank { heroMovie.backdrop.orEmpty() }
                                     com.example.util.ImageOptimizer.getOptimalUrl(sourceUrl, 1080)
                                 }
                                 val heroAmbient = androidx.compose.runtime.remember(heroMovie.averageHue) {
@@ -270,8 +282,9 @@ fun HomeScreen(viewModel: MovieViewModel) {
                                         // Primary Play Button
                                         Button(
                                             onClick = { viewModel.selectSubject(heroMovie) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
-                                            shape = RoundedCornerShape(24.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(8.dp),
                                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                                         ) {
                                             Icon(
@@ -290,7 +303,8 @@ fun HomeScreen(viewModel: MovieViewModel) {
                                         }
                                         OutlinedButton(
                                             onClick = { viewModel.toggleFavorite(heroMovie) },
-                                            shape = RoundedCornerShape(24.dp),
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(8.dp),
                                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                                             colors = ButtonDefaults.outlinedButtonColors(
                                                 containerColor = Color.White.copy(alpha = 0.12f),
@@ -363,8 +377,8 @@ fun HomeScreen(viewModel: MovieViewModel) {
                                     onClick = { viewModel.loadCategoryList(cat.first) },
                                     label = { Text(cat.second) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = CinematicRed,
-                                        selectedLabelColor = Color.White,
+                                        selectedContainerColor = Color.White,
+                                        selectedLabelColor = Color.Black,
                                         containerColor = ObsidianCard,
                                         labelColor = TextSecondary
                                     ),
