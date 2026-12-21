@@ -110,6 +110,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val activeCategories: StateFlow<List<Pair<Int, String>>> = _activeCategories.asStateFlow()
 
     private var searchJob: Job? = null
+    private var searchMoreJob: Job? = null
+    private var searchGeneration = 0
+    private var suggestionGeneration = 0
     private var categoryJob: Job? = null
     private var pageJob: Job? = null
     private var feedGeneration = 0
@@ -333,13 +336,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadSearchSuggestions(query: String? = null) {
         suggestionsJob?.cancel()
+        val generation = ++suggestionGeneration
+        _searchSuggestions.value = emptyList()
         suggestionsJob = viewModelScope.launch {
             if (!query.isNullOrBlank()) {
                 delay(150)
             }
             try {
                 val suggestions = repository.getSearchSuggestions(query)
-                _searchSuggestions.value = suggestions
+                if (generation == suggestionGeneration) _searchSuggestions.value = suggestions.filterNot { com.example.data.model.isNigeriaCatalogLabel(it) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("HomeViewModel", "Failed to load suggestions", e)
             }
@@ -566,60 +573,58 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun searchMovies(query: String, immediate: Boolean = false) {
-        searchQuery = query
+        val generation = ++searchGeneration
+        searchQuery = query.trim()
         searchPage = 1
-        canSearchLoadMore = true
         searchJob?.cancel()
-
+        searchMoreJob?.cancel()
+        isSearchLoadingMore = false
+        canSearchLoadMore = false
+        _searchResults.value = emptyList()
+        isSearching = query.isNotBlank()
         if (query.isBlank()) {
-            _searchResults.value = emptyList()
-            isSearching = false
             loadSearchSuggestions(null)
             return
         }
-
         searchJob = viewModelScope.launch {
-            if (!immediate) delay(350)
-            isSearching = true
             try {
-                loadSearchSuggestions(query)
-                val results = repository.search(query, 1)
-                _searchResults.value = results
-                canSearchLoadMore = results.size >= 10
-            } catch (_: CancellationException) {
+                if (!immediate) delay(350)
+                val raw = repository.search(query.trim(), 1)
+                if (generation != searchGeneration) return@launch
+                _searchResults.value = raw.filterNot { com.example.data.model.isNigeriaCatalogItem(mapOf("productionCountries" to it.productionCountries, "genres" to it.genres)) }.distinctBy { it.id }
+                canSearchLoadMore = raw.size >= 10
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                _searchResults.value = emptyList()
+                if (generation == searchGeneration) _searchResults.value = emptyList()
             } finally {
-                isSearching = false
+                if (generation == searchGeneration) isSearching = false
             }
         }
     }
 
     fun loadMoreSearchResults() {
         val query = searchQuery
-        if (query.isBlank() || isSearchLoadingMore || !canSearchLoadMore) return
+        if (query.isBlank() || isSearching || isSearchLoadingMore || !canSearchLoadMore) return
+        val generation = searchGeneration
         isSearchLoadingMore = true
-        viewModelScope.launch {
+        searchMoreJob = viewModelScope.launch {
             try {
                 val nextPage = searchPage + 1
-                val more = repository.search(query, nextPage)
-                if (more.isNotEmpty()) {
-                    searchPage = nextPage
-                    val current = _searchResults.value.toMutableList()
-                    val existingIds = current.map { it.id }.toSet()
-                    val filtered = more.filter { !existingIds.contains(it.id) }
-                    if (filtered.isNotEmpty()) {
-                        current.addAll(filtered)
-                        _searchResults.value = current
-                    }
-                    canSearchLoadMore = more.size >= 10
-                } else {
-                    canSearchLoadMore = false
-                }
+                val raw = repository.search(query, nextPage)
+                if (generation != searchGeneration) return@launch
+                searchPage = nextPage
+                val current = _searchResults.value
+                val existingIds = current.map { it.id }.toHashSet()
+                val added = raw.filterNot { com.example.data.model.isNigeriaCatalogItem(mapOf("productionCountries" to it.productionCountries, "genres" to it.genres)) }.filter { existingIds.add(it.id) }
+                _searchResults.value = current + added
+                canSearchLoadMore = raw.size >= 10 && added.isNotEmpty()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                canSearchLoadMore = false
+                if (generation == searchGeneration) canSearchLoadMore = false
             } finally {
-                isSearchLoadingMore = false
+                if (generation == searchGeneration) isSearchLoadingMore = false
             }
         }
     }
