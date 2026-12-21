@@ -125,9 +125,13 @@ fun HomeScreen(
     val displayCategories = remember(categories, viewModel.isMovieBox) {
         val ordered = if (viewModel.isMovieBox) listOf(
             0 to "Home", 2 to "Movie", 5 to "Series", 8 to "Anime",
-            -102 to "Drama", 15 to "Hindi", 22 to "Bangla", -103 to "Animation", 9 to "18+"
+            -102 to "Drama", 15 to "Hindi", 22 to "Bangla",
+            18 to "Asian", 19 to "Western TV Series", 13 to "Short TV",
+            -103 to "Animation", 23 to "Kids Movies"
         ) else emptyList()
-        (ordered + categories).distinctBy { it.first }
+        val combined = (ordered + categories).distinctBy { it.first }
+        if (viewModel.isMovieBox) combined.filterNot { it.first == 9 || it.first == 28 } + (9 to "18+")
+        else combined
     }
     val selectedTab = specialTab ?: viewModel.selectedCategoryTab
     val isHomeTab = selectedTab == 0
