@@ -923,9 +923,8 @@ fun MainContent(viewModel: MovieViewModel) {
     }
 
     // Cancel loading stream links on back
-    BackHandler(enabled = viewModel.isPlaybackLoading) {
-        viewModel.isPlaybackLoading = false
-        viewModel.playInfo = null
+    BackHandler(enabled = viewModel.isPlaybackLoading && viewModel.playInfo == null) {
+        viewModel.closeDetails()
     }
 
     // Double-tap back on home screen to exit app safely
