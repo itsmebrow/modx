@@ -315,18 +315,66 @@ class RecommendationAndUpdateWorker(
         candidate: MovieSubject,
         preferAnime: Boolean
     ): Pair<String, MovieSubject>? {
-        return try {
-            val match = MovieBoxDirectSearchClient.searchFirstMatch(
-                context = applicationContext,
-                query = candidate.name,
-                isTvShow = candidate.isTvShow
-            )
-            if (match != null) Pair(PreferencesManager.PROVIDER_MOVIEBOX, match) else null
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
+        val isIndia = try {
+            com.example.util.GeoLocationDetector.detectCountryIso(applicationContext).equals("IN", ignoreCase = true)
         } catch (_: Exception) {
-            null
+            true
         }
+        val providerOrder = listOf(PreferencesManager.PROVIDER_MOVIEBOX)
+
+        val normTarget = normalizeTitle(candidate.name)
+
+        for (provider in providerOrder) {
+            try {
+                when (provider) {
+                    PreferencesManager.PROVIDER_MOVIEBOX -> {
+                        val mbMatch = MovieBoxDirectSearchClient.searchFirstMatch(
+                            context = applicationContext,
+                            query = candidate.name,
+                            isTvShow = candidate.isTvShow
+                        )
+                        if (mbMatch != null) return Pair(PreferencesManager.PROVIDER_MOVIEBOX, mbMatch)
+                    }
+                    PreferencesManager.PROVIDER_CASTLE -> {
+                        val castleResults = CastleNetworkClient.search(candidate.name, 1)
+                        val matched = castleResults.firstOrNull {
+                            val n = normalizeTitle(it.name)
+                            n == normTarget || n.contains(normTarget) || normTarget.contains(n)
+                        }
+                        if (matched != null) return Pair(PreferencesManager.PROVIDER_CASTLE, matched)
+                    }
+                    PreferencesManager.PROVIDER_MXPLAYER -> {
+                        val mxResults = MxPlayerNetworkClient.search(candidate.name)
+                        val matched = mxResults.firstOrNull {
+                            val n = normalizeTitle(it.name)
+                            n == normTarget || n.contains(normTarget) || normTarget.contains(n)
+                        }
+                        if (matched != null) return Pair(PreferencesManager.PROVIDER_MXPLAYER, matched)
+                    }
+                    PreferencesManager.PROVIDER_ANIFAM -> {
+                        if (!preferAnime && !candidate.isTvShow) continue
+                        val resp = AniFamRetrofitClient.getApi(prefs).search(candidate.name, 1)
+                        val matchedItem = resp.data.firstOrNull { item ->
+                            val itemTitle = item.title ?: item.name ?: ""
+                            val n = normalizeTitle(itemTitle)
+                            n.isNotEmpty() && (n == normTarget || n.contains(normTarget) || normTarget.contains(n))
+                        }
+                        if (matchedItem != null) {
+                            return Pair(
+                                PreferencesManager.PROVIDER_ANIFAM,
+                                MovieSubject(
+                                    id = "anifam_${matchedItem.id}",
+                                    name = matchedItem.title ?: matchedItem.name ?: candidate.name,
+                                    poster = matchedItem.poster ?: "",
+                                    isTvShow = true
+                                )
+                            )
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        return null
     }
 
     private fun normalizeTitle(title: String): String {
