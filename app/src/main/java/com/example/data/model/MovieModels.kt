@@ -675,9 +675,9 @@ internal fun readProductionCountries(source: Map<*, *>): List<String> {
 }
 
 internal fun isNigeriaCatalogLabel(label: String): Boolean {
-    val normalized = label.trim().lowercase(java.util.Locale.ROOT)
+    val normalized = label.trim().lowercase(java.util.Locale.ROOT).replace(Regex("""\s*\((?:ng|nga)\)$"""), "").trim()
     return normalized in setOf("ng", "nga", "nigeria", "nigerian", "nollywood", "নাইজেরিয়া", "নাইজেরিয়া", "নলিউড") ||
-        Regex("""(?i)\b(?:nollywood|nigerian)\s+(?:movies?|films?|series|dramas?|cinema|tv|content)\b""").containsMatchIn(normalized)
+        Regex("""(?i)\bnollywood\b|\bnigerian\s+(?:movies?|films?|series|dramas?|cinema|tv|content)\b""").containsMatchIn(normalized)
 }
 
 internal fun isNigeriaCatalogItem(source: Map<*, *>): Boolean {
