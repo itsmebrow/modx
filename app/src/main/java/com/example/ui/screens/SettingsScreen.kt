@@ -1320,8 +1320,11 @@ fun SettingsScreen(
                 var customDohInput by remember { mutableStateOf(prefs.dohCustomUrl) }
                 var showDohDialog by remember { mutableStateOf(false) }
 
+                val effectiveDoh by com.example.data.network.AppDohDns.effectiveProvider.collectAsState()
                 val currentDohOption = com.example.data.network.DohProviderOption.fromId(selectedDohId)
-                val currentDohLabel = if (currentDohOption == com.example.data.network.DohProviderOption.CUSTOM && customDohInput.isNotBlank()) {
+                val currentDohLabel = if (currentDohOption == com.example.data.network.DohProviderOption.AUTO) {
+                    "Automatic · ${effectiveDoh.displayName}"
+                } else if (currentDohOption == com.example.data.network.DohProviderOption.CUSTOM && customDohInput.isNotBlank()) {
                     "Custom (${customDohInput.removePrefix("https://").substringBefore("/")})"
                 } else {
                     currentDohOption.displayName
@@ -1363,13 +1366,6 @@ fun SettingsScreen(
                                         dnsScope.launch {
                                             val results = com.example.data.network.AppDohDns.benchmarkProviders(tempCustomUrl)
                                             dnsSpeedResults = results
-                                            val best = results
-                                                .filter { it.key != com.example.data.preferences.PreferencesManager.DOH_OFF && it.value != null }
-                                                .minByOrNull { it.value!! }
-                                                ?.key
-                                            if (best != null) {
-                                                tempSelectedId = best
-                                            }
                                             isTestingDns = false
                                         }
                                     },
@@ -1402,7 +1398,7 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(
-                                    text = "Encrypts DNS queries for posters, metadata & streams.",
+                                    text = "Automatic uses cached DNS and compares Cloudflare and Google in the background. Manual options remain available.",
                                     color = TextSecondary,
                                     fontSize = 12.sp,
                                     modifier = Modifier.padding(bottom = 6.dp)
@@ -1452,7 +1448,7 @@ fun SettingsScreen(
                                                 }
                                             }
                                             Text(
-                                                text = option.subtitle,
+                                                text = if (option == com.example.data.network.DohProviderOption.AUTO && currentDohOption == option) "Active: ${effectiveDoh.displayName}" else option.subtitle,
                                                 color = TextSecondary,
                                                 fontSize = 11.sp
                                             )
