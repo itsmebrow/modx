@@ -973,7 +973,7 @@ fun PlayerScreen(viewModel: MovieViewModel) {
     // Buffering listener + adaptive track lock when tracks load
     var isBuffering by remember { mutableStateOf(false) }
     var firstFrameRendered by remember(streamUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) { mutableStateOf(false) }
-    DisposableEffect(exoPlayer) {
+    DisposableEffect(exoPlayer, streamUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onRenderedFirstFrame() { firstFrameRendered = true }
             override fun onPlaybackStateChanged(state: Int) {
