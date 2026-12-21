@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.PosterAudioBadges
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -190,6 +192,7 @@ fun MovieBoxSectionRow(
                                         .padding(horizontal = 10.dp, vertical = 8.dp)
                                 )
                             }
+                            PosterAudioBadges(item, Modifier.align(Alignment.TopEnd))
                         }
                     }
                 }
@@ -235,6 +238,7 @@ fun MovieBoxSectionRow(
                                     )
                                 }
                             }
+                            PosterAudioBadges(item, Modifier.align(Alignment.TopEnd))
                         }
                     }
                 }
@@ -303,6 +307,7 @@ fun MovieBoxSectionRow(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
+                            PosterAudioBadges(item, Modifier.align(Alignment.TopEnd))
                         }
                     }
                 }
@@ -743,6 +748,7 @@ fun MovieBoxCollectionSheet(
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
+                                    PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd), compact = true)
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopStart)
