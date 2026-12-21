@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = PreferencesManager(application)
@@ -92,8 +93,66 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val activeCategories: StateFlow<List<Pair<Int, String>>> = _activeCategories.asStateFlow()
 
     private var searchJob: Job? = null
+    private var categoryJob: Job? = null
+    private var pageJob: Job? = null
+    private var feedGeneration = 0
+    private data class FeedPages(val movies: List<MovieSubject>, val page: Int, val hasMore: Boolean)
+    private val feedPages = mutableMapOf<String, FeedPages>()
+    var isFeedLoadingMore by mutableStateOf(false)
+        private set
+    var canFeedLoadMore by mutableStateOf(true)
+        private set
+
+    private fun resetFeedPaging() {
+        pageJob?.cancel()
+        feedGeneration++
+        isFeedLoadingMore = false
+        canFeedLoadMore = true
+    }
+
+    fun loadNextFeedPage() {
+        if (isFeedLoadingMore || isCategoryLoading || isDashboardLoading || !canFeedLoadMore) return
+        val tab = selectedCategoryTab
+        val provider = currentProviderKey
+        val key = "${provider}_$tab"
+        val generation = feedGeneration
+        val current = feedPages[key] ?: FeedPages(_categoryMovies.value, 1, true)
+        val existing = (current.movies + _categoryMovies.value).distinctBy { it.id }
+        val next = current.page + 1
+        isFeedLoadingMore = true
+        pageJob = viewModelScope.launch {
+            try {
+                val fetched = withContext(Dispatchers.IO) {
+                    if (prefs.isAniFam && tab == 0) repository.getAniFamBrowse(page = next)
+                    else {
+                        val list = repository.getCategoryList(tab, next, 50)
+                        if (list.isNotEmpty()) list
+                        else repository.getCategorySections(tab, next, 50)
+                            .filter { it.cardShape.uppercase() !in setOf("CHIP", "STAR", "SQUARE", "WIDE", "TALL_CARD") && !it.type.contains("BANNER", true) }
+                            .flatMap { it.items }
+                    }
+                }
+                if (generation != feedGeneration || provider != currentProviderKey || tab != selectedCategoryTab) return@launch
+                val known = (existing + _categorySections.value.flatMap { it.items }).map { it.id }.toHashSet()
+                val added = fetched.filter { it.id.isNotBlank() && it.id != "0" && it.itemType.uppercase() !in setOf("FILTER", "STAFF", "COLLECTION") }.distinctBy { it.id }.filter { it.id !in known }
+                val merged = existing + added
+                canFeedLoadMore = added.isNotEmpty()
+                feedPages[key] = FeedPages(merged, next, canFeedLoadMore)
+                _categoryMovies.value = merged
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (generation == feedGeneration) canFeedLoadMore = false
+            } finally {
+                if (generation == feedGeneration) isFeedLoadingMore = false
+            }
+        }
+    }
 
     fun clearAllFeeds() {
+        categoryJob?.cancel()
+        resetFeedPaging()
+        feedPages.clear()
         _trendingMovies.value = emptyList()
         _categoryMovies.value = emptyList()
         _categorySections.value = emptyList()
@@ -107,6 +166,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         categories: List<MovieSubject>,
         sections: List<CategorySection>
     ) {
+        categoryJob?.cancel()
+        resetFeedPaging()
         if (categories.isNotEmpty()) _categoryMovies.value = categories else _categoryMovies.value = emptyList()
         if (sections.isNotEmpty()) _categorySections.value = sections else _categorySections.value = emptyList()
         if (trending.isNotEmpty()) _trendingMovies.value = trending else _trendingMovies.value = emptyList()
@@ -114,7 +175,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshAllTabs(forceNetwork: Boolean = true) {
         val currentTab = selectedCategoryTab
-        val defaultHomeTab = if (prefs.isCastle || prefs.isAniFam || prefs.isMxPlayer) 0 else 2
+        val defaultHomeTab = 0
 
         if (currentTab == defaultHomeTab) {
             loadDashboardContent(forceNetwork = forceNetwork)
@@ -266,6 +327,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadDashboardContent(@Suppress("UNUSED_PARAMETER") forceNetwork: Boolean = false) {
+        categoryJob?.cancel()
+        resetFeedPaging()
+        val tab = selectedCategoryTab
+        val provider = currentProviderKey
+        val generation = feedGeneration
+        feedPages.remove("${provider}_$tab")
         val cachedSec = repository.getCachedCategorySections(selectedCategoryTab)
         val cachedCat = repository.getCachedCategoryList(selectedCategoryTab)
         val cachedTrending = repository.getCachedTrending()
@@ -282,15 +349,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             _trendingMovies.value = emptyList()
         }
 
-        viewModelScope.launch {
+        categoryJob = viewModelScope.launch {
             try {
                 val (trending, categories, sections) = coroutineScope {
                     val trendingDeferred = async(Dispatchers.IO) { repository.getTrending(1, 20) }
-                    val categoriesDeferred = async(Dispatchers.IO) { repository.getCategoryList(selectedCategoryTab, 1, 50) }
-                    val sectionsDeferred = async(Dispatchers.IO) { repository.getCategorySections(selectedCategoryTab, 1, 50) }
+                    val categoriesDeferred = async(Dispatchers.IO) { repository.getCategoryList(tab, 1, 50) }
+                    val sectionsDeferred = async(Dispatchers.IO) { repository.getCategorySections(tab, 1, 50) }
                     Triple(trendingDeferred.await(), categoriesDeferred.await(), sectionsDeferred.await())
                 }
 
+                if (generation != feedGeneration || provider != currentProviderKey || tab != selectedCategoryTab) return@launch
                 if (trending.isNotEmpty()) _trendingMovies.value = trending
                 if (categories.isNotEmpty()) {
                     categoryCache["${currentProviderKey}_$selectedCategoryTab"] = categories
@@ -346,72 +414,54 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 android.util.Log.e("HomeViewModel", "Failed to load dashboard content", e)
             } finally {
-                isDashboardLoading = false
-                isCategoryLoading = false
+                if (generation == feedGeneration) {
+                    isDashboardLoading = false
+                    isCategoryLoading = false
+                }
             }
         }
     }
 
-    fun loadCategoryList(categoryId: Int, @Suppress("UNUSED_PARAMETER") forceNetwork: Boolean = false) {
+    fun loadCategoryList(categoryId: Int, forceNetwork: Boolean = false) {
+        categoryJob?.cancel()
+        resetFeedPaging()
         selectedCategoryTab = categoryId
+        isDashboardLoading = false
+        val provider = currentProviderKey
+        val key = "${provider}_$categoryId"
+        val generation = feedGeneration
+        if (forceNetwork) feedPages.remove(key)
+        val paged = feedPages[key]
+        val cachedCat = paged?.movies ?: categoryCache[key]?.takeIf { it.isNotEmpty() } ?: repository.getCachedCategoryList(categoryId)
+        val cachedSec = categorySectionsCache[key]?.takeIf { it.isNotEmpty() } ?: repository.getCachedCategorySections(categoryId)
+        _categoryMovies.value = cachedCat
+        _categorySections.value = cachedSec
+        canFeedLoadMore = paged?.hasMore ?: true
+        isCategoryLoading = cachedCat.isEmpty() && cachedSec.isEmpty()
+        if (!forceNetwork && (cachedCat.isNotEmpty() || cachedSec.isNotEmpty())) return
 
-        val cachedCat = repository.getCachedCategoryList(categoryId)
-        val cachedSec = repository.getCachedCategorySections(categoryId)
-        if (cachedCat.isNotEmpty()) {
-            categoryCache["${currentProviderKey}_$categoryId"] = cachedCat
-            _categoryMovies.value = cachedCat
-        }
-        if (cachedSec.isNotEmpty() && (!prefs.isCastle || cachedSec.size > 1 || categoryId == 0)) {
-            categorySectionsCache["${currentProviderKey}_$categoryId"] = cachedSec
-            _categorySections.value = cachedSec
-        }
-
-        if (cachedCat.isEmpty() && cachedSec.isEmpty()) {
-            isCategoryLoading = true
-            _categoryMovies.value = emptyList()
-            _categorySections.value = emptyList()
-        } else {
-            isCategoryLoading = false
-        }
-
-        viewModelScope.launch {
+        categoryJob = viewModelScope.launch {
             try {
                 val (categories, sections) = coroutineScope {
-                    val catDeferred = async(Dispatchers.IO) { repository.getCategoryList(categoryId, 1, 50) }
-                    val secDeferred = async(Dispatchers.IO) { repository.getCategorySections(categoryId, 1, 50) }
-                    Pair(catDeferred.await(), secDeferred.await())
+                    val cat = async(Dispatchers.IO) { repository.getCategoryList(categoryId, 1, 50) }
+                    val sec = async(Dispatchers.IO) { repository.getCategorySections(categoryId, 1, 50) }
+                    Pair(cat.await(), sec.await())
                 }
+                if (generation != feedGeneration || provider != currentProviderKey || categoryId != selectedCategoryTab) return@launch
                 if (categories.isNotEmpty()) {
-                    categoryCache["${currentProviderKey}_$categoryId"] = categories
+                    categoryCache[key] = categories
                     _categoryMovies.value = categories
                 }
                 if (sections.isNotEmpty()) {
-                    categorySectionsCache["${currentProviderKey}_$categoryId"] = sections
+                    categorySectionsCache[key] = sections
                     _categorySections.value = sections
                 }
-                val app = getApplication<Application>()
-                val imgLoader = coil.Coil.imageLoader(app)
-                categories.take(24).forEach { item ->
-                    launch { repository.getDetail(item.id) }
-                    if (item.poster.isNotEmpty()) {
-                        launch(Dispatchers.IO) {
-                            val optimalUrl = com.example.util.ImageOptimizer.getOptimalUrl(item.poster, 360)
-                            val request = coil.request.ImageRequest.Builder(app)
-                                .data(optimalUrl)
-                                .memoryCacheKey(optimalUrl)
-                                .diskCacheKey(optimalUrl)
-                                .size(width = 330, height = 480)
-                                .precision(coil.size.Precision.INEXACT)
-                                .build()
-                            imgLoader.enqueue(request)
-                        }
-                    }
-                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("HomeViewModel", "Failed to load category list", e)
             } finally {
-                isDashboardLoading = false
-                isCategoryLoading = false
+                if (generation == feedGeneration) isCategoryLoading = false
             }
         }
     }
