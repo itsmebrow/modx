@@ -343,8 +343,15 @@ fun HomeScreen(
                     }
                     LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
             // Hero Slider/Banner Section (Auto-cycling Carousel)
+            if (isHomeTab && bannerMovies.isEmpty()) {
+                item(key = "home_hero") {
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                        Box(Modifier.fillMaxWidth().height((maxWidth * 0.80f).coerceIn(244.dp, 390.dp)).clip(RoundedCornerShape(13.dp)).background(ObsidianCard))
+                    }
+                }
+            }
             if (isHomeTab && bannerMovies.isNotEmpty()) {
-                item {
+                item(key = "home_hero") {
                     val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { bannerMovies.size })
 
                     LaunchedEffect(pagerState, bannerMovies) {
