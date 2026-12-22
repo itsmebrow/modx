@@ -2443,6 +2443,11 @@ fun SettingsScreen(
                 try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/cineflixhg"))) }
                 catch (_: Exception) { Toast.makeText(context, "No app available to open channel", Toast.LENGTH_SHORT).show() }
             }
+            HorizontalDivider(color = Color(0xFF282828))
+            CineflixProfileRow(Icons.Filled.Language, "Official Website", "cineflixbd.net") {
+                try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://cineflixbd.net/"))) }
+                catch (_: Exception) { Toast.makeText(context, "No browser available to open website", Toast.LENGTH_SHORT).show() }
+            }
         }
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
