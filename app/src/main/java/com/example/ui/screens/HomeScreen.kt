@@ -289,13 +289,13 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.width(10.dp))
                 Row(
-                    modifier = Modifier.weight(1f).height(44.dp)
-                        .clip(RoundedCornerShape(24.dp)).background(Color(0xFF202020))
-                        .clickable(onClick = onSearch).padding(horizontal = 12.dp),
+                    modifier = Modifier.weight(1f).height(34.dp)
+                        .clip(RoundedCornerShape(18.dp)).background(Color(0xFF202020))
+                        .clickable(onClick = onSearch).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = TextSecondary, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(7.dp))
+                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
                     RotatingTrendingSearchHint(trending, Modifier.weight(1f))
                 }
                 IconButton(onClick = { showNotifications = true }, modifier = Modifier.size(40.dp)) {
