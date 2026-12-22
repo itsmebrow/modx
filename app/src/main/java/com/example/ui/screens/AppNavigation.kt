@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -445,17 +446,31 @@ fun MainContent(viewModel: MovieViewModel) {
             bottomBar = {
                 if (viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
                     // Keep bottom chrome measurement stable; Home consumes it as scroll padding.
-                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp).clipToBounds()) {
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(76.dp).clipToBounds()) {
                     AnimatedVisibility(
                         visible = activeTab != "home" || !homeChromeHidden || isForceUpdateActive,
                         modifier = Modifier.align(Alignment.BottomCenter),
                         enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { it }) + fadeIn(tween(160)),
                         exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { it }) + fadeOut(tween(140))
                     ) {
+                        val glassShape = RoundedCornerShape(36.dp)
                         Row(
-                            modifier = Modifier.fillMaxWidth().background(Color.Black)
-                                .height(72.dp).padding(horizontal = 3.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 7.dp)
+                                .height(63.dp)
+                                .shadow(6.dp, glassShape, clip = false)
+                                .clip(glassShape)
+                                .background(Brush.verticalGradient(listOf(
+                                    Color(0xE63A3A3E),
+                                    Color(0xDA242428),
+                                    Color(0xEB18181C)
+                                )))
+                                .border(1.dp, Brush.verticalGradient(listOf(
+                                    Color.White.copy(alpha = 0.28f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )), glassShape)
+                                .padding(horizontal = 5.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             if (!isForceUpdateActive) {
                                 CineflixBottomTab("Home", Icons.Outlined.Home, activeTab == "home",
@@ -575,20 +590,23 @@ private fun CineflixBottomTab(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val tint = if (selected) Color.White else TextSecondary
+    val tint = if (selected) Color.White else Color(0xFFBDBDC3)
+    val tabShape = RoundedCornerShape(28.dp)
+    val selection = if (selected) Modifier
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.19f), Color.White.copy(alpha = 0.09f))), tabShape)
+        .border(1.dp, Color.White.copy(alpha = 0.09f), tabShape)
+        else Modifier
     Column(
-        modifier = modifier.padding(horizontal = 2.dp).heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 5.dp),
+        modifier = modifier.fillMaxHeight()
+            .clip(tabShape).then(selection).clickable(onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(imageVector = image, contentDescription = label, tint = tint, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        Box(Modifier.size(width = 24.dp, height = 2.dp).clip(RoundedCornerShape(2.dp))
-            .background(if (selected) Color.White else Color.Transparent))
+        Icon(imageVector = image, contentDescription = label, tint = tint, modifier = Modifier.size(23.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(label, color = tint, fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
