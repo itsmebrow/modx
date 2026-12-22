@@ -166,6 +166,12 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString(KEY_SESSION_ID_COOKIE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_SESSION_ID_COOKIE, value).apply()
 
+    // Debug builds start with the legacy engine for the current A/B playback test.
+    var playbackEngine: String
+        get() = prefs.getString("cineflix_playback_engine", if (com.example.BuildConfig.DEBUG) "legacy" else "current")
+            .let { if (it == "legacy") "legacy" else "current" }
+        set(value) { prefs.edit().putString("cineflix_playback_engine", if (value == "legacy") "legacy" else "current").apply() }
+
     var defaultStreamQuality: String
         get() = prefs.getString("default_stream_quality", "Auto") ?: "Auto"
         set(value) = prefs.edit().putString("default_stream_quality", value).apply()

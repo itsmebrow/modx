@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal data class PlaybackDiagnosticReport(
     val host: String? = null,
+    val engine: String? = null,
     val quality: String? = null,
     val sourceMs: Long? = null,
     val sourceAvailable: Boolean? = null,
@@ -66,14 +67,14 @@ internal object CineflixPlaybackDiagnostics {
     fun sourceResult(ms: Long, available: Boolean) {
         mutable.value = mutable.value.copy(sourceMs = ms, sourceAvailable = available)
     }
-    fun beginMedia(host: String?, quality: String?): Long {
+    fun beginMedia(host: String?, quality: String?, engine: String): Long {
         finishBuffer()
         val old = mutable.value
         attempt++
         if (old.firstFrameMs == null) mediaStart = SystemClock.elapsedRealtime()
         bufferStart = 0L
         seeking = false
-        mutable.value = old.copy(host = host, quality = quality, active = true, actualHeight = null,
+        mutable.value = old.copy(host = host, quality = quality, engine = engine, active = true, actualHeight = null,
             mediaRestarts = old.mediaRestarts + if (old.active) 1 else 0)
         return attempt
     }

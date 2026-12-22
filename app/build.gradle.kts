@@ -18,8 +18,8 @@ android {
     applicationId = "com.simple.cineflix"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2026122204
-    versionName = "2026.12.22.04"
+    versionCode = 2026122205
+    versionName = "2026.12.22.05"
     // Opt-in integration only. Do not enable until the matching backend is deployed and tested.
     buildConfigField("boolean", "CINEFLIX_DEVICE_LIMITS", (providers.gradleProperty("cineflixDeviceLimits").orNull == "true").toString())
   }

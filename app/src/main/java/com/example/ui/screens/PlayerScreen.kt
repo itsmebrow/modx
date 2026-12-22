@@ -287,6 +287,8 @@ fun PlayerScreen(
     val playInfo = viewModel.playInfo ?: com.example.data.model.PlayInfo()
     val subject = viewModel.selectedSubject ?: return
     val context = LocalContext.current
+    // Engine changes apply on the next player screen entry, not mid-stream.
+    val legacyEngine = remember(context) { com.example.data.preferences.PreferencesManager(context).playbackEngine == "legacy" }
 
     val selectedStream = viewModel.selectedStream
     val rawUrl = selectedStream?.url ?: ""
@@ -501,12 +503,17 @@ fun PlayerScreen(
             .setBackBuffer(10000, false) // Keep 10s of video only (no retained keyframes)
             .build()
 
-        ExoPlayer.Builder(context)
-            .setBandwidthMeter(playbackBandwidth)
-            .setRenderersFactory(renderersFactory)
-            .setLoadControl(loadControl)
-            .setAudioAttributes(audioAttributes, false)
-            .build().apply {
+        val engine = if (legacyEngine) {
+            buildCineflixLegacyEngine(context, playbackBandwidth)
+        } else {
+            ExoPlayer.Builder(context)
+                .setBandwidthMeter(playbackBandwidth)
+                .setRenderersFactory(renderersFactory)
+                .setLoadControl(loadControl)
+                .setAudioAttributes(audioAttributes, false)
+                .build()
+        }
+        engine.apply {
                 volume = 1.0f
                 playWhenReady = viewModel.isPlaying
             }
@@ -631,6 +638,10 @@ fun PlayerScreen(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 // Live Sync: When video is loaded and ready, set duration and sync initial position
+                if (legacyEngine && playbackState == androidx.media3.common.Player.STATE_ENDED && subject.isTvShow) {
+                    val index = viewModel.episodesList.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }
+                    if (index >= 0 && index + 1 < viewModel.episodesList.size) viewModel.playNextEpisode()
+                }
                 if (playbackState == androidx.media3.common.Player.STATE_READY) {
                     val dur = exoPlayer.duration
                     if (dur > 0) {
@@ -717,7 +728,7 @@ fun PlayerScreen(
             exoPlayer.clearMediaItems()
         }
         if (streamUrl.isNotEmpty()) {
-            val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality)
+            val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality, if (legacyEngine) "Legacy" else "Current")
             val defaultUa = when {
                 viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
                 viewModel.isAniFam -> "okhttp/4.12.0"
@@ -725,8 +736,8 @@ fun PlayerScreen(
             }
             val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
                 .setUserAgent(defaultUa)
-                .setConnectTimeoutMs(15000)
-                .setReadTimeoutMs(20000)
+                .setConnectTimeoutMs(if (legacyEngine) 7_000 else 15_000)
+                .setReadTimeoutMs(if (legacyEngine) 12_000 else 20_000)
                 .setAllowCrossProtocolRedirects(true)
             
             val requestHeaders = mutableMapOf<String, String>()
@@ -753,10 +764,12 @@ fun PlayerScreen(
                 httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
             }
 
+            val measuredHttp = cineflixMeasuredHttpFactory(httpDataSourceFactory, diagnosticAttempt)
+            val effectiveFactory = if (legacyEngine) measuredHttp else {
             // 1. Wrap base HTTP DataSource with on-disk LRU media cache for zero-stutter seeks and zero repeated downloads
             val cacheDataSourceFactory = androidx.media3.datasource.cache.CacheDataSource.Factory()
                 .setCache(VideoCacheManager.getCache(context))
-                .setUpstreamDataSourceFactory(cineflixMeasuredHttpFactory(httpDataSourceFactory, diagnosticAttempt))
+                .setUpstreamDataSourceFactory(measuredHttp)
                 .setCacheKeyFactory { VideoCacheManager.getCacheKey(it.uri) }
                 .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
@@ -805,6 +818,9 @@ fun PlayerScreen(
                 }
             }
 
+                effectiveDataSourceFactory
+            }
+
             val mediaItemBuilder = MediaItem.Builder().setUri(Uri.parse(streamUrl))
             if (!subtitleUrl.isNullOrEmpty() && !subtitleUrl.startsWith("hls_text:")) {
                 val mimeType = if (subtitleUrl.endsWith(".vtt", ignoreCase = true)) {
@@ -820,16 +836,19 @@ fun PlayerScreen(
                 mediaItemBuilder.setSubtitleConfigurations(listOf(subtitleConfig))
             }
 
-            val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-                effectiveDataSourceFactory,
-                androidx.media3.extractor.DefaultExtractorsFactory()
-            )
+            val mediaSourceFactory = if (legacyEngine) {
+                cineflixLegacyMediaFactory(context, effectiveFactory)
+            } else {
+                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                    effectiveFactory, androidx.media3.extractor.DefaultExtractorsFactory()
+                )
+            }
             val mediaSource = mediaSourceFactory.createMediaSource(mediaItemBuilder.build())
 
             val startPos = viewModel.playbackProgressMs.coerceAtLeast(0L)
             val currentEpisode = viewModel.currentEpisode
             val episodes = viewModel.episodesList
-            if (subject.isTvShow && episodes.isNotEmpty() && currentEpisode != null) {
+            if (!legacyEngine && subject.isTvShow && episodes.isNotEmpty() && currentEpisode != null) {
                 val currentIndex = episodes.indexOfFirst { it.episodeId == currentEpisode.episodeId }
                 if (currentIndex != -1) {
                     val mediaSources = episodes.map { ep ->
@@ -858,7 +877,7 @@ fun PlayerScreen(
             }
 
             // Defer preview buffering until the user actually scrubs.
-            pendingPreviewSource = mediaSourceFactory.createMediaSource(mediaItemBuilder.build())
+            if (!legacyEngine) pendingPreviewSource = mediaSourceFactory.createMediaSource(mediaItemBuilder.build())
         }
     }
 
@@ -941,7 +960,11 @@ fun PlayerScreen(
             if (viewModel.defaultStreamQuality.equals("Auto", true) || qualityLabel.equals("Auto", ignoreCase = true)) {
                 // Let native ABR select supported tracks. Device cap avoids heavy 4K decode in Auto.
                 if (onlyIfTrackUnselected) return
-                builder.setMaxVideoSize(if (deviceQualityCap == 720) 1280 else 1920, deviceQualityCap)
+                if (legacyEngine) {
+                    builder.clearViewportSizeConstraints()
+                    builder.clearVideoSizeConstraints()
+                    builder.setMaxVideoBitrate(Int.MAX_VALUE)
+                } else builder.setMaxVideoSize(if (deviceQualityCap == 720) 1280 else 1920, deviceQualityCap)
                 builder.setForceHighestSupportedBitrate(false)
                 builder.setForceLowestBitrate(false)
             } else if (targetHeight == Int.MAX_VALUE) {
@@ -1079,7 +1102,7 @@ fun PlayerScreen(
         player = exoPlayer, meter = playbackBandwidth, viewModel = viewModel,
         subjectId = subject.id, episodeId = viewModel.currentEpisode?.episodeId,
         resourceId = viewModel.selectedResource?.resourceId,
-        deviceCap = deviceQualityCap, enabled = autoQuality && !isCastConnected && !isSeeking && !viewModel.isPlaybackLoading
+        deviceCap = deviceQualityCap, enabled = !legacyEngine && autoQuality && !isCastConnected && !isSeeking && !viewModel.isPlaybackLoading
     )
 
     // Dynamic subtitle track sync (including embedded HLS text tracks for MX Player)
