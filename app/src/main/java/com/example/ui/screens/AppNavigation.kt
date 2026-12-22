@@ -96,109 +96,26 @@ import com.example.ui.player.*
 
 @Composable
 fun SplashScreen(
-    isReady: Boolean,
+    @Suppress("UNUSED_PARAMETER") isReady: Boolean,
     onFinish: () -> Unit
 ) {
-    var startAnimation by remember { mutableStateOf(false) }
-    val alphaAnim by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (startAnimation) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(durationMillis = 600),
-        label = "splash_fade_in"
-    )
-    val scaleAnim by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (startAnimation) 1f else 0.85f,
-        animationSpec = androidx.compose.animation.core.tween(
-            durationMillis = 700,
-            easing = androidx.compose.animation.core.FastOutSlowInEasing
-        ),
-        label = "splash_scale"
-    )
-
+    var elapsed by remember { mutableLongStateOf(0L) }
+    val finish by rememberUpdatedState(onFinish)
     LaunchedEffect(Unit) {
-        startAnimation = true
-    }
-
-    val latestReady by rememberUpdatedState(isReady)
-    LaunchedEffect(Unit) {
-        val startTime = android.os.SystemClock.elapsedRealtime()
-        val minDisplayTimeMs = 2200L
-        val maxWaitTimeMs = 4000L
-
-        while (isActive) {
-            val elapsed = android.os.SystemClock.elapsedRealtime() - startTime
-            if (latestReady && elapsed >= minDisplayTimeMs) {
-                onFinish()
-                break
+        val start = withFrameNanos { it }
+        while (elapsed < CineflixIntroTiming.DURATION) {
+            withFrameNanos { frame ->
+                elapsed = ((frame - start) / 1_000_000L).coerceIn(0L, CineflixIntroTiming.DURATION)
             }
-            if (elapsed >= maxWaitTimeMs) {
-                onFinish()
-                break
-            }
-            delay(50L)
         }
+        finish()
     }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Black,
-                        ObsidianDark,
-                        Color.Black
-                    )
-                )
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .alpha(alphaAnim)
-                .scale(scaleAnim)
-        ) {
-            // Standalone App Logo sitting cleanly on dark background
-            androidx.compose.foundation.Image(
-                painter = painterResource(id = R.drawable.cineflix_splash_mark),
-                contentDescription = "CineFlix Logo",
-                modifier = Modifier.size(110.dp)
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Cinematic App Title
-            Text(
-                text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = CinematicRed)) { append("CineFlix") }
-                },
-                fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 3.sp,
-                color = TextPrimary
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = "Stream Endless Cinema",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 1.5.sp,
-                color = TextSecondary
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Smooth sleek loading bar
-            CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                color = Color.White,
-                strokeWidth = 2.dp
-            )
-        }
-    }
+    // The original CineFlix Canvas animation is independent of catalog requests.
+    AndroidView(
+        factory = { context -> CineflixIntroView(context).apply { contentDescription = "CineFlix" } },
+        update = { it.elapsed = elapsed },
+        modifier = Modifier.fillMaxSize().background(Color.Black)
+    )
 }
 
 @OptIn(ExperimentalAnimationApi::class)

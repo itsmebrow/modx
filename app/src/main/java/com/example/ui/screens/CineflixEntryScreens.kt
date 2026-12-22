@@ -7,6 +7,18 @@ import androidx.credentials.exceptions.GetCredentialException
 import com.google.firebase.auth.FirebaseAuthException
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.VisualTransformation
+import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -86,41 +98,59 @@ internal fun rememberCineflixUser(): FirebaseUser? {
 }
 
 @Composable
+private fun CineflixEntryBrand() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Image(painterResource(R.drawable.cineflix_splash_mark), "CineFlix", Modifier.size(48.dp))
+        Text("Cine", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        Text("Flix", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE50914))
+    }
+}
+
+@Composable
 fun CineflixFirstRun(onDone: () -> Unit) {
     val context = LocalContext.current
-    var index by rememberSaveable { mutableIntStateOf(0) }
-    val titles = listOf("Discover", "Watch your way", "Download & enjoy")
+    val scope = rememberCoroutineScope()
+    val pager = rememberPagerState(pageCount = { 3 })
+    val titles = listOf("Discover your next favorite", "Your cinema. Your way.", "Take entertainment with you")
     val subtitles = listOf(
-        "Movies, series and anime — all in one place.",
-        "Enjoy full-screen playback with available quality, audio and subtitles.",
-        "Save available videos for offline viewing and keep your favorites in My List."
+        "Explore movies, series and anime in one place.",
+        "Enjoy full-screen playback with the available video quality and audio languages.",
+        "Save available titles for offline viewing and keep your favorites close."
     )
-    val icons = listOf(Icons.Filled.Movie, Icons.Filled.PlayCircle, Icons.Filled.Download)
-    BackHandler(enabled = index > 0) { index-- }
-    Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.cineflix_splash_mark), "CineFlix", Modifier.size(72.dp))
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.fillMaxWidth().aspectRatio(1.3f).background(Color(0xFF151515), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-            Icon(icons[index], null, tint = Color.White, modifier = Modifier.size(88.dp))
+    val artwork = listOf(R.drawable.cineflix_intro_discover, R.drawable.cineflix_intro_watch, R.drawable.cineflix_intro_download)
+    fun finish() { CineflixEntryAccount.finishOnboarding(context); onDone() }
+    BackHandler(enabled = pager.currentPage > 0) { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
+    Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            CineflixEntryBrand()
+            TextButton(onClick = { finish() }) { Text("Skip", color = Color(0xFFBDBDBD)) }
         }
-        Spacer(Modifier.height(28.dp))
-        Text(titles[index], fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
-        Text(subtitles[index], fontSize = 15.sp, color = Color(0xFFB5B5B5), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
-        Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(3) { step ->
-                Box(Modifier.width(if (step == index) 24.dp else 8.dp).height(6.dp).background(if (step == index) Color.White else Color(0xFF555555), RoundedCornerShape(4.dp)))
+        HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
+            Column(Modifier.fillMaxSize().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF161616))) {
+                    Image(painterResource(artwork[page]), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .65f)))))
+                }
+                Spacer(Modifier.height(24.dp))
+                Text(titles[page], fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                Text(subtitles[page], fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFFBDBDBD), textAlign = TextAlign.Center)
             }
         }
-        Spacer(Modifier.height(20.dp))
-        Button(onClick = {
-            if (index < 2) index++ else { CineflixEntryAccount.finishOnboarding(context); onDone() }
-        }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(54.dp)) {
-            Text(if (index == 2) "Get started" else "Continue", fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center) {
+            repeat(3) { step ->
+                Box(Modifier.padding(horizontal = 3.dp).width(if (step == pager.currentPage) 26.dp else 7.dp).height(5.dp).background(if (step == pager.currentPage) Color.White else Color(0xFF494949), RoundedCornerShape(5.dp)))
+            }
         }
-        TextButton(onClick = { if (index > 0) index-- }, enabled = index > 0) { Text("Back", color = if (index > 0) Color.White else Color.Transparent) }
+        Button(onClick = {
+            if (pager.currentPage == 2) finish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+        }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            Text(if (pager.currentPage == 2) "Get started" else "Continue", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+        TextButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }, enabled = pager.currentPage > 0, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text("Back", color = if (pager.currentPage > 0) Color.White else Color.Transparent)
+        }
     }
 }
 
@@ -134,6 +164,8 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var showEmail by rememberSaveable { mutableStateOf(!firstRun) }
+    var passwordVisible by remember { mutableStateOf(false) }
     fun finish() {
         if (firstRun) CineflixEntryAccount.finishEntry(context)
         password = ""
@@ -146,18 +178,21 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
     }
     BackHandler(enabled = !busy) { finish() }
     Column(
-        Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().imePadding()
-            .verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF151515), Color.Black, Color.Black))).systemBarsPadding().imePadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { finish() }, enabled = !busy) { Text(if (firstRun) "Skip for now" else "Close", color = Color.White) }
         }
-        Image(painterResource(R.drawable.cineflix_splash_mark), "CineFlix", Modifier.size(88.dp))
-        Spacer(Modifier.height(24.dp))
+        Box(Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF1A1A1A)).border(1.dp, Color(0xFF303030), RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
+            Image(painterResource(R.drawable.cineflix_splash_mark), "CineFlix", Modifier.size(88.dp))
+        }
+        Spacer(Modifier.height(18.dp))
         Text(if (account != null) "Your CineFlix account" else "Welcome to CineFlix", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         if (account != null) {
+            account.photoUrl?.let { photo -> AsyncImage(model = photo.toString(), contentDescription = "Profile photo", modifier = Modifier.padding(12.dp).size(64.dp).clip(CircleShape), contentScale = ContentScale.Crop) }
             Text(account.displayName ?: account.email.orEmpty(), color = Color.White, fontSize = 17.sp)
             Text(account.email.orEmpty(), color = Color(0xFFAAAAAA), fontSize = 13.sp)
             Spacer(Modifier.height(28.dp))
@@ -171,7 +206,9 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                 message = "Signed out"
             }, modifier = Modifier.fillMaxWidth()) { Text("Sign out", color = Color.White) }
         } else {
-            Text("Use your existing CineFlix account, or continue as a guest.", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center)
+            Text("Your entertainment, your account.", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center, fontSize = 15.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Sign in to your existing account or continue as a guest.", color = Color(0xFF909090), textAlign = TextAlign.Center, fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
             Button(enabled = !busy && auth != null, onClick = {
                 val a = auth ?: return@Button
@@ -215,15 +252,22 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                 }
             }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(54.dp)) {
-                Text("Continue with Google", fontWeight = FontWeight.Bold)
+                Text("G", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4285F4))
+                Spacer(Modifier.width(12.dp))
+                Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
-            Spacer(Modifier.height(20.dp))
-            Text("or sign in with email", color = Color(0xFFAAAAAA), fontSize = 13.sp)
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = { showEmail = !showEmail }, enabled = !busy, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Icon(Icons.Filled.Email, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(if (showEmail) "Hide email sign-in" else "Continue with email", color = Color.White)
+            }
+            if (showEmail) {
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email address") }, singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, singleLine = true, enabled = !busy,
-                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), shape = RoundedCornerShape(12.dp), trailingIcon = { IconButton(onClick = { passwordVisible = !passwordVisible }) { Icon(if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = if (passwordVisible) "Hide password" else "Show password") } }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
             Button(enabled = !busy && auth != null && email.isNotBlank() && password.isNotBlank(), onClick = {
                 val a = auth ?: return@Button
@@ -246,6 +290,11 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                     message = if (task.isSuccessful) "Check your email for a reset link." else "Could not send reset link."
                 }
             }) { Text("Forgot password?", color = Color.White) }
+            }
+            if (firstRun) {
+                Spacer(Modifier.height(18.dp))
+                TextButton(onClick = { finish() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Continue as guest", color = Color(0xFFBDBDBD)) }
+            }
             if (auth == null) Text("Account service is not configured. You can continue as a guest.", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center)
         }
         if (busy) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
