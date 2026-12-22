@@ -2230,6 +2230,15 @@ fun PlayerScreen(
                                         }
                                     }
                                     
+                                    if (detailContent != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && viewModel.activeW2GRoom == null) {
+                                        IconButton(onClick = {
+                                            (context as? android.app.Activity)?.enterPictureInPictureMode(
+                                                android.app.PictureInPictureParams.Builder().build()
+                                            )
+                                        }) {
+                                            Icon(Icons.Filled.PictureInPicture, contentDescription = "PiP Mode", tint = Color.White)
+                                        }
+                                    }
                                     if (viewModel.activeW2GRoom == null) {
                                         IconButton(onClick = {
                                             activeSheet = "player_settings"
@@ -2358,7 +2367,8 @@ fun PlayerScreen(
                                             seekPositionMs = ms
                                             seekFraction = frac
                                         },
-                                        enabled = true,
+                                        enabled = durationMs > 0L && exoPlayer.isCurrentMediaItemSeekable,
+                                        thumbColor = Color.White,
                                         modifier = Modifier
                                             .weight(1f)
                                             .padding(horizontal = 8.dp)
@@ -2366,14 +2376,15 @@ fun PlayerScreen(
 
                                     // Position / Duration text
                                     Text(
-                                        text = "${formatTime(if (isSeeking) seekPositionMs else currentProgressMs)}/${formatTime(durationMs)}",
+                                        text = "${formatTime(if (isSeeking) seekPositionMs else currentProgressMs)} / ${formatTime(durationMs)}",
                                         color = Color.White,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium
                                     )
 
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
 
+                                    if (detailContent == null) {
                                     // PIP Button
                                     IconButton(
                                         onClick = {
@@ -2397,6 +2408,8 @@ fun PlayerScreen(
                                     }
 
                                     Spacer(modifier = Modifier.width(8.dp))
+
+                                    }
 
                                     // Fullscreen Toggle Button
                                     IconButton(
