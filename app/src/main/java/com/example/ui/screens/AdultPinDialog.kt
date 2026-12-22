@@ -19,6 +19,15 @@ import kotlinx.coroutines.Dispatchers
 @Composable
 fun AdultPinDialog(manage: Boolean, onDismiss: () -> Unit, onSuccess: () -> Unit) {
     val context = LocalContext.current
+    val account = rememberCineflixUser()
+    if (account == null) {
+        AlertDialog(onDismissRequest = onDismiss, containerColor = ObsidianCard,
+            title = { Text("Sign in required", color = Color.White) },
+            text = { Text("Sign in with a verified CineFlix account before creating a PIN or unlocking 18+ content. Adults only.", color = TextSecondary) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text("Got it", color = Color.White) } })
+        return
+    }
+    val accountUid = account.uid
     val store = remember(context) { AdultPinStore(context) }
     val exists = store.hasPin
     var current by remember { mutableStateOf("") }
@@ -73,7 +82,8 @@ fun AdultPinDialog(manage: Boolean, onDismiss: () -> Unit, onSuccess: () -> Unit
                             if (manage) store.save(pin, if (exists) current else null) else store.verify(current)
                         }
                         busy = false
-                        if (ok) onSuccess()
+                        if (ok && CineflixEntryAccount.authOrNull()?.currentUser?.let { it.uid == accountUid && CineflixEntryAccount.isVerified(it) } == true) onSuccess()
+                        else if (ok) error = "Sign in again to continue."
                         else error = if (store.isTemporarilyLocked()) "Too many attempts. Try again in 30 seconds." else "Incorrect PIN or unable to save."
                     }
                 },

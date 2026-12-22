@@ -38,7 +38,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private var adultUnlocked by mutableStateOf(false)
     var selectedCategoryTab by mutableStateOf(0)
-    fun unlockAdultCategory() { adultUnlocked = true; loadCategoryList(9) }
+    private fun hasVerifiedAdultAccount(): Boolean = com.example.ui.screens.CineflixEntryAccount.let { it.isVerified(it.authOrNull()?.currentUser) }
+    fun unlockAdultCategory() { if (!hasVerifiedAdultAccount()) { lockAdultCategory(); return }; adultUnlocked = true; loadCategoryList(9) }
     fun lockAdultCategory() {
         adultUnlocked = false
         if (selectedCategoryTab == 9) loadCategoryList(0)
@@ -133,7 +134,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadNextFeedPage() {
         if (isFeedLoadingMore || isCategoryLoading || isDashboardLoading || !canFeedLoadMore) return
-        if (selectedCategoryTab == 9 && !adultUnlocked) { loadCategoryList(0); return }
+        if (selectedCategoryTab == 9 && (!adultUnlocked || !hasVerifiedAdultAccount())) { loadCategoryList(0); return }
         val tab = selectedCategoryTab
         val provider = currentProviderKey
         val key = "${provider}_$tab"
@@ -423,7 +424,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadCategoryList(categoryId: Int, forceNetwork: Boolean = false) {
-        if (categoryId == 9 && !adultUnlocked) return
+        if (categoryId == 9 && (!adultUnlocked || !hasVerifiedAdultAccount())) return
         if (categoryId != 9) adultUnlocked = false
         categoryJob?.cancel()
         resetFeedPaging()

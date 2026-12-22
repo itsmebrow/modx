@@ -2310,6 +2310,7 @@ fun SettingsScreen(
     var nameInput by remember { mutableStateOf("") }
     var showPremium by remember { mutableStateOf(false) }
     var showAccount by rememberSaveable { mutableStateOf(false) }
+    var showTvDevices by rememberSaveable { mutableStateOf(false) }
     var showAppSettings by rememberSaveable { mutableStateOf(false) }
     var showPin by remember { mutableStateOf(false) }
     var pinCreated by remember { mutableStateOf(com.example.util.AdultPinStore(context).hasPin) }
@@ -2333,6 +2334,10 @@ fun SettingsScreen(
     }
     if (showAccount) {
         CineflixAccountPage(firstRun = false, onClose = { showAccount = false })
+        return
+    }
+    if (showTvDevices) {
+        CineflixTvDevicesScreen(onBack = { showTvDevices = false }, onSignIn = { showTvDevices = false; showAccount = true })
         return
     }
     if (showAppSettings) {
@@ -2426,7 +2431,9 @@ fun SettingsScreen(
                 CineflixProfileRow(Icons.Filled.Edit, "Edit profile name", "Saved on this device") { nameInput = localName; showName = true }
             }
             HorizontalDivider(color = Color(0xFF282828))
-            CineflixProfileRow(Icons.Filled.Lock, "18+ Content PIN", if (pinCreated) "Manage your PIN" else "Set a 4-digit PIN") { showPin = true }
+            CineflixProfileRow(Icons.Filled.Lock, "18+ Content PIN", if (account == null) "Sign in required" else if (pinCreated) "Manage your PIN" else "Set a 4-digit PIN") { if (account == null) showAccount = true else showPin = true }
+            HorizontalDivider(color = Color(0xFF282828))
+            CineflixProfileRow(Icons.Filled.Tv, "TV devices", "Link and manage your Android TV") { if (account == null) showAccount = true else showTvDevices = true }
         }
         Spacer(Modifier.height(12.dp))
         CineflixProfileGroup("Your library") {

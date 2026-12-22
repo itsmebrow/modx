@@ -129,6 +129,8 @@ fun MovieBoxApp(viewModel: MovieViewModel) {
 
     val context = androidx.compose.ui.platform.LocalContext.current
     var route by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("splash") }
+    val verifiedAccount = rememberCineflixUser()
+    LaunchedEffect(verifiedAccount?.uid) { viewModel.lockAdultCategory() }
 
     Surface(Modifier.fillMaxSize(), color = Color.Black) {
         AnimatedContent(
