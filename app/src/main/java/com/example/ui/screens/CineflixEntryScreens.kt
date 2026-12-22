@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
 import android.content.Context
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.credentials.exceptions.GetCredentialException
+import com.google.firebase.auth.FirebaseAuthException
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -37,6 +41,12 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+private fun Context.cineflixActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.takeIf { it !== this }?.cineflixActivity()
+    else -> null
+}
 
 /** Same named account app and entry preferences as the existing CineFlix mobile app. */
 internal object CineflixEntryAccount {
@@ -165,15 +175,17 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Button(enabled = !busy && auth != null, onClick = {
                 val a = auth ?: return@Button
-                val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+                val activity = context.cineflixActivity()
+                if (activity == null) { message = "Google sign-in requires an active screen (ACTIVITY_UNAVAILABLE)."; return@Button }
+                val id = activity.resources.getIdentifier("default_web_client_id", "string", activity.packageName)
                 if (id == 0) { message = "Google login is not configured."; return@Button }
                 busy = true
                 message = ""
                 scope.launch {
                     try {
-                        val option = GetSignInWithGoogleOption.Builder(context.getString(id)).build()
+                        val option = GetSignInWithGoogleOption.Builder(activity.getString(id)).build()
                         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-                        val credential = CredentialManager.create(context).getCredential(context, request).credential
+                        val credential = CredentialManager.create(activity).getCredential(activity, request).credential
                         if (credential !is CustomCredential ||
                             (credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL &&
                                 credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL)) {
@@ -181,12 +193,24 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                         }
                         val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
                         a.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).addOnCompleteListener { result ->
-                            if (result.isSuccessful) completeLogin()
-                            else { busy = false; message = "Google sign-in failed. Try again." }
+                            if (result.isSuccessful) {
+                                if (CineflixEntryAccount.isVerified(a.currentUser)) completeLogin()
+                                else {
+                                    a.signOut()
+                                    busy = false
+                                    message = "Google account email verification is required (EMAIL_NOT_VERIFIED)."
+                                }
+                            } else {
+                                busy = false
+                                val error = result.exception
+                                val code = (error as? FirebaseAuthException)?.errorCode ?: error?.javaClass?.simpleName ?: "UNKNOWN"
+                                message = "Google sign-in failed ($code). Try again."
+                            }
                         }
                     } catch (e: CancellationException) { throw e }
                     catch (_: GetCredentialCancellationException) { busy = false; message = "Google sign-in cancelled." }
-                    catch (_: Exception) { busy = false; message = "Google sign-in unavailable. Try email or skip." }
+                    catch (e: GetCredentialException) { busy = false; message = "Google account selection failed (${e.type}). Check Google Play services and retry." }
+                    catch (e: Exception) { busy = false; message = "Google sign-in unavailable (${e.javaClass.simpleName}). Try again." }
                 }
             }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(54.dp)) {
