@@ -57,6 +57,7 @@ jobs:
             exit 1
           fi
 
+          bash ./gradlew :app:testReleaseUnitTest --tests 'com.example.data.model.PlaybackQualityPolicyTest' --tests 'com.example.data.model.CineflixCatalogFilterTest' --no-daemon --stacktrace
           bash ./gradlew :app:assembleRelease --no-daemon --stacktrace
           mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk')
           if [[ "${#apks[@]}" != 1 ]]; then
