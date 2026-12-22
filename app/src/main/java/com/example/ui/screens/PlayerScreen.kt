@@ -259,6 +259,25 @@ object VideoCacheManager {
 }
 
 
+// Non-inline layout boundaries keep the large player composable below the JVM
+// method bytecode limit while retaining the original layout scopes and state.
+@Composable
+private fun PlayerLayoutBox(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(modifier = modifier, content = content)
+}
+
+@Composable
+private fun PlayerLayoutColumn(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(modifier = modifier, content = content)
+}
+
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
@@ -1197,7 +1216,7 @@ fun PlayerScreen(
     val activity = context as? android.app.Activity
     val isInPip = activity?.isInPictureInPictureMode ?: false
 
-    Box(
+    PlayerLayoutBox(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
@@ -1215,7 +1234,7 @@ fun PlayerScreen(
             modifier = Modifier.size(1.dp)
         )
 
-        Column(
+        PlayerLayoutColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (!isFullscreen) Modifier.statusBarsPadding() else Modifier)
@@ -1282,7 +1301,7 @@ fun PlayerScreen(
             }
 
             // Player Container (Always present in tree at index 0)
-        Box(
+        PlayerLayoutBox(
             modifier = if (isFullscreen || isInPip) {
                 Modifier.fillMaxSize()
             } else {
@@ -2553,14 +2572,14 @@ fun PlayerScreen(
 
         // Portrait Details panel scroll container at bottom (only in portrait mode)
         if (!isFullscreen && !isInPip && requestedFullscreen != true) {
-            Box(
+            PlayerLayoutBox(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
             ) {
                 if (activeSheet != null) {
                     // Player Controller Panels (Subtitles, Dubs & Resolutions)
-                    Column(
+                    PlayerLayoutColumn(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(ObsidianDark)
@@ -4121,7 +4140,7 @@ fun PlayerScreen(
 
         // Custom Slide-Up 2-Column Grid Bottom Sheet Overlay (Root Level)
         if (activeSheet != null && isFullscreen) {
-            Box(
+            PlayerLayoutBox(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.6f))
