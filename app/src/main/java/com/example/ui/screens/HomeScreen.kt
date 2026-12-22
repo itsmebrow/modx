@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -352,7 +353,7 @@ fun HomeScreen(
             if (isHomeTab && bannerMovies.isEmpty()) {
                 item(key = "home_hero") {
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Box(Modifier.fillMaxWidth().height((maxWidth * 1.12f).coerceIn(300.dp, 460.dp))
+                        Box(Modifier.fillMaxWidth().height((maxWidth * 0.66f).coerceIn(220.dp, 350.dp))
                             .clip(RoundedCornerShape(18.dp)).background(ObsidianCard))
                     }
                 }
@@ -374,7 +375,7 @@ fun HomeScreen(
                     }
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val heroHeight = (maxWidth * 1.12f).coerceIn(300.dp, 460.dp)
+                            val heroHeight = (maxWidth * 0.66f).coerceIn(220.dp, 350.dp)
                             androidx.compose.foundation.pager.HorizontalPager(
                                 state = pagerState,
                                 modifier = Modifier.fillMaxWidth().height(heroHeight)
@@ -384,7 +385,7 @@ fun HomeScreen(
                                 val shape = RoundedCornerShape(18.dp)
                                 val art = remember(movie.poster, movie.backdrop) {
                                     com.example.util.ImageOptimizer.getOptimalUrl(
-                                        movie.poster.takeIf { it.isNotBlank() } ?: movie.backdrop.orEmpty(), 1080)
+                                        movie.backdrop?.takeIf { it.isNotBlank() } ?: movie.poster, 1080)
                                 }
                                 val ambient = remember(movie.averageHue) {
                                     com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue)
@@ -401,33 +402,27 @@ fun HomeScreen(
                                     .clickable { viewModel.selectSubject(movie) }) {
                                     AsyncImage(model = request, contentDescription = movie.name,
                                         placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
-                                        alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-                                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                                        0f to Color.Black.copy(alpha = 0.40f),
-                                        0.20f to Color.Transparent,
-                                        0.43f to Color.Transparent,
-                                        0.69f to Color(0xA6000000),
-                                        0.88f to Color(0xF2090909),
-                                        1f to Color(0xFF090909)
+                                        alignment = Alignment.CenterEnd, modifier = Modifier.fillMaxSize())
+                                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                                        0f to Color(0xF2000000),
+                                        0.37f to Color(0xB3000000),
+                                        0.70f to Color(0x18000000),
+                                        1f to Color.Transparent
                                     )))
-                                    Row(Modifier.align(Alignment.TopStart).padding(14.dp)
-                                        .clip(RoundedCornerShape(6.dp)).background(Color(0xB0000000))
-                                        .padding(horizontal = 9.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(CinematicRed))
-                                        Text("FEATURED", color = Color.White, fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                    }
+                                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.60f to Color.Transparent,
+                                        1f to Color(0xD9000000)
+                                    )))
                                     PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd).padding(7.dp))
                                     val isFav = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") }
-                                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                        .padding(start = 16.dp, end = 16.dp, bottom = 17.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f)
+                                        .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                        horizontalAlignment = Alignment.Start) {
                                         Text(movie.englishTitle?.takeIf { it.isNotBlank() } ?: movie.name,
-                                            color = Color.White, fontSize = 25.sp, lineHeight = 28.sp,
+                                            color = Color.White, fontSize = 24.sp, lineHeight = 26.sp,
                                             fontWeight = FontWeight.ExtraBold, maxLines = 2,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                                             overflow = TextOverflow.Ellipsis)
                                         Spacer(Modifier.height(7.dp))
                                         val rating = movie.rating?.takeIf { it.toDoubleOrNull()?.let { n -> n > 0.0 } == true }
@@ -485,7 +480,7 @@ fun HomeScreen(
                                     val selected = pagerState.currentPage == index
                                     Box(Modifier.padding(horizontal = 3.dp).height(5.dp)
                                         .width(if (selected) 20.dp else 5.dp).clip(RoundedCornerShape(5.dp))
-                                        .background(if (selected) Color.White else Color(0xFF505050)))
+                                        .background(if (selected) CinematicRed else Color(0xFF505050)))
                                 }
                             }
                         }
