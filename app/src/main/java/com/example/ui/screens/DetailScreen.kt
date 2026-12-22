@@ -161,12 +161,12 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     item(key = "detail_information") {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.width(3.dp).height(26.dp).background(Color(0xFFE50914), RoundedCornerShape(3.dp)))
-                                Text(displayTitle, color = Color.White, fontSize = 24.sp, lineHeight = 29.sp,
+                                Box(Modifier.width(3.dp).height(23.dp).background(Color(0xFFE50914), RoundedCornerShape(3.dp)))
+                                Text(displayTitle, color = Color.White, fontSize = 20.sp, lineHeight = 24.sp,
                                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2,
                                     overflow = TextOverflow.Ellipsis)
                                 TextButton(onClick = { showInfo = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
@@ -177,7 +177,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             val metadata = listOfNotNull(
                                 subject.year?.takeIf { it.isNotBlank() && it != "Not available" },
                                 subject.productionCountries.filter { it.isNotBlank() }.distinct().take(2).joinToString(", ").takeIf { it.isNotBlank() },
-                                displayGenres.filter { it.isNotBlank() }.joinToString(", ").takeIf { it.isNotBlank() }
+                                displayGenres.filter { it.isNotBlank() }.joinToString(", ").takeIf { it.isNotBlank() },
+                                if (subject.isTvShow && viewModel.seasonsList.isNotEmpty()) "${viewModel.seasonsList.size} ${if (viewModel.seasonsList.size == 1) "Season" else "Seasons"}" else null
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp),
                                 verticalAlignment = Alignment.Top) {
@@ -217,79 +218,61 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 )
                             }
 
-                            val audioOptions = (viewModel.originalSubjectDetail?.resourceDetectors.orEmpty() + subject.resourceDetectors)
-                                .distinctBy { it.resourceId }.filter { it.name.isNotBlank() }
-                            if (audioOptions.isNotEmpty() || subject.dubs.isNotEmpty() || !subject.originalLanguage.isNullOrBlank()) {
+                            val audioOptions = (viewModel.originalSubjectDetail?.resourceDetectors.orEmpty() +
+                                subject.resourceDetectors + listOfNotNull(viewModel.selectedResource))
+                                .distinctBy { it.resourceId }.filter { it.resourceId.isNotBlank() && it.name.isNotBlank() }
+                            val hasAudio = audioOptions.isNotEmpty() || subject.dubs.isNotEmpty() || !subject.originalLanguage.isNullOrBlank()
+                            if (hasAudio || subject.isTvShow) {
                                 DetailSectionHeading("Resources", Modifier.padding(top = 6.dp))
-                                Box {
-                                    Surface(
-                                        onClick = { audioMenu = true },
-                                        enabled = audioOptions.isNotEmpty() && !viewModel.isLoadingDetails && !viewModel.isPlaybackLoading,
-                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp),
-                                        color = Color(0xFF191919), border = BorderStroke(1.dp, Color(0xFF393939))
-                                    ) {
-                                        Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(36.dp).background(Color(0xFF303030), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = Color(0xFFE50914), modifier = Modifier.size(23.dp))
-                                            }
-                                            Spacer(Modifier.width(9.dp))
-                                            Text(englishDetailLabel(viewModel.selectedResource?.name ?: subject.originalLanguage ?: subject.dubs.firstOrNull() ?: "Select audio"),
-                                                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            if (audioOptions.isNotEmpty()) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Select audio", tint = Color(0xFFBDBDBD))
-                                        }
-                                    }
-                                    DropdownMenu(expanded = audioMenu, onDismissRequest = { audioMenu = false }) {
-                                        audioOptions.forEach { option ->
-                                            DropdownMenuItem(
-                                                text = { Text(englishDetailLabel(option.name)) },
-                                                trailingIcon = {
-                                                    if (option.resourceId == viewModel.selectedResource?.resourceId)
-                                                        Icon(Icons.Filled.Check, contentDescription = "Selected")
-                                                },
-                                                onClick = {
-                                                    audioMenu = false
-                                                    viewModel.selectLanguageResource(option)
-                                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (hasAudio) {
+                                        Box(Modifier.weight(1f)) {
+                                            DetailResourceButton(
+                                                label = englishDetailLabel(viewModel.selectedResource?.name ?: subject.originalLanguage ?: subject.dubs.firstOrNull() ?: "Original Audio"),
+                                                icon = Icons.Filled.GraphicEq,
+                                                enabled = audioOptions.isNotEmpty() && !viewModel.isLoadingDetails && !viewModel.isPlaybackLoading,
+                                                onClick = { audioMenu = true }
                                             )
+                                            DropdownMenu(expanded = audioMenu, onDismissRequest = { audioMenu = false }) {
+                                                audioOptions.forEach { option ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(englishDetailLabel(option.name)) },
+                                                        trailingIcon = {
+                                                            if (option.resourceId == viewModel.selectedResource?.resourceId)
+                                                                Icon(Icons.Filled.Check, contentDescription = "Selected")
+                                                        },
+                                                        onClick = {
+                                                            audioMenu = false
+                                                            viewModel.selectLanguageResource(option)
+                                                        }
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
-                                }
-                            }
-
-
-                        }
-                    }
-                    // Cast/actors/characters shelf intentionally omitted.
-                    if (subject.isTvShow) {
-                        item(key = "episode_heading") {
-                            Row(
-                                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    DetailSectionHeading("Episodes")
-                                    if (!viewModel.isLoadingEpisodes && viewModel.episodesList.isNotEmpty())
-                                        Text("${viewModel.episodesList.size} available", color = TextSecondary, fontSize = 11.sp)
-                                }
-                                Box {
-                                    Surface(onClick = { seasonMenu = true }, enabled = viewModel.seasonsList.size > 1,
-                                        shape = RoundedCornerShape(9.dp), color = Color(0xFF1B1B1B),
-                                        border = BorderStroke(1.dp, Color(0xFF333333))) {
-                                        Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Season ${viewModel.selectedSeason}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                            if (viewModel.seasonsList.size > 1) Icon(Icons.Filled.ArrowDropDown, contentDescription = "Select season", tint = Color.White)
-                                        }
-                                    }
-                                    DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
-                                        viewModel.seasonsList.forEach { season ->
-                                            DropdownMenuItem(text = { Text("Season $season") }, trailingIcon = {
-                                                if (season == viewModel.selectedSeason) Icon(Icons.Filled.Check, contentDescription = "Selected")
-                                            }, onClick = {
-                                                seasonMenu = false
-                                                showAllEpisodes = false
-                                                if (season != viewModel.selectedSeason) viewModel.loadEpisodesForSeason(season)
-                                            })
+                                    if (subject.isTvShow) {
+                                        Box(Modifier.weight(1f)) {
+                                            DetailResourceButton(
+                                                label = "Season ${viewModel.selectedSeason}",
+                                                icon = Icons.Filled.Layers,
+                                                enabled = viewModel.seasonsList.size > 1 && !viewModel.isLoadingEpisodes,
+                                                onClick = { seasonMenu = true }
+                                            )
+                                            DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
+                                                viewModel.seasonsList.forEach { season ->
+                                                    DropdownMenuItem(
+                                                        text = { Text("Season $season") },
+                                                        trailingIcon = {
+                                                            if (season == viewModel.selectedSeason) Icon(Icons.Filled.Check, contentDescription = "Selected")
+                                                        },
+                                                        onClick = {
+                                                            seasonMenu = false
+                                                            showAllEpisodes = false
+                                                            if (season != viewModel.selectedSeason) viewModel.loadEpisodesForSeason(season)
+                                                        }
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -340,29 +323,15 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     val episodes = viewModel.episodesList.distinctBy { it.episodeId }
                     val currentIndex = episodes.indexOfFirst { it.episodeId == viewModel.currentEpisode?.episodeId }.coerceAtLeast(0)
                     val previewEpisodes = episodes.drop((currentIndex / 12) * 12).take(12)
-                    item {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(previewEpisodes, key = { it.episodeId }) { ep ->
-                                val playing = ep.episodeId == viewModel.currentEpisode?.episodeId
-                                Column(Modifier.width(156.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF141414)).clickable {
-                                    if (!playing) viewModel.selectEpisode(ep)
-                                }) {
-                                    Box(Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(8.dp))
-                                        .background(ObsidianCard).then(if (playing) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
-                                        contentAlignment = Alignment.Center) {
-                                        AsyncImage(model = ep.stillPath.ifBlank { subject.poster }, contentDescription = ep.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
-                                        Icon(if (playing && viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = "Play episode", tint = Color.White, modifier = Modifier.size(28.dp))
-                                        val progress = episodeProgress[ep.seasonNumber to ep.episodeNumber] ?: 0f
-                                        if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(3.dp).background(Color.White))
-                                    }
-                                    Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("S${ep.seasonNumber} E${ep.episodeNumber}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                        IconButton(onClick = {
-                                            openDownloadSheet(ep)
-                                        }, enabled = !isPreparingDownload, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF292929))) {
-                                            Icon(Icons.Filled.Download, contentDescription = "Download episode", tint = Color.White, modifier = Modifier.size(18.dp))
-                                        }
+                    item(key = "episode_preview") {
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                            val tileWidth = ((maxWidth - 40.dp) / 6).coerceAtLeast(36.dp)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(previewEpisodes, key = { it.episodeId }) { ep ->
+                                    val playing = ep.episodeId == viewModel.currentEpisode?.episodeId
+                                    val progress = episodeProgress[ep.seasonNumber to ep.episodeNumber] ?: 0f
+                                    DetailEpisodeTile(ep.episodeNumber, playing, progress, Modifier.width(tileWidth)) {
+                                        if (!playing) viewModel.selectEpisode(ep)
                                     }
                                 }
                             }
@@ -395,13 +364,10 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     row.forEach { ep ->
                                         val playing = ep.episodeId == viewModel.currentEpisode?.episodeId
-                                        Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(8.dp))
-                                            .background(if (playing) Color.White else ObsidianCard).clickable {
-                                                { if (!playing) viewModel.selectEpisode(ep); showAllEpisodes = false }
-                                            }, contentAlignment = Alignment.Center) {
-                                            Text(ep.episodeNumber.toString(), color = if (playing) Color.Black else Color.White)
-                                            val progress = episodeProgress[ep.seasonNumber to ep.episodeNumber] ?: 0f
-                                            if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(2.dp).background(if (playing) Color.Black else Color.White))
+                                        DetailEpisodeTile(ep.episodeNumber, playing,
+                                            episodeProgress[ep.seasonNumber to ep.episodeNumber] ?: 0f, Modifier.weight(1f)) {
+                                            if (!playing) viewModel.selectEpisode(ep)
+                                            showAllEpisodes = false
                                         }
                                     }
                                     repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -468,17 +434,47 @@ fun DetailScreen(viewModel: MovieViewModel) {
 }
 
 @Composable
+private fun DetailResourceButton(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(50.dp),
+        shape = RoundedCornerShape(13.dp), color = Color(0xFF191919),
+        border = BorderStroke(1.dp, Color(0xFF333333))) {
+        Row(Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(32.dp).background(Color(0xFF292929), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color(0xFFE50914), modifier = Modifier.size(21.dp))
+            }
+            Spacer(Modifier.width(7.dp))
+            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(Icons.Filled.KeyboardArrowDown, null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(17.dp))
+        }
+    }
+}
+
+@Composable
+private fun DetailEpisodeTile(number: Int, selected: Boolean, progress: Float, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.height(49.dp).clip(RoundedCornerShape(10.dp))
+        .background(if (selected) Color(0xFF30171A) else Color(0xFF1A1A1A))
+        .border(1.dp, if (selected) Color(0xFFE50914) else Color(0xFF303030), RoundedCornerShape(10.dp))
+        .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(number.toString().padStart(2, '0'), color = if (selected) Color.White else Color(0xFFB7B7B7),
+            fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress.coerceIn(0f, 1f))
+            .height(2.dp).background(Color(0xFFE50914)))
+    }
+}
+
+@Composable
 private fun DetailSectionHeading(label: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.width(3.dp).height(21.dp).background(Color(0xFFE50914), RoundedCornerShape(3.dp)))
-        Text(label, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 private fun DetailActionButton(label: String, icon: ImageVector, modifier: Modifier = Modifier,
     enabled: Boolean = true, loading: Boolean = false, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = modifier.height(48.dp),
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier.height(46.dp),
         shape = RoundedCornerShape(15.dp), color = Color(0xFF181818), border = BorderStroke(1.dp, Color(0xFF393939))) {
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
