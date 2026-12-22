@@ -2098,6 +2098,8 @@ fun PlayerScreen(
                     } else {
                         // Portrait Mode Controller
                         Box(modifier = Modifier.fillMaxSize()) {
+                            // Details uses a compact inline player; all advanced controls remain in fullscreen.
+                            if (detailContent == null || viewModel.activeW2GRoom != null) {
                             // Top Bar: Back button on the left, Settings gear on the right
                             Row(
                                 modifier = Modifier
@@ -2236,6 +2238,8 @@ fun PlayerScreen(
                                         }
                                     }
                                 }
+                            }
+
                             }
 
                             // Center Buffering Spinner (if loading)
