@@ -86,6 +86,8 @@ private class AutoPlaybackState {
     var bitrate = 0L
     var sampleCount = 0L
     var lastDowngrade = 0L
+    var firstPlayingAt = 0L
+    var earlyUpgradeUsed = false
     var visitedQualityUrls = mutableSetOf<String>()
 }
 
@@ -94,7 +96,8 @@ private class AutoPlaybackState {
 @Composable
 internal fun CineflixAdaptivePlayback(
     player: ExoPlayer, meter: DefaultBandwidthMeter, viewModel: MovieViewModel,
-    subjectId: String, episodeId: String?, resourceId: String?, deviceCap: Int, enabled: Boolean
+    subjectId: String, episodeId: String?, resourceId: String?, deviceCap: Int, enabled: Boolean,
+    onQualitySwitch: (StreamItem, StreamItem) -> Unit = { _, _ -> }
 ) {
     val state = remember(player, subjectId, episodeId, resourceId) { AutoPlaybackState() }
     DisposableEffect(meter, state) {
@@ -109,7 +112,13 @@ internal fun CineflixAdaptivePlayback(
         onDispose { meter.removeEventListener(listener) }
     }
     val current = viewModel.selectedStream
-    val streams = viewModel.playInfo?.streamList.orEmpty()
+    val info = viewModel.playInfo
+    val actual = cineflixRealSources(info?.sourceList.orEmpty())
+    // Never treat several labels for one adaptive manifest as different fixed URLs.
+    val streams = if (actual.isNotEmpty()) actual else info?.streamList.orEmpty()
+        .filter { validPlaybackStream(it) }.groupBy { it.url }.values
+        .filter { group -> group.map { playbackHeight(it.quality) }.distinct().size == 1 }
+        .map { it.first() }
     LaunchedEffect(player, state, current, streams, enabled, deviceCap) {
         if (enabled && current != null && playbackHeight(current.quality) != null && streams.any { it.url != current.url && playbackHeight(it.quality) != null }) {
             var bufferingSince = 0L
@@ -117,7 +126,7 @@ internal fun CineflixAdaptivePlayback(
             var lastCount = state.sampleCount
             state.visitedQualityUrls.add(current.url)
             while (isActive) {
-                delay(2000)
+                delay(1000)
                 if (!viewModel.defaultStreamQuality.equals("Auto", true) || viewModel.isPlaybackLoading ||
                     viewModel.selectedStream != current || viewModel.selectedSubject?.id != subjectId ||
                     viewModel.currentEpisode?.episodeId != episodeId || viewModel.selectedResource?.resourceId != resourceId) break
@@ -127,6 +136,8 @@ internal fun CineflixAdaptivePlayback(
                     stableSamples = 0
                     continue
                 }
+                if (player.isPlaying && state.firstPlayingAt == 0L) state.firstPlayingAt = now
+                val earlyWindow = state.firstPlayingAt != 0L && now - state.firstPlayingAt <= 10_000L && !state.earlyUpgradeUsed
                 val bufferedMs = player.totalBufferedDuration
                 val fresh = now - state.lastSampleAt <= 12_000L && state.bitrate > 0
                 val currentHeight = playbackHeight(current.quality) ?: break
@@ -140,6 +151,16 @@ internal fun CineflixAdaptivePlayback(
                 var target: StreamItem? = null
                 if (canDown) {
                     target = nextAutoPlaybackStream(streams, current, deviceCap, if (fresh) state.bitrate else 0L, true)
+                } else if (player.isPlaying && fresh && bufferedMs >= 3_000L && earlyWindow &&
+                    now - state.firstPlayingAt >= 2_000L && state.sampleCount >= 2 && state.lastDowngrade == 0L) {
+                    // Jump directly to the highest sustainable real resolution once.
+                    val budget = (state.bitrate * 0.8).toLong()
+                    target = streams.filter { validPlaybackStream(it) && it.url != current.url }
+                        .filter { stream ->
+                            val h = playbackHeight(stream.quality) ?: 0
+                            h > currentHeight && h <= deviceCap && autoQualityRequiredBps(h) <= budget
+                        }.maxByOrNull { playbackHeight(it.quality) ?: 0 }
+                    if (target != null) state.earlyUpgradeUsed = true
                 } else if (player.isPlaying && fresh && bufferedMs >= 15_000L) {
                     if (state.sampleCount != lastCount) stableSamples++
                     if (stableSamples >= 5 && now - state.lastSwitch >= 60_000L && now - state.lastDowngrade >= 120_000L) {
@@ -155,6 +176,7 @@ internal fun CineflixAdaptivePlayback(
                     state.lastSampleAt = 0L
                     state.bitrate = 0L
                     viewModel.playbackProgressMs = player.currentPosition.coerceAtLeast(0L)
+                    onQualitySwitch(current, target)
                     viewModel.selectedStream = target
                     break
                 }

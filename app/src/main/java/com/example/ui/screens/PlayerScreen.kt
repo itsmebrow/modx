@@ -1177,7 +1177,12 @@ fun PlayerScreen(
         player = exoPlayer, meter = playbackBandwidth, viewModel = viewModel,
         subjectId = subject.id, episodeId = viewModel.currentEpisode?.episodeId,
         resourceId = viewModel.selectedResource?.resourceId,
-        deviceCap = deviceQualityCap, enabled = pinnedTestSource == null && !legacyEngine && autoQuality && !isCastConnected && !isSeeking && !viewModel.isPlaybackLoading
+        deviceCap = deviceQualityCap, enabled = pinnedTestSource == null && autoQuality && !isCastConnected && !isSeeking && !viewModel.isPlaybackLoading,
+        onQualitySwitch = { previous, target ->
+            // A successful startup URL remains eligible if a higher resolution fails.
+            smartTried.remove(previous.url)
+            smartTried.add(target.url)
+        }
     )
 
     // Dynamic subtitle track sync (including embedded HLS text tracks for MX Player)
