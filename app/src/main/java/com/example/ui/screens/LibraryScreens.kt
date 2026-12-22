@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.data.model.englishUiText
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -168,7 +170,7 @@ fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(movie.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                            Text(englishUiText(movie.name, "Title unavailable in English"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                             Text((movie.year ?: "Not available") + " • " + if (movie.isTvShow) "TV Show" else "Movie", fontSize = 13.sp, color = TextSecondary)
                         }
                         IconButton(onClick = {
@@ -282,7 +284,7 @@ fun HistoryScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                             )
                             Spacer(modifier = Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(item.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(englishUiText(item.name, "Title unavailable in English"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 if (item.isTvShow) {
                                     Text(

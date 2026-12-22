@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.data.model.englishUiText
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -938,7 +940,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = active.title,
+                                        text = englishUiText(active.title, "Download"),
                                         color = TextPrimary,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
@@ -1236,7 +1238,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = showName,
+                                            text = englishUiText(showName, "Downloaded title"),
                                             color = TextPrimary,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
@@ -1358,7 +1360,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     val epMatch = Regex("_S(\\d+)E(\\d+)").find(file.nameWithoutExtension)
                                                     val epName = if (epMatch != null) "Season ${epMatch.groupValues[1]} Episode ${epMatch.groupValues[2]}" else file.nameWithoutExtension
-                                                    Text(text = epName, color = TextPrimary, fontSize = 13.sp)
+                                                    Text(text = englishUiText(epName, "Episode"), color = TextPrimary, fontSize = 13.sp)
                                                     Text(text = formatDownloadSize(file.length()), color = TextSecondary, fontSize = 11.sp)
                                                 }
                                                 DownloadItemOptionsMenu(
@@ -1399,7 +1401,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 titleContentColor = Color.White,
                 textContentColor = TextSecondary,
                 title = { Text("Cancel download?") },
-                text = { Text(target.title) },
+                text = { Text(englishUiText(target.title, "Download")) },
                 confirmButton = {
                     TextButton(onClick = { activeDownloads.firstOrNull { it.id == target.id }?.let { viewModel.cancelAnyDownload(context, it) }; cancelTarget = null }) {
                         Text("Cancel download", color = Color.White)
@@ -1450,7 +1452,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                         fileToPlay.nameWithoutExtension.replace("_", " ")
                     }
                     Text(
-                        text = displayName,
+                        text = englishUiText(displayName, "Downloaded title"),
                         color = TextSecondary,
                         fontSize = 13.sp,
                         maxLines = 1,

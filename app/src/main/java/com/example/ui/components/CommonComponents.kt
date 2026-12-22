@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.data.model.englishUiTitle
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -265,7 +267,7 @@ fun MovieGridItem(
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = movie.name,
+            text = movie.englishUiTitle(),
             fontSize = 13.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,

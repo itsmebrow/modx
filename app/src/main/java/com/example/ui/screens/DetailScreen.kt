@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.data.model.englishUiText
+import com.example.data.model.englishUiTitle
+import com.example.data.model.englishUiDescription
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -82,8 +86,8 @@ import androidx.compose.ui.draw.rotate
 @Composable
 fun DetailScreen(viewModel: MovieViewModel) {
     val subject = viewModel.selectedSubject ?: return
-    val displayTitle = subject.englishTitle?.takeIf { it.isNotBlank() } ?: subject.name
-    val displayDescription = subject.englishDescription?.takeIf { it.isNotBlank() } ?: subject.description
+    val displayTitle = subject.englishUiTitle()
+    val displayDescription = subject.englishUiDescription()
     val displayGenres = subject.genres.map(::englishDetailLabel).distinct()
     val isFav by viewModel.isFavoriteFlow(subject.id).collectAsState(false)
     val historyEntries by viewModel.historyList.collectAsState()
@@ -394,7 +398,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 AsyncImage(model = movie.poster, contentDescription = movie.name,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxWidth().aspectRatio(0.68f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF181818)))
-                                Text(movie.englishTitle?.takeIf { it.isNotBlank() } ?: movie.name,
+                                Text(movie.englishUiTitle(),
                                     color = Color.White, fontSize = 12.sp, lineHeight = 15.sp,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(top = 6.dp))
@@ -517,5 +521,5 @@ private fun englishDetailLabel(value: String): String {
         "বিজ্ঞান কল্পকাহিনী" to "Science Fiction", "ডকুমেন্টারি" to "Documentary",
         "ইতিহাস" to "History", "যুদ্ধ" to "War", "সঙ্গীত" to "Music"
     )
-    return labels[value.trim()] ?: value
+    return labels[value.trim()] ?: englishUiText(value, "Unknown")
 }

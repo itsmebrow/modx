@@ -676,7 +676,7 @@ data class SearchSuggestionsResponse(
 
 private fun readEnglishMetadata(item: Map<*, *>, root: Map<*, *>, explicitKeys: List<String>, fields: List<String>): String? {
     fun english(value: Any?): String? = (value as? String)?.trim()?.takeIf {
-        it.isNotEmpty() && !it.equals("null", true) && it.none { ch -> ch in '\u0980'..'\u09FF' }
+        it.isNotEmpty() && !it.equals("null", true) && isLatinDisplayText(it)
     }
     for (source in listOf(item, root)) {
         explicitKeys.firstNotNullOfOrNull { english(source[it]) }?.let { return it }
@@ -759,7 +759,7 @@ internal fun englishCatalogLabel(raw: String): String {
         "যুদ্ধ", "war" -> "War"
         "ডকুমেন্টারি", "প্রামাণ্যচিত্র", "documentary" -> "Documentary"
         "সব", "সকল", "all" -> "All"
-        "বাংলা", "বাঙালি", "bengali" -> "Bengali"
+        "বাংলা", "বাঙালি", "bangla", "bengali" -> "Bengali"
         "জাপান", "japan" -> "Japan"
         "চীন", "china" -> "China"
         "কোরিয়া", "কোরিয়া", "korea" -> "Korea"

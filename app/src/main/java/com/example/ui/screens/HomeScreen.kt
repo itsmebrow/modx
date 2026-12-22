@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.data.model.englishUiText
+import com.example.data.model.englishUiTitle
+import com.example.data.model.englishUiDescription
+
 import com.example.ui.components.PosterAudioBadges
 
 import androidx.activity.compose.BackHandler
@@ -360,7 +364,7 @@ fun HomeScreen(
                                     }
                                     val progress = if (entry.totalTime > 0) (entry.seeTime.toFloat() / entry.totalTime.toFloat()).coerceIn(0f, 1f) else 0f
                                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp), color = Color.White, trackColor = Color(0xFF343434))
-                                    Text(entry.name, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+                                    Text(englishUiText(entry.name, "Title unavailable in English"), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
                                 }
                             }
                         }
@@ -629,7 +633,7 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-                                Text(cat.second, color = tint, fontSize = 12.sp, maxLines = 1)
+                                Text(englishUiText(cat.second, "Category"), color = tint, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -719,7 +723,7 @@ private fun RotatingTrendingSearchHint(trending: List<MovieSubject>, modifier: M
         animationSpec = tween(240),
         label = "Trending search hint"
     ) { title ->
-        Text(title, color = TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(englishUiText(title, "Search titles"), color = TextSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -869,7 +873,7 @@ private fun CategoryHeroCarousel(
                     Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f)
                         .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         horizontalAlignment = Alignment.Start) {
-                        Text(movie.englishTitle?.takeIf { it.isNotBlank() } ?: movie.name,
+                        Text(movie.englishUiTitle(),
                             color = Color.White, fontSize = 17.sp, lineHeight = 20.sp,
                             fontWeight = FontWeight.Bold, maxLines = 2,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Start,
@@ -1252,7 +1256,7 @@ fun AllCatalogScreen(
             }
             Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = screenTitle,
+                text = englishUiText(screenTitle, "Category"),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
@@ -1315,7 +1319,7 @@ fun AllCatalogScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = cat.name,
+                                text = englishUiText(cat.name, "Category"),
                                 color = if (isSelected) Color(0xFF10B981) else TextSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
@@ -1334,7 +1338,7 @@ fun AllCatalogScreen(
                         .padding(horizontal = 12.dp)
                 ) {
                     Text(
-                        text = activeCatName,
+                        text = englishUiText(activeCatName, "Category"),
                         color = TextPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -1408,7 +1412,7 @@ fun AllCatalogScreen(
                                         verticalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = movie.name,
+                                            text = movie.englishUiTitle(),
                                             color = TextPrimary,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.SemiBold,
@@ -1497,7 +1501,7 @@ fun AllCatalogScreen(
                                 )
                         )
                         Text(
-                            text = screenTitle,
+                            text = englishUiText(screenTitle, "Category"),
                             color = Color.White,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
@@ -1562,7 +1566,7 @@ fun AllCatalogScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = movie.name,
+                                    text = movie.englishUiTitle(),
                                     color = TextPrimary,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -1591,7 +1595,7 @@ fun AllCatalogScreen(
                             }
                             if (movie.description.isNotBlank()) {
                                 Text(
-                                    text = movie.description,
+                                    text = movie.englishUiDescription(),
                                     color = TextSecondary,
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.data.model.englishUiText
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -140,7 +142,7 @@ fun ManageCategoriesScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                     }
                                     Text(
-                                        text = genre.name,
+                                        text = englishUiText(genre.name, "Category"),
                                         color = Color.White,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium

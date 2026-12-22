@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.data.model.englishUiText
+import com.example.data.model.englishUiTitle
+import com.example.data.model.englishUiDescription
+
 import com.example.ui.components.PosterAudioBadges
 import com.example.ui.components.MovieGridItem
 
@@ -75,7 +79,7 @@ fun MovieBoxSectionRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = section.title,
+                    text = englishUiText(section.title, "Category"),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
@@ -144,7 +148,7 @@ fun MovieBoxSectionRow(
                                 )
                             }
                             Text(
-                                text = item.name,
+                                text = englishUiText(item.name, "Title"),
                                 color = Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -188,7 +192,7 @@ fun MovieBoxSectionRow(
                             )
                             if (item.name.isNotBlank()) {
                                 Text(
-                                    text = item.name,
+                                    text = englishUiText(item.name, "Title"),
                                     color = Color.White,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
@@ -236,7 +240,7 @@ fun MovieBoxSectionRow(
                                         .padding(horizontal = 8.dp, vertical = 6.dp)
                                 ) {
                                     Text(
-                                        text = item.name,
+                                        text = englishUiText(item.name, "Title"),
                                         color = Color.White,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
@@ -281,7 +285,7 @@ fun MovieBoxSectionRow(
                                     .padding(horizontal = 6.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    text = item.name.uppercase(),
+                                    text = englishUiText(item.name, "Category").uppercase(),
                                     color = Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -597,7 +601,7 @@ fun MovieBoxCollectionSheet(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                 }
                 Text(
-                    text = detail?.title ?: title,
+                    text = englishUiText(detail?.title ?: title, "Collection"),
                     color = Color.White,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -662,7 +666,7 @@ fun MovieBoxCollectionSheet(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = movie.name,
+                                            text = movie.englishUiTitle(),
                                             color = Color.White,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
@@ -679,7 +683,7 @@ fun MovieBoxCollectionSheet(
                                     if (movie.description.isNotBlank()) {
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = movie.description,
+                                            text = movie.englishUiDescription(),
                                             color = TextSecondary,
                                             fontSize = 12.sp,
                                             maxLines = 2,
@@ -767,7 +771,7 @@ fun MovieBoxStaffSheet(
                     }
                     Column(modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                         Text(
-                            text = profile?.name ?: fallbackName,
+                            text = englishUiText(profile?.name ?: fallbackName, "Cast member"),
                             color = Color.White,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold

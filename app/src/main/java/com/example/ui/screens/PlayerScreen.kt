@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.example.data.model.englishUiText
+import com.example.data.model.englishUiTitle
+import com.example.data.model.englishUiDescription
+import com.example.data.model.englishUiLanguage
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -1798,7 +1803,7 @@ fun PlayerScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Column {
                                         Text(
-                                            text = subject.englishTitle?.takeIf { it.isNotBlank() } ?: subject.name,
+                                            text = subject.englishUiTitle(),
                                             color = Color.White,
                                             fontSize = 18.sp,
                                             fontWeight = FontWeight.Bold,
@@ -2834,9 +2839,9 @@ fun PlayerScreen(
                                                 ) {
                                                     Text(
                                                         text = when (activeSheet) {
-                                                            "language" -> (item as com.example.data.model.ResourceDetector).name
+                                                            "language" -> englishUiLanguage((item as com.example.data.model.ResourceDetector).name)
                                                             "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
-                                                            "subtitle" -> if (item == "None") "Off" else item as String
+                                                            "subtitle" -> if (item == "None") "Off" else englishUiLanguage(item as String)
                                                             "quality" -> (item as CineflixQualityEntry).label
                                                             "speed" -> item as String
                                                             "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
@@ -2946,7 +2951,7 @@ fun PlayerScreen(
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = subject.name,
+                                        text = subject.englishUiTitle(),
                                         color = TextPrimary,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold
@@ -2995,7 +3000,7 @@ fun PlayerScreen(
                                     modifier = Modifier.padding(bottom = 8.dp)
                                 )
                                 Text(
-                                    text = subject.description,
+                                    text = subject.englishUiDescription(),
                                     color = TextSecondary,
                                     fontSize = 13.sp,
                                     lineHeight = 19.sp,
@@ -3251,7 +3256,7 @@ fun PlayerScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = subject.name,
+                                    text = subject.englishUiTitle(),
                                     color = TextPrimary,
                                     fontSize = 19.sp,
                                     fontWeight = FontWeight.Bold,
@@ -3937,7 +3942,7 @@ fun PlayerScreen(
                                                 color = Color.White, fontSize = 13.sp,
                                                 fontWeight = if (isCurrentEp) FontWeight.Bold else FontWeight.Medium,
                                                 modifier = Modifier.padding(top = 5.dp))
-                                            Text(ep.title, color = TextSecondary, fontSize = 11.sp,
+                                            Text(englishUiText(ep.title, "Episode ${ep.episodeNumber}"), color = TextSecondary, fontSize = 11.sp,
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
@@ -4278,7 +4283,7 @@ fun PlayerScreen(
                                                     fontWeight = FontWeight.Bold
                                                 )
                                                 Spacer(modifier = Modifier.height(2.dp))
-                                                val titleText = if (ep.title.isNotBlank()) ep.title else "Episode ${ep.episodeNumber}"
+                                                val titleText = englishUiText(ep.title, "Episode ${ep.episodeNumber}")
                                                 Text(
                                                     text = titleText,
                                                     color = Color.White,
@@ -4606,9 +4611,9 @@ fun PlayerScreen(
                                         ) {
                                             Text(
                                                 text = when (activeSheet) {
-                                                    "language" -> (item as com.example.data.model.ResourceDetector).name
+                                                    "language" -> englishUiLanguage((item as com.example.data.model.ResourceDetector).name)
                                                     "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
-                                                    "subtitle" -> if (item == "None") "Off" else item as String
+                                                    "subtitle" -> if (item == "None") "Off" else englishUiLanguage(item as String)
                                                     "quality" -> (item as CineflixQualityEntry).label
                                                     "speed" -> item as String
                                                     "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
@@ -4677,37 +4682,37 @@ fun mapLanguageCodeToName(raw: String): String {
     val code = clean.substringBefore("-").substringBefore("_").trim()
     return when (code) {
         "en", "eng", "english" -> "English"
-        "bn", "ben", "bangla", "bengali" -> "বাংলা"
-        "ar", "ara", "arabic" -> "العَرَبِيةُ"
-        "ur", "urd", "urdu" -> "اُردُو"
-        "hi", "hin", "hindi" -> "हिन्दी"
-        "pa", "pan", "punjabi" -> "ਪੰਜਾਬੀ"
-        "ta", "tam", "tamil" -> "தமிழ்"
-        "te", "tel", "telugu" -> "తెలుగు"
-        "kn", "kan", "kannada" -> "ಕನ್ನಡ"
-        "ml", "mal", "malayalam" -> "മലയാളം"
-        "gu", "guj", "gujarati" -> "ગુજરાતી"
+        "bn", "ben", "bangla", "bengali" -> "Bengali"
+        "ar", "ara", "arabic" -> "Arabic"
+        "ur", "urd", "urdu" -> "Urdu"
+        "hi", "hin", "hindi" -> "Hindi"
+        "pa", "pan", "punjabi" -> "Punjabi"
+        "ta", "tam", "tamil" -> "Tamil"
+        "te", "tel", "telugu" -> "Telugu"
+        "kn", "kan", "kannada" -> "Kannada"
+        "ml", "mal", "malayalam" -> "Malayalam"
+        "gu", "guj", "gujarati" -> "Gujarati"
         "fil", "tl", "tgl", "tagalog", "filipino" -> "Filipino"
-        "fr", "fra", "fre", "french" -> "Français"
+        "fr", "fra", "fre", "french" -> "French"
         "id", "ind", "indonesian" -> "Indonesian"
         "ms", "may", "msa", "malay" -> "Malay"
-        "pt", "por", "portuguese" -> "Português"
-        "ru", "rus", "russian" -> "Русский"
-        "th", "tha", "thai" -> "ภาษาไทย"
-        "vi", "vie", "vietnamese" -> "tiếng Việt"
-        "zh", "zho", "chi", "chinese" -> "中文"
-        "ja", "jpn", "japanese" -> "日本語"
-        "ko", "kor", "korean" -> "한국어"
-        "es", "spa", "spanish" -> "Español"
-        "de", "deu", "ger", "german" -> "Deutsch"
-        "it", "ita", "italian" -> "Italiano"
-        "tr", "tur", "turkish" -> "Türkçe"
-        "el", "ell", "greek" -> "Ελληνικά"
-        "he", "heb", "hebrew" -> "עברית"
-        "pl", "pol", "polish" -> "Polski"
-        "nl", "nld", "dut", "dutch" -> "Nederlands"
+        "pt", "por", "portuguese" -> "Portuguese"
+        "ru", "rus", "russian" -> "Russian"
+        "th", "tha", "thai" -> "Thai"
+        "vi", "vie", "vietnamese" -> "Vietnamese"
+        "zh", "zho", "chi", "chinese" -> "Chinese"
+        "ja", "jpn", "japanese" -> "Japanese"
+        "ko", "kor", "korean" -> "Korean"
+        "es", "spa", "spanish" -> "Spanish"
+        "de", "deu", "ger", "german" -> "German"
+        "it", "ita", "italian" -> "Italian"
+        "tr", "tur", "turkish" -> "Turkish"
+        "el", "ell", "greek" -> "Greek"
+        "he", "heb", "hebrew" -> "Hebrew"
+        "pl", "pol", "polish" -> "Polish"
+        "nl", "nld", "dut", "dutch" -> "Dutch"
         "in" -> "Indonesian"
-        else -> raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        else -> englishUiLanguage(raw)
     }
 }
 
@@ -4779,40 +4784,40 @@ fun detectSubtitleLanguage(
             }
         }
 
-        if (bengaliCount > 10) return "বাংলা"
-        if (punjabiCount > 10) return "ਪੰਜਾਬੀ"
-        if (devanagariCount > 10) return "हिन्दी"
-        if (tamilCount > 10) return "தமிழ்"
-        if (teluguCount > 10) return "తెలుగు"
-        if (kannadaCount > 10) return "ಕನ್ನಡ"
-        if (malayalamCount > 10) return "മലയാളം"
+        if (bengaliCount > 10) return "Bengali"
+        if (punjabiCount > 10) return "Punjabi"
+        if (devanagariCount > 10) return "Hindi"
+        if (tamilCount > 10) return "Tamil"
+        if (teluguCount > 10) return "Telugu"
+        if (kannadaCount > 10) return "Kannada"
+        if (malayalamCount > 10) return "Malayalam"
         if (arabicCount > 10) {
             val lower = text.lowercase()
-            return if (lower.contains("کو") || lower.contains("کے") || lower.contains("میں") || lower.contains("ہے")) "اُردُو" else "العَرَبِيةُ"
+            return if (lower.contains("کو") || lower.contains("کے") || lower.contains("میں") || lower.contains("ہے")) "Urdu" else "Arabic"
         }
-        if (thaiCount > 10) return "ภาษาไทย"
-        if (cyrillicCount > 10) return "Русский"
-        if (hangulCount > 10) return "한국어"
-        if (kanaCount > 10) return "日本語"
-        if (cjkCount > 10) return "中文"
-        if (greekCount > 10) return "Ελληνικά"
-        if (hebrewCount > 10) return "עברית"
+        if (thaiCount > 10) return "Thai"
+        if (cyrillicCount > 10) return "Russian"
+        if (hangulCount > 10) return "Korean"
+        if (kanaCount > 10) return "Japanese"
+        if (cjkCount > 10) return "Chinese"
+        if (greekCount > 10) return "Greek"
+        if (hebrewCount > 10) return "Hebrew"
 
         val lower = text.lowercase()
         if (Regex("[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]").containsMatchIn(lower)) {
-            return "tiếng Việt"
+            return "Vietnamese"
         }
         if (lower.contains("¿") || lower.contains("¡") || (lower.contains(" el ") && lower.contains(" que ") && lower.contains(" por "))) {
-            return "Español"
+            return "Spanish"
         }
         if (lower.contains("ç") || (lower.contains(" vous ") && lower.contains(" dans ") && lower.contains(" pour "))) {
-            return "Français"
+            return "French"
         }
         if (lower.contains("ß") || (lower.contains(" nicht ") && lower.contains(" und ") && lower.contains(" ich "))) {
-            return "Deutsch"
+            return "German"
         }
         if (lower.contains("ã") || lower.contains("õ") || (lower.contains(" você ") && lower.contains(" não "))) {
-            return "Português"
+            return "Portuguese"
         }
         if (lower.contains(" yang ") && (lower.contains(" tidak ") || lower.contains(" dengan ") || lower.contains(" mereka "))) {
             return "Indonesian"

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.data.model.englishUiText
+
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.activity.compose.BackHandler
@@ -1318,7 +1320,7 @@ fun ChannelItemCard(
 
             // Channel Name
             Text(
-                text = channel.name,
+                text = englishUiText(channel.name, "Channel"),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = TextPrimary,
@@ -1481,7 +1483,7 @@ fun SelectCountryDialog(
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Text(
-                                        text = country.name,
+                                        text = englishUiText(country.name, "Country"),
                                         fontSize = 15.sp,
                                         color = if (isSelected) CinematicRed else TextPrimary,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
@@ -2272,7 +2274,7 @@ fun UnifiedLiveTvPlayerDialog(
 
                                 Column {
                                     Text(
-                                        text = channel.name,
+                                        text = englishUiText(channel.name, "Channel"),
                                         color = Color.White,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
@@ -2566,7 +2568,7 @@ fun UnifiedLiveTvPlayerDialog(
                                                     }
                                                     Spacer(modifier = Modifier.height(4.dp))
                                                     Text(
-                                                        text = ch.name,
+                                                        text = englishUiText(ch.name, "Channel"),
                                                         fontSize = 10.sp,
                                                         color = if (isCurrent) CinematicRed else TextPrimary,
                                                         fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.data.model.englishUiText
+import com.example.data.model.englishUiTitle
+
 import com.example.ui.components.PosterAudioBadges
 import com.example.data.model.isNigeriaCatalogTitle
 import com.example.data.model.isNigeriaCatalogLabel
@@ -149,7 +152,7 @@ fun MovieGridItem(
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = movie.name,
+            text = movie.englishUiTitle(),
             fontSize = 13.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
@@ -300,7 +303,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                             else Icon(Icons.Filled.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(17.dp))
                         }
                         Spacer(Modifier.width(12.dp))
-                        Text(name, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(englishUiText(name, "Title unavailable in English"), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Icon(if (searchInput.isBlank()) Icons.Filled.TrendingUp else Icons.Filled.NorthWest, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
                     }
                 }
