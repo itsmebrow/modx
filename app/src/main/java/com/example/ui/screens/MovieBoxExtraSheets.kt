@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.PosterAudioBadges
+import com.example.ui.components.MovieGridItem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
