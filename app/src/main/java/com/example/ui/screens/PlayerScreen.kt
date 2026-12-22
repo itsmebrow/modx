@@ -366,8 +366,12 @@ fun PlayerScreen(
     var pinnedTestSource by remember(subject.id, viewModel.currentEpisode?.episodeId, viewModel.selectedResource?.resourceId) {
         mutableStateOf<StreamItem?>(null)
     }
-    val availablePlayerStreams = remember(playInfo.streamList, playInfo.sourceList, selectedStream) {
-        cineflixQualityAndSourceMenu(playInfo.streamList, playInfo.sourceList, selectedStream)
+    val smartSources = remember(playInfo.sourceList) { cineflixRealSources(playInfo.sourceList) }
+    var smartProbes by remember(subject.id, viewModel.currentEpisode?.episodeId, viewModel.selectedResource?.resourceId, smartSources) { mutableStateOf(emptyMap<String, Long>()) }
+    val smartTried = remember(subject.id, viewModel.currentEpisode?.episodeId, viewModel.selectedResource?.resourceId, smartSources) { mutableSetOf<String>() }
+    var smartRestart by remember { mutableStateOf(0) }
+    val availablePlayerStreams = remember(playInfo.streamList, playInfo.sourceList, selectedStream, smartProbes) {
+        cineflixQualityAndSourceMenu(playInfo.streamList, playInfo.sourceList, selectedStream, smartProbes)
     }
 
     // Double-tap Gesture Indicator States
@@ -731,7 +735,7 @@ fun PlayerScreen(
             exoPlayer.clearMediaItems()
         }
         if (streamUrl.isNotEmpty()) {
-            val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality, if (legacyEngine) "Legacy" else "Current", availablePlayerStreams.firstOrNull { it.sourceNumber != null && it.stream == pinnedTestSource }?.sourceNumber)
+            val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality, if (legacyEngine) "Legacy" else "Current", availablePlayerStreams.firstOrNull { it.sourceNumber != null && it.stream.url == streamUrl }?.sourceNumber)
             val defaultUa = when {
                 viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
                 viewModel.isAniFam -> "okhttp/4.12.0"
@@ -1037,8 +1041,58 @@ fun PlayerScreen(
         }
     }
 
+    val smartEnabled = autoQuality && pinnedTestSource == null && smartSources.isNotEmpty() && !isCastConnected && !viewModel.isPlaybackLoading
+    fun nextSmartSource(): StreamItem? = smartSources
+        .filter { it.url !in smartTried && it.url != viewModel.selectedStream?.url }
+        .sortedBy { smartProbes[it.url]?.takeIf { ms -> ms >= 0 } ?: Long.MAX_VALUE }
+        .firstOrNull()
+    fun switchSmartSource(target: StreamItem, position: Long) {
+        viewModel.selectedStream?.url?.let { smartTried.add(it) }
+        smartTried.add(target.url)
+        viewModel.playbackProgressMs = position.coerceAtLeast(0L)
+        playbackError = null
+        isRetryingStream = false
+        viewModel.selectedStream = target
+        mediaRebuildTick += 1
+    }
+    LaunchedEffect(subject.id, viewModel.currentEpisode?.episodeId, viewModel.selectedResource?.resourceId, smartSources, smartEnabled, smartRestart) {
+        if (!smartEnabled) return@LaunchedEffect
+        smartTried.clear()
+        smartProbes = emptyMap()
+        val original = viewModel.selectedStream
+        val probes = cineflixProbeSources(smartSources, viewModel.isCastle, viewModel.isAniFam)
+        smartProbes = probes
+        val fastest = smartSources.filter { (probes[it.url] ?: -1L) >= 0L }.minByOrNull { probes[it.url] ?: Long.MAX_VALUE }
+        // Keep a source already rendering; never interrupt healthy playback to
+        // chase a faster probe. Ignore stale results after a source selection.
+        if (fastest != null && viewModel.selectedStream == original &&
+            viewModel.defaultStreamQuality.equals("Auto", true) && pinnedTestSource == null &&
+            !isCastConnected && !firstFrameRendered && exoPlayer.playWhenReady &&
+            !exoPlayer.isPlaying && fastest.url != original?.url) {
+            switchSmartSource(fastest, exoPlayer.currentPosition)
+        }
+    }
+    LaunchedEffect(exoPlayer, streamUrl, smartEnabled, mediaRebuildTick, smartRestart) {
+        if (!smartEnabled || streamUrl.isEmpty()) return@LaunchedEffect
+        var stallStarted = 0L
+        while (isActive) {
+            delay(500)
+            if (pinnedTestSource != null || !viewModel.defaultStreamQuality.equals("Auto", true) ||
+                isCastConnected || viewModel.isPlaybackLoading || viewModel.selectedStream?.url != streamUrl) break
+            if (exoPlayer.playWhenReady && !isSeeking && exoPlayer.playbackState == androidx.media3.common.Player.STATE_BUFFERING) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (stallStarted == 0L) stallStarted = now
+                if (now - stallStarted >= 8000L) {
+                    val next = nextSmartSource() ?: break
+                    switchSmartSource(next, exoPlayer.currentPosition)
+                    break
+                }
+            } else stallStarted = 0L
+        }
+    }
+
     // Playback error listener: recover ONCE per source (signed stream URLs expire after ~10-15 min)
-    DisposableEffect(exoPlayer, streamRetryKey, pinnedTestSource) {
+    DisposableEffect(exoPlayer, streamRetryKey, pinnedTestSource, smartEnabled, smartSources, smartProbes) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 // Ignore errors for the dummy playlist transition item (placeholder media in
@@ -1055,6 +1109,13 @@ fun PlayerScreen(
                 val failedPos = exoPlayer.currentPosition.coerceAtLeast(0L)
                 viewModel.playbackProgressMs = failedPos
 
+                if (smartEnabled && pinnedTestSource == null && viewModel.defaultStreamQuality.equals("Auto", true)) {
+                    val next = nextSmartSource()
+                    if (next != null) {
+                        switchSmartSource(next, failedPos)
+                        return
+                    }
+                }
                 val retryKey = viewModel.currentEpisode?.episodeId ?: streamUrl
                 // A manually pinned test source must never silently switch to another source.
                 val allowed = pinnedTestSource == null && retryKey == streamRetryKey && streamRetryCount < 1
@@ -2810,6 +2871,7 @@ fun PlayerScreen(
                                                                     mediaRebuildTick += 1
                                                                 } else {
                                                                     pinnedTestSource = null
+                                                                    if (entry.stream.quality.equals("Auto", true)) smartRestart += 1
                                                                     cineflixChooseQuality(viewModel, exoPlayer, entry.stream)
                                                                 }
                                                             }
@@ -4580,6 +4642,7 @@ fun PlayerScreen(
                                                                     mediaRebuildTick += 1
                                                                 } else {
                                                                     pinnedTestSource = null
+                                                                    if (entry.stream.quality.equals("Auto", true)) smartRestart += 1
                                                                     cineflixChooseQuality(viewModel, exoPlayer, entry.stream)
                                                                 }
                                                     }

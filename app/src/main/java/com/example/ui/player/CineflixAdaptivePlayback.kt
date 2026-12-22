@@ -19,6 +19,7 @@ import com.example.data.model.playbackHeight
 import com.example.data.model.autoQualityRequiredBps
 import com.example.data.model.nextAutoPlaybackStream
 import com.example.ui.viewmodel.MovieViewModel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -43,11 +44,13 @@ internal data class CineflixQualityEntry(
     val sourceNumber: Int? = null
 )
 
-internal fun cineflixQualityAndSourceMenu(streams: List<StreamItem>, actualSources: List<StreamItem>, current: StreamItem?): List<CineflixQualityEntry> {
-    val regular = cineflixQualityMenu(streams, current).map { CineflixQualityEntry(it, it.quality) }
-    val real = actualSources.filter { validPlaybackStream(it) }.distinctBy { it.url to it.cookie }
+internal fun cineflixQualityAndSourceMenu(streams: List<StreamItem>, actualSources: List<StreamItem>, current: StreamItem?, probes: Map<String, Long> = emptyMap()): List<CineflixQualityEntry> {
+    val regular = cineflixQualityMenu(streams, current).map { CineflixQualityEntry(it, if (it.quality.equals("Auto", true)) "Smart Auto" else it.quality) }
+    val real = cineflixRealSources(actualSources)
     return regular + real.mapIndexed { index, stream ->
-        CineflixQualityEntry(stream, "Source ${index + 1} · ${stream.quality.ifBlank { "Original" }}", index + 1)
+        val host = android.net.Uri.parse(stream.url).host ?: "Unknown host"
+        val probe = probes[stream.url]?.let { if (it >= 0) " · ${it} ms" else " · Check failed" }.orEmpty()
+        CineflixQualityEntry(stream, "Source ${index + 1} · $host · ${stream.quality.ifBlank { "Original" }}$probe", index + 1)
     }
 }
 
@@ -159,3 +162,58 @@ internal fun CineflixAdaptivePlayback(
         }
     }
 }
+
+
+// Only actual authorized HTTP(S) sources are candidates. Probe a bounded prefix,
+// without downloading complete videos or inventing URLs. A probe is a network
+// signal, not proof that the decoder can render the media.
+internal fun cineflixRealSources(streams: List<StreamItem>): List<StreamItem> =
+    streams.filter { validPlaybackStream(it) && android.net.Uri.parse(it.url).scheme.equals("https", true) }
+        .distinctBy { it.url }
+
+internal suspend fun cineflixProbeSources(streams: List<StreamItem>, isCastle: Boolean, isAniFam: Boolean): Map<String, Long> =
+    kotlinx.coroutines.coroutineScope {
+        streams.take(4).map { source ->
+            async(kotlinx.coroutines.Dispatchers.IO) {
+                val started = SystemClock.elapsedRealtime()
+                val ua = when {
+                    isCastle || source.url.contains("fcxmb.com") -> "okhttp/4.9.0"
+                    isAniFam -> "okhttp/4.12.0"
+                    else -> "MovieBoxPro/16.2.1 (Android 14; com.community.mbox.in)"
+                }
+                val headers = mutableMapOf<String, String>()
+                if (isAniFam || source.url.contains("dramahot.top") || source.url.contains("zokoanime")) {
+                    headers["Referer"] = "https://zokoanime.video/"
+                    headers["Origin"] = "https://zokoanime.video"
+                }
+                if (source.cookie.isNotEmpty()) {
+                    if (source.cookie.contains("Referer=") || source.cookie.contains("Origin=") || source.cookie.contains("User-Agent=")) {
+                        source.cookie.split(";").forEach { pair ->
+                            val parts = pair.split("=", limit = 2)
+                            if (parts.size == 2) headers[parts[0].trim()] = parts[1].trim()
+                        }
+                    } else headers["Cookie"] = source.cookie
+                }
+                val factory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                    .setUserAgent(headers["User-Agent"] ?: ua)
+                    .setConnectTimeoutMs(1800)
+                    .setReadTimeoutMs(1800)
+                    .setDefaultRequestProperties(headers)
+                val ds = factory.createDataSource()
+                val elapsed = try {
+                    ds.open(androidx.media3.datasource.DataSpec.Builder()
+                        .setUri(android.net.Uri.parse(source.url)).setLength(8192L).build())
+                    val bytes = ByteArray(8192)
+                    val n = ds.read(bytes, 0, bytes.size)
+                    if (n > 0) SystemClock.elapsedRealtime() - started else -1L
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    -1L
+                } finally {
+                    runCatching { ds.close() }
+                }
+                source.url to elapsed
+            }
+        }.map { it.await() }.toMap()
+    }
