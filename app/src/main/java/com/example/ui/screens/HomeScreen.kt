@@ -78,6 +78,8 @@ import com.example.data.network.TmdbOttService
 import com.example.data.model.CategorySection
 import com.example.data.model.MovieSubject
 import com.example.data.model.isNigeriaCatalogTitle
+import com.example.data.model.isAudioLanguageCategory
+import com.example.data.model.matchesAudioLanguageCategory
 import com.example.data.model.isNigeriaCatalogLabel
 import com.example.data.model.RankingCategory
 import com.example.ui.components.DashboardShimmerScreen
@@ -112,8 +114,16 @@ fun HomeScreen(
     var showNotifications by remember { mutableStateOf(false) }
     val rawCategoryMovies by viewModel.categoryMovies.collectAsState()
     val rawCategorySections by viewModel.categorySections.collectAsState()
-    val categoryMovies = remember(rawCategoryMovies) { rawCategoryMovies.filterNot { it.isNigeriaCatalogTitle() } }
-    val categorySections = remember(rawCategorySections) { rawCategorySections.filterNot { isNigeriaCatalogLabel(it.title) }.map { it.copy(items = it.items.filterNot { movie -> movie.isNigeriaCatalogTitle() }) }.filter { it.items.isNotEmpty() } }
+    val languageCategory = viewModel.selectedCategoryTab
+    val strictLanguageTab = viewModel.isMovieBox && isAudioLanguageCategory(languageCategory)
+    val categoryMovies = remember(rawCategoryMovies, languageCategory, strictLanguageTab) {
+        rawCategoryMovies.filter { !it.isNigeriaCatalogTitle() && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) }
+    }
+    val categorySections = remember(rawCategorySections, languageCategory, strictLanguageTab) {
+        rawCategorySections.filterNot { isNigeriaCatalogLabel(it.title) }.map { section ->
+            section.copy(items = section.items.filter { !it.isNigeriaCatalogTitle() && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) })
+        }.filter { it.items.isNotEmpty() }
+    }
     val favorites by viewModel.favoritesList.collectAsState()
     val categories by viewModel.activeCategories.collectAsState()
     val history by viewModel.historyList.collectAsState()
@@ -149,7 +159,7 @@ fun HomeScreen(
         })
     }
     val scrollStates = rememberSaveableStateHolder()
-    val catalogMovies = remember(categoryMovies, categorySections, isHomeTab) {
+    val catalogMovies = remember(categoryMovies, categorySections, isHomeTab, strictLanguageTab) {
         val shelves = categorySections.filter { section ->
             !section.type.contains("BANNER", true) && !section.type.contains("SPOTLIGHT", true) &&
             section.cardShape.uppercase() !in setOf("CHIP", "STAR", "SQUARE", "WIDE", "TALL_CARD")
@@ -158,7 +168,8 @@ fun HomeScreen(
             .filter { it.id.isNotBlank() && it.id != "0" && it.itemType.uppercase() !in setOf("FILTER", "STAFF", "COLLECTION") }.distinctBy { it.id }
         val shelfIds = shelves.map { it.id }.toHashSet()
         // Titles already shown in native shelves need not be repeated in the grid.
-        candidates.filter { it.id !in shelfIds }
+        if (strictLanguageTab) (categoryMovies + categorySections.flatMap { it.items }).filter { it.id.isNotBlank() && it.id != "0" }.distinctBy { it.id }
+        else candidates.filter { it.id !in shelfIds }
     }
     LaunchedEffect(categories) {
         if (categories.isNotEmpty() && categories.none { it.first == viewModel.selectedCategoryTab }) {
@@ -172,8 +183,8 @@ fun HomeScreen(
     var selectedStaffItem by remember { mutableStateOf<MovieSubject?>(null) }
     var selectedOttPlatform by remember { mutableStateOf<OttPlatform?>(null) }
 
-    val validSections = remember(categorySections) {
-        categorySections.filter { sec ->
+    val validSections = remember(categorySections, strictLanguageTab) {
+        if (strictLanguageTab) emptyList() else categorySections.filter { sec ->
             sec.items.isNotEmpty() &&
             !sec.type.contains("BANNER", ignoreCase = true) &&
             !sec.title.contains("Banner", ignoreCase = true) &&
@@ -652,7 +663,7 @@ fun HomeScreen(
                             )
                         }
                     }
-                } else if (validSections.isEmpty() && bannerMovies.isEmpty()) {
+                } else if (validSections.isEmpty() && (strictLanguageTab || bannerMovies.isEmpty())) {
                     item {
                         Box(
                         modifier = Modifier
@@ -672,14 +683,14 @@ fun HomeScreen(
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = "Unable to load feed",
+                                text = if (strictLanguageTab) "No confirmed audio matches" else "Unable to load feed",
                                 color = TextPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Check network or switch provider in Settings",
+                                text = if (strictLanguageTab) "Language information is missing or no matching titles were returned." else "Check your network and retry",
                                 color = TextSecondary,
                                 fontSize = 13.sp
                             )
