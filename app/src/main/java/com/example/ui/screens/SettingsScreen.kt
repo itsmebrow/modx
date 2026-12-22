@@ -29,6 +29,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.vector.ImageVector
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.AtomicFile
+import java.io.File
+import java.security.MessageDigest
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.R
@@ -38,12 +48,13 @@ import android.widget.Toast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
+private fun CineflixAppSettings(
     viewModel: MovieViewModel,
     onNavigateToHistory: () -> Unit = {},
     onNavigateToWatchlist: () -> Unit = {},
     onNavigateToManageCategories: () -> Unit = {},
-    onNavigateToDownloads: () -> Unit = {}
+    onNavigateToDownloads: () -> Unit = {},
+    onBack: () -> Unit = {}
 ) {
     var showLoginForm by remember { mutableStateOf(false) }
     var showMxNoLoginDialog by remember { mutableStateOf(false) }
@@ -207,7 +218,11 @@ fun SettingsScreen(
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.Top
             ) {
-                Text("My Profile", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                    Text("App Settings", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(12.dp))
                 // The CineFlix account is separate from the content provider session.
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ObsidianCard)
                     .clickable { showCineflixAccount = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1599,7 +1614,7 @@ fun SettingsScreen(
                 if (showSettingsTelegramDialog) {
                     TelegramJoinDialog(
                         onDismiss = { showSettingsTelegramDialog = false },
-                        telegramUrl = "https://t.me/AnyFilmOfficial"
+                        telegramUrl = "https://t.me/cineflixhg"
                     )
                 }
 
@@ -2204,5 +2219,241 @@ fun WatchTogetherHubDialog(
                 }
             }
         }
+    }
+}
+
+
+private fun cineflixProfileKey(uid: String?): String =
+    MessageDigest.getInstance("SHA-256").digest((uid?.let { "account:" + it } ?: "guest").toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+private fun cineflixPhotoFile(context: android.content.Context, key: String): AtomicFile =
+    AtomicFile(File(context.noBackupFilesDir, "profile_photo_$key.jpg"))
+
+private fun saveCineflixPhoto(context: android.content.Context, uri: android.net.Uri, key: String) {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    require(options.outWidth > 0 && options.outHeight > 0)
+    var sample = 1
+    while (maxOf(options.outWidth, options.outHeight) / sample > 1024) sample *= 2
+    options.inJustDecodeBounds = false
+    options.inSampleSize = sample
+    val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: error("Invalid image")
+    try {
+        val side = minOf(bitmap.width, bitmap.height)
+        val square = Bitmap.createBitmap(bitmap, (bitmap.width-side)/2, (bitmap.height-side)/2, side, side)
+        val scaled = if (side > 512) Bitmap.createScaledBitmap(square, 512, 512, true) else square
+        try {
+            val file = cineflixPhotoFile(context, key)
+            val output = file.startWrite()
+            try {
+                check(scaled.compress(Bitmap.CompressFormat.JPEG, 90, output))
+                file.finishWrite(output)
+            } catch (e: Throwable) { file.failWrite(output); throw e }
+        } finally {
+            if (scaled !== square) scaled.recycle()
+            if (square !== bitmap) square.recycle()
+        }
+    } finally { bitmap.recycle() }
+}
+
+@Composable
+private fun CineflixProfileRow(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF252525)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = Color(0xFFAAAAAA), fontSize = 12.sp)
+        }
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF777777), modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun CineflixProfileGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFAAAAAA), modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 7.dp))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF151515))
+        .border(1.dp, Color(0xFF282828), RoundedCornerShape(17.dp)), content = content)
+}
+
+@Composable
+fun SettingsScreen(
+    viewModel: MovieViewModel,
+    onNavigateToHistory: () -> Unit = {},
+    onNavigateToWatchlist: () -> Unit = {},
+    onNavigateToManageCategories: () -> Unit = {},
+    onNavigateToDownloads: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val account = rememberCineflixUser()
+    val history by viewModel.historyList.collectAsState()
+    val favorites by viewModel.favoritesList.collectAsState()
+    val prefs = remember { context.getSharedPreferences("cineflix_profile", android.content.Context.MODE_PRIVATE) }
+    var localName by remember { mutableStateOf(prefs.getString("name", "CineFlix User").orEmpty().ifBlank { "CineFlix User" }) }
+    val name = account?.displayName?.takeIf { it.isNotBlank() } ?: account?.email?.substringBefore("@") ?: localName
+    val key = remember(account?.uid) { cineflixProfileKey(account?.uid) }
+    var photoVersion by remember(key) { mutableIntStateOf(0) }
+    var localPhoto by remember(key) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(key, photoVersion) {
+        localPhoto = withContext(Dispatchers.IO) {
+            try { cineflixPhotoFile(context, key).openRead().use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
+        }
+    }
+    var pendingPhotoKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var photoBusy by remember { mutableStateOf(false) }
+    var showPhoto by remember { mutableStateOf(false) }
+    var showName by remember { mutableStateOf(false) }
+    var nameInput by remember { mutableStateOf("") }
+    var showPremium by remember { mutableStateOf(false) }
+    var showAccount by rememberSaveable { mutableStateOf(false) }
+    var showAppSettings by rememberSaveable { mutableStateOf(false) }
+    var showPin by remember { mutableStateOf(false) }
+    var pinCreated by remember { mutableStateOf(com.example.util.AdultPinStore(context).hasPin) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        val target = pendingPhotoKey
+        pendingPhotoKey = null
+        if (uri != null && target != null && target == key) {
+            photoBusy = true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) { saveCineflixPhoto(context, uri, target) }
+                    photoVersion++
+                    Toast.makeText(context, "Profile picture updated", Toast.LENGTH_SHORT).show()
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { Toast.makeText(context, "Unable to open picture", Toast.LENGTH_SHORT).show() }
+                finally { photoBusy = false }
+            }
+        }
+    }
+    if (showAccount) {
+        CineflixAccountPage(firstRun = false, onClose = { showAccount = false })
+        return
+    }
+    if (showAppSettings) {
+        BackHandler { showAppSettings = false }
+        CineflixAppSettings(viewModel, onNavigateToHistory, onNavigateToWatchlist, onNavigateToManageCategories, onNavigateToDownloads, onBack = { showAppSettings = false })
+        return
+    }
+    if (showPin) AdultPinDialog(manage = true, onDismiss = { showPin = false }, onSuccess = {
+        pinCreated = true
+        viewModel.lockAdultCategory()
+        showPin = false
+    })
+    if (showPhoto) AlertDialog(
+        onDismissRequest = { showPhoto = false },
+        containerColor = Color(0xFF191919),
+        title = { Text("Profile picture", color = Color.White) },
+        text = { Text("Customize your profile on this device.", color = Color(0xFFAAAAAA)) },
+        confirmButton = { TextButton(onClick = {
+            showPhoto = false
+            pendingPhotoKey = key
+            try { picker.launch("image/*") } catch (_: Exception) { pendingPhotoKey = null; Toast.makeText(context, "Image picker unavailable", Toast.LENGTH_SHORT).show() }
+        }) { Text("Choose picture", color = Color.White) } },
+        dismissButton = {
+            if (localPhoto != null) TextButton(onClick = {
+                showPhoto = false
+                scope.launch { withContext(Dispatchers.IO) { cineflixPhotoFile(context, key).delete() }; photoVersion++ }
+            }) { Text("Remove", color = Color(0xFFAAAAAA)) }
+            else TextButton(onClick = { showPhoto = false }) { Text("Cancel", color = Color(0xFFAAAAAA)) }
+        }
+    )
+    if (showName) AlertDialog(
+        onDismissRequest = { showName = false },
+        containerColor = Color(0xFF191919),
+        title = { Text("Edit profile name", color = Color.White) },
+        text = { OutlinedTextField(nameInput, { nameInput = it.take(80) }, label = { Text("Name") }, singleLine = true) },
+        confirmButton = { TextButton(enabled = nameInput.isNotBlank(), onClick = {
+            localName = nameInput.trim()
+            prefs.edit().putString("name", localName).apply()
+            showName = false
+        }) { Text("Save", color = Color.White) } },
+        dismissButton = { TextButton(onClick = { showName = false }) { Text("Cancel", color = Color(0xFFAAAAAA)) } }
+    )
+    if (showPremium) AlertDialog(
+        onDismissRequest = { showPremium = false },
+        containerColor = Color(0xFF191919),
+        title = { Text("CineFlix Premium", color = Color.White) },
+        text = { Text("Premium is coming soon. Plans and purchases are not available yet. All current features remain free.", color = Color(0xFFCCCCCC)) },
+        confirmButton = { TextButton(onClick = { showPremium = false }) { Text("Got it", color = Color.White) } }
+    )
+    Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp)) {
+        Text("Profile", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF242424), Color(0xFF111111))))
+            .border(1.dp, Color(0xFF333333), RoundedCornerShape(22.dp)).padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF303030)).border(1.dp, Color(0xFF555555), CircleShape), contentAlignment = Alignment.Center) {
+                    if (localPhoto != null) AsyncImage(model = localPhoto, contentDescription = "Profile picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else if (account?.photoUrl != null) AsyncImage(model = account.photoUrl.toString(), contentDescription = "Profile picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Text(name.take(1).uppercase(), fontSize = 34.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.align(Alignment.BottomEnd).size(30.dp).clip(CircleShape).background(Color.White).clickable(enabled = !photoBusy) { showPhoto = true }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Edit picture", tint = Color.Black, modifier = Modifier.size(16.dp))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(name, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(account?.email ?: "Guest profile", fontSize = 13.sp, color = Color(0xFFAAAAAA), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = { showAccount = true }, shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                Text(if (account == null) "Sign in / Create account" else "Manage account")
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF191919)).border(1.dp, Color(0xFF393939), RoundedCornerShape(17.dp))
+            .clickable { showPremium = true }.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Filled.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
+            Column(Modifier.weight(1f)) {
+                Text("CineFlix Premium", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Coming soon", color = Color(0xFFAAAAAA), fontSize = 12.sp)
+            }
+            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF888888))
+        }
+        Spacer(Modifier.height(14.dp))
+        CineflixProfileGroup("Account") {
+            CineflixProfileRow(Icons.Filled.Person, "Account & security", if (account == null) "Sign in with Google or email" else "Manage your verified account") { showAccount = true }
+            if (account == null) {
+                HorizontalDivider(color = Color(0xFF282828))
+                CineflixProfileRow(Icons.Filled.Edit, "Edit profile name", "Saved on this device") { nameInput = localName; showName = true }
+            }
+            HorizontalDivider(color = Color(0xFF282828))
+            CineflixProfileRow(Icons.Filled.Lock, "18+ Content PIN", if (pinCreated) "Manage your PIN" else "Set a 4-digit PIN") { showPin = true }
+        }
+        Spacer(Modifier.height(12.dp))
+        CineflixProfileGroup("Your library") {
+            CineflixProfileRow(Icons.Filled.History, "Continue watching", "${history.distinctBy { it.subjectId }.size} in progress") { onNavigateToHistory() }
+            HorizontalDivider(color = Color(0xFF282828))
+            CineflixProfileRow(Icons.Filled.Favorite, "My List", "${favorites.size} saved titles") { onNavigateToWatchlist() }
+            HorizontalDivider(color = Color(0xFF282828))
+            CineflixProfileRow(Icons.Filled.Download, "Downloads", "Watch offline") { onNavigateToDownloads() }
+        }
+        Spacer(Modifier.height(12.dp))
+        CineflixProfileGroup("Preferences") {
+            CineflixProfileRow(Icons.Filled.Settings, "App Settings", "Playback, notifications, storage and updates") { showAppSettings = true }
+            HorizontalDivider(color = Color(0xFF282828))
+            CineflixProfileRow(Icons.Filled.List, "Manage Categories", "Customize your home feed") { onNavigateToManageCategories() }
+        }
+        Spacer(Modifier.height(12.dp))
+        CineflixProfileGroup("Community") {
+            CineflixProfileRow(Icons.Filled.Send, "Official Telegram Channel", "@cineflixhg • Releases and updates") {
+                try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/cineflixhg"))) }
+                catch (_: Exception) { Toast.makeText(context, "No app available to open channel", Toast.LENGTH_SHORT).show() }
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.cineflix_splash_mark), null, Modifier.size(23.dp))
+            Text("CineFlix", color = Color(0xFFAAAAAA), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(80.dp))
     }
 }
