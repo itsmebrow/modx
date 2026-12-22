@@ -2,6 +2,8 @@ name: Build CineFlix Signed Release
 
 on:
   workflow_dispatch:
+  push:
+    branches: [cineflix-signature-test]
 
 permissions:
   contents: read
