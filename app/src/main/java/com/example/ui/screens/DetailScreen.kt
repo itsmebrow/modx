@@ -101,8 +101,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
             autoStarted = true
             return@LaunchedEffect
         }
-        if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) return@LaunchedEffect
-        if (subject.isTvShow) {
+                if (subject.isTvShow) {
             val first = viewModel.episodesList.firstOrNull() ?: return@LaunchedEffect
             autoStarted = true
             viewModel.selectEpisode(first)
@@ -120,11 +119,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
     var seasonMenu by remember { mutableStateOf(false) }
     fun requestPlayback() {
         if (viewModel.isLoadingDetails || viewModel.isLoadingEpisodes || viewModel.isPlaybackLoading) return
-        if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) {
-            viewModel.showSupportDialog = true
-            return
-        }
-        if (subject.isTvShow) {
+                if (subject.isTvShow) {
             (viewModel.currentEpisode ?: viewModel.episodesList.firstOrNull())?.let { viewModel.selectEpisode(it) }
                 ?: viewModel.loadEpisodesForSeason(viewModel.selectedSeason)
         } else viewModel.selectMovieDirect()
@@ -157,8 +152,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
             viewModel = viewModel,
             onRequestPlay = { requestPlayback() },
             onRequestDownload = { episode ->
-                if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) viewModel.showSupportDialog = true
-                else openDownloadSheet(episode)
+                openDownloadSheet(episode)
             },
             detailContent = {
                 BackHandler(enabled = showAllEpisodes) { showAllEpisodes = false }
@@ -218,9 +212,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                     enabled = !isPreparingDownload && !viewModel.isLoadingDetails && (!subject.isTvShow || !viewModel.isLoadingEpisodes),
                                     modifier = Modifier.weight(1f).testTag("download_movie_button"),
                                     onClick = {
-                                        if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus())
-                                            viewModel.showSupportDialog = true
-                                        else openDownloadSheet(if (subject.isTvShow) viewModel.currentEpisode else null)
+                                        openDownloadSheet(if (subject.isTvShow) viewModel.currentEpisode else null)
                                     }
                                 )
                             }
@@ -257,9 +249,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                                 },
                                                 onClick = {
                                                     audioMenu = false
-                                                    if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus())
-                                                        viewModel.showSupportDialog = true
-                                                    else viewModel.selectLanguageResource(option)
+                                                    viewModel.selectLanguageResource(option)
                                                 }
                                             )
                                         }
@@ -355,8 +345,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             items(previewEpisodes, key = { it.episodeId }) { ep ->
                                 val playing = ep.episodeId == viewModel.currentEpisode?.episodeId
                                 Column(Modifier.width(156.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF141414)).clickable {
-                                    if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) viewModel.showSupportDialog = true
-                                    else if (!playing) viewModel.selectEpisode(ep)
+                                    if (!playing) viewModel.selectEpisode(ep)
                                 }) {
                                     Box(Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(8.dp))
                                         .background(ObsidianCard).then(if (playing) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
@@ -370,8 +359,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                     Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("S${ep.seasonNumber} E${ep.episodeNumber}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                         IconButton(onClick = {
-                                            if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) viewModel.showSupportDialog = true
-                                            else openDownloadSheet(ep)
+                                            openDownloadSheet(ep)
                                         }, enabled = !isPreparingDownload, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF292929))) {
                                             Icon(Icons.Filled.Download, contentDescription = "Download episode", tint = Color.White, modifier = Modifier.size(18.dp))
                                         }
@@ -409,8 +397,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                         val playing = ep.episodeId == viewModel.currentEpisode?.episodeId
                                         Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(8.dp))
                                             .background(if (playing) Color.White else ObsidianCard).clickable {
-                                                if ((viewModel.isCastle || viewModel.isAniFam) && !viewModel.refreshPremiumUnlockStatus()) viewModel.showSupportDialog = true
-                                                else { if (!playing) viewModel.selectEpisode(ep); showAllEpisodes = false }
+                                                { if (!playing) viewModel.selectEpisode(ep); showAllEpisodes = false }
                                             }, contentAlignment = Alignment.Center) {
                                             Text(ep.episodeNumber.toString(), color = if (playing) Color.Black else Color.White)
                                             val progress = episodeProgress[ep.seasonNumber to ep.episodeNumber] ?: 0f

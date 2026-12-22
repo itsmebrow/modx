@@ -60,7 +60,6 @@ import com.example.data.model.MovieSubject
 import com.example.data.model.StreamItem
 import com.example.data.model.SubtitleItem
 import com.example.ui.theme.*
-import com.example.ui.components.SupportUnlockDialog
 import com.example.ui.viewmodel.MovieViewModel
 import com.example.ui.viewmodel.ActiveDownload
 import kotlinx.coroutines.isActive
@@ -600,20 +599,10 @@ fun MainContent(viewModel: MovieViewModel) {
         }
     }
 
-    LaunchedEffect(viewModel.isMusic) {
-        if (viewModel.isMusic && activeTab == "settings") {
-            activeTab = "home"
-        }
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
-        val showMusicShell = viewModel.isMusic && activeTab != "settings" && !isForceUpdateActive
-        if (viewModel.isMusic && activeTab == "settings") {
-            BackHandler { activeTab = "home" }
-        }
         Scaffold(
             bottomBar = {
-                if (!showMusicShell && viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
+                if (viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
                     // Keep bottom chrome measurement stable; Home consumes it as scroll padding.
                     Box(Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp).clipToBounds()) {
                     AnimatedVisibility(
@@ -649,17 +638,11 @@ fun MainContent(viewModel: MovieViewModel) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(when {
-                        viewModel.isLiveTvPlaying || showMusicShell -> PaddingValues(0.dp)
+                        viewModel.isLiveTvPlaying -> PaddingValues(0.dp)
                         activeTab == "home" -> PaddingValues(top = innerPadding.calculateTopPadding())
                         else -> innerPadding
                     })
             ) {
-                if (showMusicShell) {
-                    com.example.ui.music.MusicRootShell(
-                        movieViewModel = viewModel,
-                        onOpenSettings = { activeTab = "settings" }
-                    )
-                } else {
                 when (activeTab) {
                     "home" -> HomeScreen(
                         viewModel,
@@ -691,7 +674,6 @@ fun MainContent(viewModel: MovieViewModel) {
                         onBack = { activeTab = "settings" }
                     )
                 }
-                }
             }
         }
 
@@ -718,25 +700,6 @@ fun MainContent(viewModel: MovieViewModel) {
             }
         }
 
-        // Support Unlock Dialog (for Castle & AniFam 12-hour pass)
-        if (viewModel.showSupportDialog) {
-            SupportUnlockDialog(
-                viewModel = viewModel,
-                onDismiss = {
-                    viewModel.showSupportDialog = false
-                    viewModel.pendingProviderSwitch = null
-                },
-                onUnlocked = {
-                    viewModel.showSupportDialog = false
-                    val pending = viewModel.pendingProviderSwitch
-                    if (pending != null) {
-                        viewModel.switchProvider(pending)
-                        viewModel.pendingProviderSwitch = null
-                    }
-                }
-            )
-        }
-
         // Required updates are handled at the root, including login and onboarding.
         val updateInfo = viewModel.availableUpdateInfo
         if (updateInfo != null && !updateInfo.isForceUpdate && viewModel.playInfo == null) {
@@ -747,11 +710,11 @@ fun MainContent(viewModel: MovieViewModel) {
         }
         val announcementVisible = CineflixAnnouncement(
             canShow = activeTab == "home" && updateInfo == null && viewModel.playInfo == null &&
-                viewModel.selectedSubject == null && !viewModel.isPlaybackLoading && !viewModel.showSupportDialog
+                viewModel.selectedSubject == null && !viewModel.isPlaybackLoading
         )
 
         // Telegram Channel Welcome Popup on App Open (168-hour cooldown)
-        if (showTelegramDialog && activeTab == "home" && viewModel.selectedSubject == null && !viewModel.isPlaybackLoading && !viewModel.showSupportDialog && viewModel.playInfo == null && updateInfo == null && !announcementVisible) {
+        if (showTelegramDialog && activeTab == "home" && viewModel.selectedSubject == null && !viewModel.isPlaybackLoading && viewModel.playInfo == null && updateInfo == null && !announcementVisible) {
             TelegramJoinDialog(
                 onDismiss = {
                     prefs.edit().putLong("last_telegram_prompt_timestamp", System.currentTimeMillis()).apply()

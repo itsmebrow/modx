@@ -13,7 +13,7 @@
 * **Rich Search & Filmography**: Instant search with trending keywords, category filters, actor filmographies, and multi-provider results.
 
 ### 📡 Live TV & Live Sports
-* **Live TV Channels**: High-availability HLS/DASH streaming across categories: *Sports, Movies, Entertainment, News, Kids, Music, and Documentaries*.
+* **Live TV Channels**: High-availability HLS/DASH streaming across categories: *Sports, Movies, Entertainment, News, Kids, Music channels, and Documentaries*.
 * **Live Sports Hub**: Up-to-the-minute sports match listings, event schedules, and direct low-latency live streams for football, cricket, basketball, and more.
 
 ### ⚡ Advanced Media3 Video Player

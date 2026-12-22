@@ -64,17 +64,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     var notificationsRecommendationsEnabled by mutableStateOf(prefs.notificationsRecommendationsEnabled)
         private set
 
-    // 12-Hour Premium Provider Unlock (AniFam, Castle & MX Player)
-    var remoteAdsEnabled by mutableStateOf(false)
-        private set
-
-    var isPremiumUnlocked by mutableStateOf(true)
-        private set
-
-    var lastSupportAdClickTime by mutableStateOf(0L)
-    var showSupportDialog by mutableStateOf(false)
-    var pendingProviderSwitch by mutableStateOf<String?>(null)
-
     // In-App Update State
     var availableUpdateInfo by mutableStateOf<AppUpdateInfo?>(null)
     var isCheckingUpdate by mutableStateOf(false)
@@ -97,31 +86,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         prefs.notificationsRecommendationsEnabled = enabled
         notificationsRecommendationsEnabled = enabled
     }
-
-    fun refreshPremiumUnlockStatus(): Boolean {
-        if (!remoteAdsEnabled) {
-            isPremiumUnlocked = true
-            return true
-        }
-        val status = prefs.isPremiumUnlocked()
-        isPremiumUnlocked = status
-        return status
-    }
-
-    // No inherited ad gateway. CineFlix monetization will be configured separately.
-    fun fetchRemoteAdConfig() {
-        remoteAdsEnabled = false
-        refreshPremiumUnlockStatus()
-    }
-
-    fun getRemainingUnlockTimeFormatted(): String = prefs.getRemainingUnlockTimeFormatted()
-
-    fun launchSupportAd(context: Context) {
-        lastSupportAdClickTime = 0L
-        Toast.makeText(context, "Sponsor unavailable", Toast.LENGTH_SHORT).show()
-    }
-
-    fun verifySupportAd(requiredSeconds: Int = 13): Pair<Boolean, Long> = Pair(false, 0L)
 
     fun checkLockoutStatus() {
         prefs.applyDeveloperBypass()

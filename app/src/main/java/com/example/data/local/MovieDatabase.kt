@@ -11,18 +11,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         FavoriteEntity::class,
-        HistoryEntity::class,
-        MusicPlaylistEntity::class,
-        MusicPlaylistTrackEntity::class,
-        MusicLikedTrackEntity::class,
-        MusicHistoryEntity::class
+        HistoryEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MovieDatabase : RoomDatabase() {
     abstract fun movieDao(): MovieDao
-    abstract fun musicDao(): MusicDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -78,6 +73,16 @@ abstract class MovieDatabase : RoomDatabase() {
             }
         }
 
+        // Remove retired music tables without touching movie favorites/history.
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS music_playlist_tracks")
+                db.execSQL("DROP TABLE IF EXISTS music_playlists")
+                db.execSQL("DROP TABLE IF EXISTS music_liked_tracks")
+                db.execSQL("DROP TABLE IF EXISTS music_history")
+            }
+        }
+
         @Volatile
         private var INSTANCE: MovieDatabase? = null
 
@@ -88,7 +93,7 @@ abstract class MovieDatabase : RoomDatabase() {
                     MovieDatabase::class.java,
                     "moviebox_database"
                 )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigration()
                 .build()
                 INSTANCE = instance

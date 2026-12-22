@@ -106,28 +106,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     fun setParallelDownloads(value: Int) = downloadsViewModel.setParallelDownloads(value)
     fun setConcurrentConnections(value: Int) = downloadsViewModel.setConcurrentConnections(value)
 
-    // 12-Hour Premium Provider Unlock Delegations
-    val remoteAdsEnabled: Boolean get() = settingsViewModel.remoteAdsEnabled
-    val isPremiumUnlocked: Boolean get() = settingsViewModel.isPremiumUnlocked
-
-    var lastSupportAdClickTime: Long
-        get() = settingsViewModel.lastSupportAdClickTime
-        set(value) { settingsViewModel.lastSupportAdClickTime = value }
-
-    var showSupportDialog: Boolean
-        get() = settingsViewModel.showSupportDialog
-        set(value) { settingsViewModel.showSupportDialog = value }
-
-    var pendingProviderSwitch: String?
-        get() = settingsViewModel.pendingProviderSwitch
-        set(value) { settingsViewModel.pendingProviderSwitch = value }
-
-    fun refreshPremiumUnlockStatus(): Boolean = settingsViewModel.refreshPremiumUnlockStatus()
-    private fun fetchRemoteAdConfig() = settingsViewModel.fetchRemoteAdConfig()
-    fun getRemainingUnlockTimeFormatted(): String = settingsViewModel.getRemainingUnlockTimeFormatted()
-    fun launchSupportAd(context: android.content.Context) = settingsViewModel.launchSupportAd(context)
-    fun verifySupportAd(requiredSeconds: Int = 13): Pair<Boolean, Long> = settingsViewModel.verifySupportAd(requiredSeconds)
-
     fun setDefaultStreamQualityPref(quality: String) = playerViewModel.setDefaultStreamQualityPref(quality)
     fun setDefaultDownloadQualityPref(quality: String) = downloadsViewModel.setDefaultDownloadQualityPref(quality)
     fun selectStreamByPreference(streamList: List<StreamItem>, preference: String): StreamItem? =
@@ -237,8 +215,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         PreferencesManager.PROVIDER_MOVIEBOX to 2,
         PreferencesManager.PROVIDER_CASTLE to 0,
         PreferencesManager.PROVIDER_ANIFAM to 0,
-        PreferencesManager.PROVIDER_MXPLAYER to 0,
-        PreferencesManager.PROVIDER_MUSIC to 0
+        PreferencesManager.PROVIDER_MXPLAYER to 0
     )
 
     val searchResults: StateFlow<List<MovieSubject>> get() = homeViewModel.searchResults
@@ -321,9 +298,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     val isMxPlayer: Boolean
         get() = activeProvider == PreferencesManager.PROVIDER_MXPLAYER
-
-    val isMusic: Boolean
-        get() = activeProvider == PreferencesManager.PROVIDER_MUSIC
 
     val isMovieBox: Boolean
         get() = activeProvider == PreferencesManager.PROVIDER_MOVIEBOX
@@ -578,7 +552,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         refreshWatchlist()
         scanDownloadedFiles()
         checkForUpdates(isManualCheck = false)
-        fetchRemoteAdConfig()
         scheduleBackgroundNotifications()
     }
 
@@ -649,10 +622,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
         repository.clearCaches()
         homeViewModel.clearAllFeeds()
-
-        if (provider == PreferencesManager.PROVIDER_MUSIC) {
-            return
-        }
 
         loadActiveCategories()
         val defaultTab = 0

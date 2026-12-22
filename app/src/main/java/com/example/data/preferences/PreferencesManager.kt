@@ -12,7 +12,6 @@ class PreferencesManager(context: Context) {
         const val PROVIDER_ANIFAM = "anifam"
         const val PROVIDER_CASTLE = "castle"
         const val PROVIDER_MXPLAYER = "mxplayer"
-        const val PROVIDER_MUSIC = "music"
         const val KEY_ACTIVE_PROVIDER = "active_provider"
         const val KEY_SP_CODE = "sp_code"
         const val KEY_LOCAL_ISO = "custom_local_iso"
@@ -104,9 +103,6 @@ class PreferencesManager(context: Context) {
 
     val isMxPlayer: Boolean
         get() = activeProvider == PROVIDER_MXPLAYER
-
-    val isMusic: Boolean
-        get() = activeProvider == PROVIDER_MUSIC
 
     fun getActiveCategories(provider: String = activeProvider): String? {
         val key = "active_categories_$provider"
@@ -219,29 +215,6 @@ class PreferencesManager(context: Context) {
     var nextEpisodeCustomMinutes: Int
         get() = prefs.getInt("player_next_ep_custom_minutes", 5)
         set(value) = prefs.edit().putInt("player_next_ep_custom_minutes", value).apply()
-
-    var premiumUnlockTimestamp: Long
-        get() = prefs.getLong("premium_unlock_timestamp", 0L)
-        set(value) = prefs.edit().putLong("premium_unlock_timestamp", value).apply()
-
-    fun isPremiumUnlocked(durationHours: Int = 12): Boolean {
-        val elapsed = System.currentTimeMillis() - premiumUnlockTimestamp
-        return elapsed < (durationHours * 3600 * 1000L)
-    }
-
-    fun unlockPremium() {
-        premiumUnlockTimestamp = System.currentTimeMillis()
-    }
-
-    fun getRemainingUnlockTimeFormatted(durationHours: Int = 12): String {
-        val elapsed = System.currentTimeMillis() - premiumUnlockTimestamp
-        val totalMs = durationHours * 3600 * 1000L
-        val remainingMs = totalMs - elapsed
-        if (remainingMs <= 0) return "Expired"
-        val hours = remainingMs / (3600 * 1000L)
-        val mins = (remainingMs % (3600 * 1000L)) / (60 * 1000L)
-        return if (hours > 0) "${hours}h ${mins}m left" else "${mins}m left"
-    }
 
     fun getDeletedAniFamAnimeIds(): MutableSet<String> {
         return prefs.getStringSet("anifam_deleted_history_anime_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
