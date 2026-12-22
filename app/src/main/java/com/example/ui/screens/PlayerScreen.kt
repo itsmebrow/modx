@@ -82,12 +82,12 @@ import android.widget.Toast
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import kotlin.math.roundToInt
 
 
 import com.example.ui.player.*
@@ -338,23 +338,7 @@ fun PlayerScreen(
     var currentResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var mainPlayerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
 
-    val audioManager = remember(context) {
-        context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
-    }
-    var loudnessEnhancer by remember { mutableStateOf<android.media.audiofx.LoudnessEnhancer?>(null) }
-
-    var gestureIndicatorType by remember { mutableStateOf<String?>(null) }
-    var gestureIndicatorValue by remember { mutableStateOf(0) }
-    var gestureIndicatorDismissTrigger by remember { mutableStateOf(0L) }
-    var gestureDragInitialVolume by remember { mutableStateOf(0) }
-    var gestureDragInitialBrightness by remember { mutableStateOf(0.5f) }
-
-    LaunchedEffect(gestureIndicatorDismissTrigger) {
-        if (gestureIndicatorDismissTrigger > 0L) {
-            delay(1000)
-            gestureIndicatorType = null
-        }
-    }
+    var pinchZoom by remember { mutableStateOf(1f) }
 
     val originalResources = viewModel.originalSubjectDetail?.resourceDetectors.orEmpty()
     val effectiveDetectors = remember(subject.resourceDetectors, originalResources, viewModel.selectedResource) {
@@ -574,22 +558,6 @@ fun PlayerScreen(
         }
     }
 
-    DisposableEffect(exoPlayer) {
-        try {
-            val audioSessionId = exoPlayer.audioSessionId
-            if (audioSessionId != androidx.media3.common.C.AUDIO_SESSION_ID_UNSET) {
-                val enhancer = android.media.audiofx.LoudnessEnhancer(audioSessionId)
-                enhancer.enabled = true
-                loudnessEnhancer = enhancer
-            }
-        } catch (_: Exception) {}
-        onDispose {
-            try {
-                loudnessEnhancer?.release()
-            } catch (_: Exception) {}
-            loudnessEnhancer = null
-        }
-    }
 
     // Dedicated lightweight preview player for live scrubbing thumbnail frames
     val previewPlayer = remember(context) {
@@ -1388,6 +1356,7 @@ fun PlayerScreen(
                     update = { view ->
                         mainPlayerViewRef = view
                         view.resizeMode = currentResizeMode
+                        view.videoSurfaceView?.apply { scaleX = pinchZoom; scaleY = pinchZoom }
                         val bottomSubPadDp = when {
                             isControllerVisible && isFullscreen -> 88
                             isControllerVisible -> 52
@@ -1440,82 +1409,22 @@ fun PlayerScreen(
                         .fillMaxSize()
                         .pointerInput(isScreenLocked) {
                             if (isScreenLocked) return@pointerInput
-                            val width = size.width
-                            val height = size.height
-                            detectVerticalDragGestures(
-                                onDragStart = { offset ->
-                                    val isLeft = offset.x < width * 0.5f
-                                    if (isLeft) {
-                                        // Left side: Brightness
-                                        val activity = context as? android.app.Activity
-                                        val cur = activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0f }
-                                            ?: try {
-                                                android.provider.Settings.System.getInt(
-                                                    context.contentResolver,
-                                                    android.provider.Settings.System.SCREEN_BRIGHTNESS
-                                                ) / 255f
-                                            } catch (_: Exception) { 0.5f }
-                                        gestureDragInitialBrightness = cur
-                                        gestureIndicatorType = "brightness"
-                                        gestureIndicatorValue = (cur * 100).roundToInt()
-                                    } else {
-                                        // Right side: Volume (up to 200%)
-                                        val curVol = audioManager?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 0
-                                        val maxVol = audioManager?.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) ?: 15
-                                        val currentGain: Int = try { loudnessEnhancer?.targetGain?.toInt() ?: 0 } catch (_: Exception) { 0 }
-                                        val initialPct: Int = if (currentGain > 0) {
-                                            100 + (currentGain / 10).coerceIn(1, 100)
-                                        } else if (maxVol > 0) {
-                                            ((curVol.toFloat() / maxVol.toFloat()) * 100f).roundToInt()
-                                        } else {
-                                            0
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                var wasPinching = false
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val pressed = event.changes.count { it.pressed }
+                                    if (pressed >= 2) {
+                                        wasPinching = true
+                                        val factor = event.calculateZoom()
+                                        if (factor.isFinite() && factor > 0f) {
+                                            pinchZoom = (pinchZoom * factor).coerceIn(1f, 3f)
                                         }
-                                        gestureDragInitialVolume = initialPct
-                                        gestureIndicatorType = "volume"
-                                        gestureIndicatorValue = initialPct
                                     }
-                                    gestureIndicatorDismissTrigger = System.currentTimeMillis()
-                                },
-                                onVerticalDrag = { change, dragAmount ->
-                                    change.consume()
-                                    if (gestureIndicatorType == "brightness") {
-                                        val activity = context as? android.app.Activity
-                                        val delta = -dragAmount / (height * 0.75f)
-                                        gestureDragInitialBrightness = (gestureDragInitialBrightness + delta).coerceIn(0.01f, 1.0f)
-                                        val lp = activity?.window?.attributes
-                                        if (lp != null) {
-                                            lp.screenBrightness = gestureDragInitialBrightness
-                                            activity.window.attributes = lp
-                                        }
-                                        gestureIndicatorValue = (gestureDragInitialBrightness * 100).roundToInt()
-                                    } else if (gestureIndicatorType == "volume") {
-                                        val deltaPct = (-dragAmount / (height * 0.75f)) * 200f
-                                        gestureDragInitialVolume = (gestureDragInitialVolume + deltaPct.roundToInt()).coerceIn(0, 200)
-                                        val maxVol = audioManager?.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) ?: 15
-                                        if (gestureDragInitialVolume <= 100) {
-                                            try { loudnessEnhancer?.setTargetGain(0) } catch (_: Exception) {}
-                                            val targetSysVol = ((gestureDragInitialVolume / 100f) * maxVol).roundToInt()
-                                            audioManager?.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, targetSysVol, 0)
-                                        } else {
-                                            audioManager?.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, maxVol, 0)
-                                            val boostPct = gestureDragInitialVolume - 100
-                                            val gainMb = boostPct * 10
-                                            try {
-                                                loudnessEnhancer?.setTargetGain(gainMb)
-                                                loudnessEnhancer?.enabled = true
-                                            } catch (_: Exception) {}
-                                        }
-                                        gestureIndicatorValue = gestureDragInitialVolume
-                                    }
-                                    gestureIndicatorDismissTrigger = System.currentTimeMillis()
-                                },
-                                onDragEnd = {
-                                    gestureIndicatorDismissTrigger = System.currentTimeMillis()
-                                },
-                                onDragCancel = {
-                                    gestureIndicatorDismissTrigger = System.currentTimeMillis()
-                                }
-                            )
+                                    if (wasPinching) event.changes.forEach { it.consume() }
+                                } while (event.changes.any { it.pressed })
+                            }
                         }
                         .pointerInput(isScreenLocked) {
                             if (isScreenLocked) return@pointerInput
@@ -1537,8 +1446,7 @@ fun PlayerScreen(
                                                 break
                                             }
                                             if ((change.position - down.position).getDistance() > touchSlop ||
-                                                event.changes.count { it.pressed } > 1 ||
-                                                gestureIndicatorType != null
+                                                event.changes.count { it.pressed } > 1 || event.changes.any { it.isConsumed }
                                             ) {
                                                 hasMovedOrDragged = true
                                                 break
@@ -1547,7 +1455,7 @@ fun PlayerScreen(
                                     }
                                 } catch (_: androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException) {
                                     // Long press triggered only if user held still without dragging
-                                    if (!hasMovedOrDragged && gestureIndicatorType == null && exoPlayer.isPlaying) {
+                                    if (!hasMovedOrDragged && exoPlayer.isPlaying) {
                                         isHolding = true
                                         speedBeforeLongPress = exoPlayer.playbackParameters.speed
                                         exoPlayer.setPlaybackSpeed(2.0f)
@@ -1560,7 +1468,7 @@ fun PlayerScreen(
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val change = event.changes.firstOrNull { it.id == down.id }
-                                        if (change == null || !change.pressed) {
+                                        if (change == null || !change.pressed || event.changes.count { it.pressed } > 1) {
                                             break
                                         }
                                     }
@@ -1821,14 +1729,6 @@ fun PlayerScreen(
             }
         }
 
-        // Swipe Gesture HUD Overlay (Compact top pill: Volume 0-200% & Brightness 0-100%)
-                GestureIndicatorHud(
-                    gestureIndicatorType = gestureIndicatorType,
-                    gestureIndicatorValue = gestureIndicatorValue,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 28.dp)
-                )
 
                 // Custom Compose Playback Controller Overlay
                 androidx.compose.animation.AnimatedVisibility(
@@ -1936,6 +1836,7 @@ fun PlayerScreen(
                                     }
 
                                     IconButton(onClick = {
+                                        pinchZoom = 1f
                                         currentResizeMode = when (currentResizeMode) {
                                             androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                                             androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -5068,23 +4969,7 @@ fun OfflinePlayerScreen(
     var offlineResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var offlinePlayerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
 
-    val audioManager = remember(context) {
-        context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
-    }
-    var loudnessEnhancer by remember { mutableStateOf<android.media.audiofx.LoudnessEnhancer?>(null) }
-
-    var gestureIndicatorType by remember { mutableStateOf<String?>(null) }
-    var gestureIndicatorValue by remember { mutableStateOf(0) }
-    var gestureIndicatorDismissTrigger by remember { mutableStateOf(0L) }
-    var gestureDragInitialVolume by remember { mutableStateOf(0) }
-    var gestureDragInitialBrightness by remember { mutableStateOf(0.5f) }
-
-    LaunchedEffect(gestureIndicatorDismissTrigger) {
-        if (gestureIndicatorDismissTrigger > 0L) {
-            delay(1000)
-            gestureIndicatorType = null
-        }
-    }
+    var pinchZoom by remember { mutableStateOf(1f) }
 
     val offlineConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
     val isOfflineFullscreen = offlineConfiguration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -5144,22 +5029,6 @@ fun OfflinePlayerScreen(
         }
     }
 
-    DisposableEffect(exoPlayer) {
-        try {
-            val audioSessionId = exoPlayer.audioSessionId
-            if (audioSessionId != androidx.media3.common.C.AUDIO_SESSION_ID_UNSET) {
-                val enhancer = android.media.audiofx.LoudnessEnhancer(audioSessionId)
-                enhancer.enabled = true
-                loudnessEnhancer = enhancer
-            }
-        } catch (_: Exception) {}
-        onDispose {
-            try {
-                loudnessEnhancer?.release()
-            } catch (_: Exception) {}
-            loudnessEnhancer = null
-        }
-    }
 
     fun applyOfflineSubtitleSelection(
         player: androidx.media3.exoplayer.ExoPlayer,
@@ -5330,6 +5199,10 @@ fun OfflinePlayerScreen(
                     player = exoPlayer
                 }
             },
+            update = { view ->
+                view.resizeMode = offlineResizeMode
+                view.videoSurfaceView?.apply { scaleX = pinchZoom; scaleY = pinchZoom }
+            },
             modifier = Modifier.fillMaxSize()
         )
 
@@ -5341,89 +5214,29 @@ fun OfflinePlayerScreen(
             )
         }
 
-        // Universal Gestures Layer (Vertical Drag: Left=Brightness, Right=Volume (up to 200%), Tap=Toggle UI, Double tap Left=-5s, Center=Pause/Play, Right=+10s)
+        // Universal Gestures Layer (Pinch zoom, tap controls, double-tap seek)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(isOfflineScreenLocked) {
-                    if (isOfflineScreenLocked) return@pointerInput
-                    val width = size.width
-                    val height = size.height
-                    detectVerticalDragGestures(
-                        onDragStart = { offset ->
-                            val isLeft = offset.x < width * 0.5f
-                            if (isLeft) {
-                                // Left side: Brightness
-                                val activity = context as? android.app.Activity
-                                val cur = activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0f }
-                                    ?: try {
-                                        android.provider.Settings.System.getInt(
-                                            context.contentResolver,
-                                            android.provider.Settings.System.SCREEN_BRIGHTNESS
-                                        ) / 255f
-                                    } catch (_: Exception) { 0.5f }
-                                gestureDragInitialBrightness = cur
-                                gestureIndicatorType = "brightness"
-                                gestureIndicatorValue = (cur * 100).roundToInt()
-                            } else {
-                                // Right side: Volume (up to 200%)
-                                val curVol = audioManager?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 0
-                                val maxVol = audioManager?.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) ?: 15
-                                val currentGain: Int = try { loudnessEnhancer?.targetGain?.toInt() ?: 0 } catch (_: Exception) { 0 }
-                                val initialPct: Int = if (currentGain > 0) {
-                                    100 + (currentGain / 10).coerceIn(1, 100)
-                                } else if (maxVol > 0) {
-                                    ((curVol.toFloat() / maxVol.toFloat()) * 100f).roundToInt()
-                                } else {
-                                    0
-                                }
-                                gestureDragInitialVolume = initialPct
-                                gestureIndicatorType = "volume"
-                                gestureIndicatorValue = initialPct
+                            if (isOfflineScreenLocked) return@pointerInput
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                var wasPinching = false
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val pressed = event.changes.count { it.pressed }
+                                    if (pressed >= 2) {
+                                        wasPinching = true
+                                        val factor = event.calculateZoom()
+                                        if (factor.isFinite() && factor > 0f) {
+                                            pinchZoom = (pinchZoom * factor).coerceIn(1f, 3f)
+                                        }
+                                    }
+                                    if (wasPinching) event.changes.forEach { it.consume() }
+                                } while (event.changes.any { it.pressed })
                             }
-                            gestureIndicatorDismissTrigger = System.currentTimeMillis()
-                        },
-                        onVerticalDrag = { change, dragAmount ->
-                            change.consume()
-                            if (gestureIndicatorType == "brightness") {
-                                val activity = context as? android.app.Activity
-                                val delta = -dragAmount / (height * 0.75f)
-                                gestureDragInitialBrightness = (gestureDragInitialBrightness + delta).coerceIn(0.01f, 1.0f)
-                                val lp = activity?.window?.attributes
-                                if (lp != null) {
-                                    lp.screenBrightness = gestureDragInitialBrightness
-                                    activity.window.attributes = lp
-                                }
-                                gestureIndicatorValue = (gestureDragInitialBrightness * 100).roundToInt()
-                            } else if (gestureIndicatorType == "volume") {
-                                val deltaPct = (-dragAmount / (height * 0.75f)) * 200f
-                                gestureDragInitialVolume = (gestureDragInitialVolume + deltaPct.roundToInt()).coerceIn(0, 200)
-                                val maxVol = audioManager?.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) ?: 15
-                                if (gestureDragInitialVolume <= 100) {
-                                    try { loudnessEnhancer?.setTargetGain(0) } catch (_: Exception) {}
-                                    val targetSysVol = ((gestureDragInitialVolume / 100f) * maxVol).roundToInt()
-                                    audioManager?.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, targetSysVol, 0)
-                                } else {
-                                    audioManager?.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, maxVol, 0)
-                                    val boostPct = gestureDragInitialVolume - 100
-                                    val gainMb = boostPct * 10
-                                    try {
-                                        loudnessEnhancer?.setTargetGain(gainMb)
-                                        loudnessEnhancer?.enabled = true
-                                    } catch (_: Exception) {}
-                                }
-                                gestureIndicatorValue = gestureDragInitialVolume
-                            }
-                            gestureIndicatorDismissTrigger = System.currentTimeMillis()
-                        },
-                        onDragEnd = {
-                            gestureIndicatorDismissTrigger = System.currentTimeMillis()
-                        },
-                        onDragCancel = {
-                            gestureIndicatorDismissTrigger = System.currentTimeMillis()
                         }
-                    )
-                }
                 .pointerInput(isOfflineScreenLocked) {
                     if (isOfflineScreenLocked) return@pointerInput
                     awaitEachGesture {
@@ -5443,8 +5256,7 @@ fun OfflinePlayerScreen(
                                         break
                                     }
                                     if ((change.position - down.position).getDistance() > touchSlop ||
-                                        event.changes.count { it.pressed } > 1 ||
-                                        gestureIndicatorType != null
+                                        event.changes.count { it.pressed } > 1 || event.changes.any { it.isConsumed }
                                     ) {
                                         hasMovedOrDragged = true
                                         break
@@ -5453,7 +5265,7 @@ fun OfflinePlayerScreen(
                             }
                         } catch (_: androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException) {
                             // Long press triggered only if user held still without dragging
-                            if (!hasMovedOrDragged && gestureIndicatorType == null && exoPlayer.isPlaying) {
+                            if (!hasMovedOrDragged && exoPlayer.isPlaying) {
                                 isHolding = true
                                 offlineSpeedBeforeLongPress = exoPlayer.playbackParameters.speed
                                 exoPlayer.setPlaybackSpeed(2.0f)
@@ -5466,7 +5278,7 @@ fun OfflinePlayerScreen(
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id }
-                                if (change == null || !change.pressed) {
+                                if (change == null || !change.pressed || event.changes.count { it.pressed } > 1) {
                                     break
                                 }
                             }
@@ -5642,14 +5454,6 @@ fun OfflinePlayerScreen(
             }
         }
 
-        // Swipe Gesture HUD Overlay (Compact top pill: Volume 0-200% & Brightness 0-100%)
-        GestureIndicatorHud(
-            gestureIndicatorType = gestureIndicatorType,
-            gestureIndicatorValue = gestureIndicatorValue,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 28.dp)
-        )
 
         // Custom Playback Controller Overlay (matching normal player)
         androidx.compose.animation.AnimatedVisibility(
@@ -5944,6 +5748,7 @@ fun OfflinePlayerScreen(
                                 icon = Icons.Filled.AspectRatio,
                                 label = fitText,
                                 onClick = {
+                                    pinchZoom = 1f
                                     offlineResizeMode = when (offlineResizeMode) {
                                         androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                                         androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
