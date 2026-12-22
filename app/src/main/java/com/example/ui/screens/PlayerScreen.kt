@@ -2542,326 +2542,7 @@ fun PlayerScreen(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                if (activeSheet != null) {
-                    // Player Controller Panels (Subtitles, Dubs & Resolutions)
-                    PlayerLayoutColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 6.dp, start = 8.dp, end = 8.dp)
-                            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                            .background(com.example.ui.theme.CineflixPopupSurface)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            // Header row
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        modifier = Modifier.weight(1f),
-                                    text = when (activeSheet) {
-                                        "player_settings" -> "Playback Settings"
-                                        "language" -> "Select language"
-                                        "season" -> "${viewModel.seasonsList.size} seasons"
-                                        "subtitle" -> "Select subtitle"
-                                        "quality" -> "Select quality"
-                                        "speed" -> "Playback speed"
-                                        "episodes" -> "All episodes"
-                                        else -> ""
-                                    },
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                IconButton(onClick = { activeSheet = null }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFFAAAAAA))
-                                }
-                            }
-                            
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                                color = Color.Gray.copy(alpha = 0.2f)
-                            )
-                            
-                            if (activeSheet == "player_settings") {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    // 0. Cast to TV
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFF202020))
-                                            .clickable { castButtonRef?.performClick() }
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = if (isCastConnected) Icons.Filled.CastConnected else Icons.Filled.Cast,
-                                                contentDescription = null,
-                                                tint = if (isCastConnected) Color(0xFF10B981) else Color.White,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text("Cast to TV", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text(
-                                            text = if (isCastConnected) "Connected (Playing on TV)" else "Not connected",
-                                            color = if (isCastConnected) Color(0xFF10B981) else Color(0xFFAAAAAA),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-
-                                    // 1. Audio Dub Language
-                                    val currentDub = viewModel.selectedResource?.name ?: if (viewModel.isAniFam) "Sub" else "Original"
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFF202020))
-                                            .clickable { activeSheet = "language" }
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text(if (viewModel.isAniFam) "Audio / Track" else "Audio Dub Language", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text(currentDub, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-
-                                    // 2. Subtitles
-                                    val currentSub = viewModel.selectedSubtitle?.language ?: "Off"
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFF202020))
-                                            .clickable { activeSheet = "subtitle" }
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.ClosedCaption, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text("Subtitles", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text(currentSub, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-
-                                    // 3. Playback Speed
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFF202020))
-                                            .clickable { activeSheet = "speed" }
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text("Playback Speed", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text("${selectedSpeed}x", color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-
-                                    // 4. Video Quality
-                                    val currentQuality = cineflixQualityLabel(viewModel)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFF202020))
-                                            .clickable { activeSheet = "quality" }
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Text("Video Quality", color = Color.White, fontSize = 14.sp)
-                                        }
-                                        Text(currentQuality, color = Color(0xFFD0D0D0), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-
-                                    // 5. Episodes List
-                                    if (subject.isTvShow) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(Color(0xFF202020))
-                                                .clickable { activeSheet = "episodes" }
-                                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(Icons.Filled.MenuBook, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                                Spacer(modifier = Modifier.width(16.dp))
-                                                Text("Episodes List", color = Color.White, fontSize = 14.sp)
-                                            }
-                                            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
-                                        }
-                                    }
-                                }
-                            } else {
-                                val itemsList = when (activeSheet) {
-                                    "language" -> effectiveDetectors
-                                    "season" -> viewModel.seasonsList
-                                    "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }.filter { it.isNotBlank() }.distinct()
-                                    "quality" -> availablePlayerStreams
-                                    "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
-                                    "episodes" -> viewModel.episodesList
-                                    else -> emptyList()
-                                }
-                                
-                                if (itemsList.isEmpty()) {
-                                    Text(
-                                        text = when {
-                                            viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes -> "Loading available options…"
-                                            activeSheet == "language" -> "No additional audio source is available."
-                                            activeSheet == "quality" -> "No playable quality is currently available."
-                                            activeSheet == "subtitle" -> "No external subtitles available."
-                                            activeSheet == "episodes" -> "No episodes available."
-                                            else -> "No options available."
-                                        },
-                                        color = Color(0xFFBDBDBD), fontSize = 13.sp,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
-                                    )
-                                }
-                                val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle", "quality" -> 1; else -> 2 }
-                                val chunked = itemsList.chunked(cols)
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    chunked.forEach { rowItems ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            rowItems.forEach { item ->
-                                                val isSelected = when (activeSheet) {
-                                                    "language" -> viewModel.selectedResource?.resourceId == (item as com.example.data.model.ResourceDetector).resourceId
-                                                    "season" -> viewModel.selectedSeason == item
-                                                    "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
-                                                    "quality" -> cineflixMenuSelected(viewModel, item as CineflixQualityEntry, pinnedTestSource)
-                                                    "speed" -> {
-                                                        val currentSpeed = exoPlayer.playbackParameters.speed
-                                                        val itemSpeed = when (item as String) {
-                                                            "0.5x" -> 0.5f
-                                                            "0.75x" -> 0.75f
-                                                            "1.0x (Normal)" -> 1.0f
-                                                            "1.25x" -> 1.25f
-                                                            "1.5x" -> 1.5f
-                                                            "2.0x" -> 2.0f
-                                                            else -> 1.0f
-                                                        }
-                                                        Math.abs(currentSpeed - itemSpeed) < 0.05f
-                                                    }
-                                                    "episodes" -> viewModel.currentEpisode?.episodeId == (item as com.example.data.model.Episode).episodeId
-                                                    else -> false
-                                                }
-                                                
-                                                Button(
-                                            enabled = !viewModel.isPlaybackLoading || activeSheet !in listOf("quality", "language", "episodes", "season"),
-                                                    onClick = {
-                                                        when (activeSheet) {
-                                                            "language" -> viewModel.selectLanguageResource(item as com.example.data.model.ResourceDetector)
-                                                            "season" -> viewModel.loadEpisodesForSeason(item as Int)
-                                                            "subtitle" -> {
-                                                                if (item == "None") {
-                                                                    viewModel.selectedSubtitle = null
-                                                                } else {
-                                                                    val found = playInfo.subTitleList.find { it.language == item }
-                                                                    if (found != null) viewModel.selectedSubtitle = found
-                                                                }
-                                                            }
-                                                            "quality" -> {
-                                                                val entry = item as CineflixQualityEntry
-                                                                if (entry.sourceNumber != null) {
-                                                                    pinnedTestSource = entry.stream
-                                                                    viewModel.playbackProgressMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-                                                                    // Retain native adaptive track selection for a real adaptive source.
-                                                                    viewModel.selectedStream = entry.stream
-                                                                    CineflixPlaybackDiagnostics.resetForSourceTest()
-                                                                    mediaRebuildTick += 1
-                                                                } else {
-                                                                    pinnedTestSource = null
-                                                                    if (entry.stream.quality.equals("Auto", true)) smartRestart += 1
-                                                                    cineflixChooseQuality(viewModel, exoPlayer, entry.stream)
-                                                                }
-                                                            }
-                                                            "speed" -> {
-                                                                val speedVal = when (item as String) {
-                                                                    "0.5x" -> 0.5f
-                                                                    "0.75x" -> 0.75f
-                                                                    "1.0x (Normal)" -> 1.0f
-                                                                    "1.25x" -> 1.25f
-                                                                    "1.5x" -> 1.5f
-                                                                    "2.0x" -> 2.0f
-                                                                    else -> 1.0f
-                                                                }
-                                                                selectedSpeed = speedVal
-                                                            }
-                                                            "episodes" -> {
-                                                                viewModel.selectEpisode(item as com.example.data.model.Episode)
-                                                            }
-                                                        }
-                                                        activeSheet = null
-                                                    },
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = if (isSelected) Color.White else Color(0xFF2A2A30)
-                                                    ),
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    contentPadding = PaddingValues(horizontal = if (activeSheet == "episodes") 4.dp else 14.dp),
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .height(48.dp)
-                                                ) {
-                                                    Text(
-                                                        text = when (activeSheet) {
-                                                            "language" -> englishUiLanguage((item as com.example.data.model.ResourceDetector).name)
-                                                            "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
-                                                            "subtitle" -> if (item == "None") "Off" else englishUiLanguage(item as String)
-                                                            "quality" -> (item as CineflixQualityEntry).label
-                                                            "speed" -> item as String
-                                                            "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
-                                                            else -> ""
-                                                        },
-                                                        color = if (isSelected) Color.Black else Color.White,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (isSelected && activeSheet != "episodes") Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(18.dp))
-                                }
-                                                }
-                                            }
-                                            if (rowItems.size < cols) {
-                                                Spacer(modifier = Modifier.weight((cols - rowItems.size).toFloat()))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else if (viewModel.isAniFam && viewModel.activeW2GRoom != null) {
+                if (viewModel.isAniFam && viewModel.activeW2GRoom != null) {
                     // Dedicated W2G Watch Party Screen (matches image 2)
                     W2GPartyPlayerBottomView(
                         room = viewModel.activeW2GRoom!!,
@@ -4112,30 +3793,31 @@ fun PlayerScreen(
 
 
         // Custom Slide-Up 2-Column Grid Bottom Sheet Overlay (Root Level)
-        if (activeSheet != null && isFullscreen) {
+        if (activeSheet != null && !isInPip) {
             PlayerLayoutBox(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.6f))
                     .clickable { activeSheet = null }
             ) {
-                if (activeSheet == "episodes") {
+                if (activeSheet == "episodes" && isFullscreen) {
                     // Fullscreen Right Slide-In Side Sheet (Matches Reference Image 4 & Detail Page)
                     Card(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .fillMaxWidth(0.48f).widthIn(max = 380.dp)
+                            .padding(vertical = 8.dp, horizontal = 6.dp)
+                            .widthIn(max = 380.dp).fillMaxWidth(0.48f)
+                            .wrapContentHeight()
                             .clickable(enabled = false) {},
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF121212)),
                         shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .fillMaxWidth()
                                 .statusBarsPadding()
                                 .navigationBarsPadding()
-                                .padding(16.dp)
+                                .padding(12.dp)
                         ) {
                             // Header: Icon + Episodes + Count + Close Button
                             Row(
@@ -4212,10 +3894,10 @@ fun PlayerScreen(
                             }
                             LazyColumn(
                                 state = epListState,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(1f)
+                                    .weight(1f, fill = false)
                             ) {
                                 items(viewModel.episodesList) { ep ->
                                     val isCurrent = viewModel.currentEpisode?.let { cur ->
@@ -4311,22 +3993,22 @@ fun PlayerScreen(
                 Card(
                     modifier = Modifier
                         .align(if (isPlayerSheet) Alignment.Center else Alignment.BottomCenter)
-                        .padding(if (isPlayerSheet) 24.dp else 0.dp)
-                        .widthIn(max = 480.dp).fillMaxWidth()
-                        .fillMaxHeight(if (isPlayerSheet) 0.85f else 0.6f)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .widthIn(max = 420.dp).fillMaxWidth()
+                        .wrapContentHeight()
                         .clickable(enabled = false) {}, // prevent click-through
                     colors = CardDefaults.cardColors(containerColor = com.example.ui.theme.CineflixPopupSurface),
                     border = BorderStroke(1.dp, com.example.ui.theme.CineflixPopupBorder),
-                    shape = if (isPlayerSheet) RoundedCornerShape(26.dp) else RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+                    shape = RoundedCornerShape(24.dp)
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .then(if (!isPlayerSheet) Modifier.navigationBarsPadding() else Modifier)
-                            .padding(20.dp)
+                            .padding(14.dp)
                     ) {
                         // Header row
-                        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     modifier = Modifier.weight(1f),
@@ -5801,18 +5483,20 @@ fun OfflinePlayerScreen(
                 Card(
                     modifier = Modifier
                         .align(if (isOfflineFullscreen) Alignment.Center else Alignment.BottomCenter)
-                        .padding(if (isOfflineFullscreen) 24.dp else 0.dp)
-                        .fillMaxWidth(if (isOfflineFullscreen) 0.6f else 1f)
-                        .fillMaxHeight(if (isOfflineFullscreen) 0.85f else 0.6f)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
+                        .wrapContentHeight()
                         .clickable(enabled = false) {},
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF121212)),
-                    shape = if (isOfflineFullscreen) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                    colors = CardDefaults.cardColors(containerColor = com.example.ui.theme.CineflixPopupSurface),
+                    border = BorderStroke(1.dp, com.example.ui.theme.CineflixPopupBorder),
+                    shape = RoundedCornerShape(24.dp)
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .then(if (!isOfflineFullscreen) Modifier.navigationBarsPadding() else Modifier)
-                            .padding(20.dp)
+                            .padding(14.dp)
                     ) {
                         // Header row
                         Row(
@@ -5843,7 +5527,7 @@ fun OfflinePlayerScreen(
 
                         if (activeOfflineSheet == "player_settings") {
                             Column(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 // 1. Subtitles
