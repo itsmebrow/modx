@@ -416,175 +416,9 @@ fun ForceUpdateFullScreen(
     onUpdateClick: () -> Unit,
     onGoToDownloads: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ObsidianDark)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            // Standalone App Logo sitting cleanly on dark background
-            Image(
-                painter = painterResource(id = R.drawable.cineflix_splash_mark),
-                contentDescription = "CineFlix",
-                modifier = Modifier.size(100.dp)
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "Update Required to Continue",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = "Version ${updateInfo.latestVersionName} is now available",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = CinematicRed
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "What's New in this update:",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = updateInfo.changelog.ifEmpty { "Critical improvements, stream playback fixes, and security updates." },
-                        color = Color(0xFFB0B3B8),
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            if (isDownloading) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    LinearProgressIndicator(
-                        progress = { if (progress > 0) progress / 100f else 0f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        color = CinematicRed,
-                        trackColor = Color(0xFF333338)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = if (statusText.isNotEmpty()) "Downloading: $statusText" else "Downloading update...",
-                        color = TextSecondary,
-                        fontSize = 13.sp
-                    )
-                }
-            } else {
-                Button(
-                    onClick = onUpdateClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CinematicRed)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Download,
-                        contentDescription = "Download",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Update Now",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val updateSiteContext = LocalContext.current
-                OutlinedButton(
-                    onClick = {
-                        try {
-                            val intent = android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse("https://cineflixbd.net/")
-                            ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
-                            updateSiteContext.startActivity(intent)
-                        } catch (_: Exception) {}
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFF3A3B40))
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Language,
-                        contentDescription = "Website",
-                        tint = TextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Download from Website",
-                        color = TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedButton(
-                    onClick = onGoToDownloads,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFF3A3B40))
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.DownloadDone,
-                        contentDescription = "Exit",
-                        tint = TextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Exit",
-                        color = TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
+    Box(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center) {
+        CineflixUpdatePanel(updateInfo, isDownloading, progress, statusText, onUpdateClick, onGoToDownloads)
     }
 }
 
@@ -598,179 +432,110 @@ fun AppUpdateDialog(
     onDismiss: () -> Unit
 ) {
     androidx.compose.ui.window.Dialog(
-        onDismissRequest = {
-            if (!isDownloading) onDismiss()
-        },
+        onDismissRequest = { if (!isDownloading) onDismiss() },
         properties = androidx.compose.ui.window.DialogProperties(
-            dismissOnBackPress = !isDownloading,
-            dismissOnClickOutside = !isDownloading,
-            usePlatformDefaultWidth = false
+            dismissOnBackPress = !isDownloading, dismissOnClickOutside = false, usePlatformDefaultWidth = false
         )
     ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth(0.86f)
-                .wrapContentHeight(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1F24)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 14.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 26.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // App Logo / Update Icon
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .background(Color(0xFF0EA2DE).copy(alpha = 0.15f), shape = CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.SystemUpdate,
-                        contentDescription = "Update",
-                        tint = Color(0xFF0EA2DE),
-                        modifier = Modifier.size(34.dp)
-                    )
+        Box(Modifier.fillMaxWidth(0.90f), contentAlignment = Alignment.Center) {
+            CineflixUpdatePanel(updateInfo, isDownloading, progress, statusText, onUpdateClick, onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun CineflixUpdatePanel(
+    updateInfo: com.example.ui.viewmodel.AppUpdateInfo,
+    isDownloading: Boolean,
+    progress: Int,
+    statusText: String,
+    onUpdateClick: () -> Unit,
+    onSecondary: () -> Unit
+) {
+    val context = LocalContext.current
+    val currentVersion = remember(context) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+            .getOrDefault("").ifBlank { "Installed" }
+    }
+    val directApk = remember(updateInfo.downloadUrl) { runCatching {
+        java.net.URI(updateInfo.downloadUrl).path.endsWith(".apk", ignoreCase = true)
+    }.getOrDefault(false) }
+    val shape = RoundedCornerShape(26.dp)
+    Column(Modifier.widthIn(max = 400.dp).fillMaxWidth().clip(shape).background(Color(0xFF111111))
+        .border(1.dp, Color(0xFF343434), shape).heightIn(max = 650.dp).verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(134.dp)
+            .background(Brush.verticalGradient(listOf(Color(0xFF292929), Color(0xFF111111))))
+            .drawBehind {
+                val center = Offset(size.width / 2, size.height * 0.42f)
+                for (r in listOf(44.dp, 68.dp, 92.dp, 116.dp)) drawCircle(
+                    Color.White.copy(alpha = 0.045f), r.toPx(), center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+            }, contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(72.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xFF101010))
+                    .border(1.dp, Color(0xFF484848), RoundedCornerShape(21.dp)), contentAlignment = Alignment.Center) {
+                    Image(painterResource(R.drawable.cineflix_splash_mark), contentDescription = "CineFlix", modifier = Modifier.size(58.dp))
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "New Version Available",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = "Version ${updateInfo.latestVersionName}",
-                    color = CinematicRed,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                if (updateInfo.changelog.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = updateInfo.changelog,
-                            color = Color(0xFFB0B3B8),
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                } else {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "A new update is available with improvements and fixes.",
-                        color = Color(0xFFB0B3B8),
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 18.sp
-                    )
+                Spacer(Modifier.height(9.dp))
+                Text("CINEFLIX  /  SOFTWARE UPDATE", color = Color(0xFFCCCCCC), fontSize = 10.sp,
+                    letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (updateInfo.isForceUpdate) "Update required" else "A new version is here.", color = Color.White,
+                fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Text(if (updateInfo.isForceUpdate) "Install the latest version to continue using CineFlix." else "Upgrade to the latest CineFlix experience.",
+                color = Color(0xFFAAAAAA), fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF1C1C1C)).padding(13.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("CURRENT VERSION", color = Color(0xFFAAAAAA), fontSize = 9.sp, letterSpacing = 0.6.sp)
+                    Text(currentVersion, color = Color(0xFFCCCCCC), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                if (isDownloading) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        LinearProgressIndicator(
-                            progress = { if (progress > 0) progress / 100f else 0f },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = CinematicRed,
-                            trackColor = Color(0xFF333338)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = if (statusText.isNotEmpty()) "Downloading: $statusText" else "Downloading update...",
-                            color = TextSecondary,
-                            fontSize = 12.sp
-                        )
-                    }
-                } else {
-                    Button(
-                        onClick = onUpdateClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0EA2DE))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Download,
-                            contentDescription = "Download",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Download & Install",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    val updateSiteContext = LocalContext.current
-                    OutlinedButton(
-                        onClick = {
-                            try {
-                                val intent = android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://cineflixbd.net/")
-                                ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
-                                updateSiteContext.startActivity(intent)
-                            } catch (_: Exception) {}
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF3A3B40))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Language,
-                            contentDescription = "Website",
-                            tint = Color(0xFF94A3B8),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Download from Website",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TextButton(onClick = onDismiss) {
-                        Text(
-                            text = "Later",
-                            color = Color(0xFF8E8E93),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                Icon(Icons.Filled.ArrowForward, null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("NEW VERSION", color = Color(0xFFAAAAAA), fontSize = 9.sp, letterSpacing = 0.6.sp)
+                    Text(updateInfo.latestVersionName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (updateInfo.changelog.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF1C1C1C)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("What's new", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(updateInfo.changelog, color = Color(0xFFBBBBBB), fontSize = 13.sp, lineHeight = 19.sp)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            if (isDownloading) {
+                val fraction = progress.coerceIn(0,100) / 100f
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Downloading update", color = Color.White, fontSize = 13.sp)
+                    Text(if (progress > 0) "$progress%" else statusText.ifBlank { "Connecting…" }, color = Color.White, fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                if (progress > 0) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Color.White, trackColor = Color(0xFF333333))
+                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Color.White, trackColor = Color(0xFF333333))
+            } else {
+                Button(onClick = onUpdateClick, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                    Icon(Icons.Filled.Download, null, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (directApk) "Download & install" else "View releases", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = {
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://cineflixbd.net/"))) }
+                    catch (_: Exception) { Toast.makeText(context, "Unable to open website", Toast.LENGTH_SHORT).show() }
+                }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = BorderStroke(1.dp, Color(0xFF393939))) {
+                    Text("Download from website", fontSize = 13.sp)
+                }
+                TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                    Text(if (updateInfo.isForceUpdate) "Exit" else "Later", color = Color(0xFFAAAAAA), fontSize = 13.sp)
                 }
             }
         }

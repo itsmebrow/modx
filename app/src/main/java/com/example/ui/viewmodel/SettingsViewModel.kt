@@ -303,13 +303,24 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             catch (_: Exception) { Toast.makeText(context, "Unable to open releases", Toast.LENGTH_SHORT).show() }
             return
         }
+        val existing = File(context.cacheDir, "update.apk")
         isDownloadingUpdate = true
         updateDownloadProgress = 0
         updateStatusMessage = "Connecting..."
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                if (existing.isFile && validateUpdateApk(context, existing, policy.latestVersionCode)) {
+                    withContext(Dispatchers.Main) {
+                        isDownloadingUpdate = false
+                        updateStatusMessage = "Ready to install"
+                        if (availableUpdateInfo == policy) installApk(context, existing)
+                    }
+                    return@launch
+                }
                 val client = OkHttpClient.Builder()
+                    .connectTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(45, TimeUnit.SECONDS)
                     .followRedirects(true)
                     .followSslRedirects(false)
                     .build()
@@ -321,6 +332,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
                 val response = client.newCall(request).execute()
                 if (!response.isSuccessful) {
+                    response.close()
                     withContext(Dispatchers.Main) {
                         isDownloadingUpdate = false
                         Toast.makeText(context, "Download failed: HTTP ${response.code}", Toast.LENGTH_SHORT).show()
@@ -334,8 +346,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val apkFile = File(cacheDir, "update.apk")
                 if (apkFile.exists()) apkFile.delete()
 
-                val inputStream = body.byteStream()
-                val outputStream = FileOutputStream(apkFile)
+                response.use {
+                body.byteStream().use { inputStream ->
+                FileOutputStream(apkFile).use { outputStream ->
                 val buffer = ByteArray(8 * 1024)
                 var bytesRead: Int
                 var totalBytesRead: Long = 0
@@ -344,7 +357,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     outputStream.write(buffer, 0, bytesRead)
                     totalBytesRead += bytesRead
                     if (contentLength > 0) {
-                        val progress = ((totalBytesRead * 100) / contentLength).toInt()
+                        val progress = ((totalBytesRead * 100) / contentLength).toInt().coerceIn(0,100)
                         withContext(Dispatchers.Main) {
                             updateDownloadProgress = progress
                             updateStatusMessage = "$progress%"
@@ -352,13 +365,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     }
                 }
                 outputStream.flush()
-                outputStream.close()
-                inputStream.close()
-
+                }
+                }
+                }
+                val validApk = validateUpdateApk(context, apkFile, policy.latestVersionCode)
                 withContext(Dispatchers.Main) {
                     isDownloadingUpdate = false
                     updateStatusMessage = "Ready to install"
-                    if (availableUpdateInfo?.downloadUrl == policy.downloadUrl && validateUpdateApk(context, apkFile, policy.latestVersionCode)) installApk(context, apkFile)
+                    if (availableUpdateInfo == policy && validApk) installApk(context, apkFile)
                     else { apkFile.delete(); updateStatusMessage = "Invalid update APK"; Toast.makeText(context, "Update package, version or signature does not match", Toast.LENGTH_LONG).show() }
                 }
             } catch (_: Exception) {
