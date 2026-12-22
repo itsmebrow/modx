@@ -471,32 +471,27 @@ fun PlayerScreen(
             }
         }
         
-        // Dynamic Hardware-Based Buffering (Vega-Style)
+        // Prefer a sustained time buffer without letting low-memory devices grow unbounded.
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-        val memoryInfo = android.app.ActivityManager.MemoryInfo()
-        activityManager.getMemoryInfo(memoryInfo)
-        
-        val totalRamBytes = memoryInfo.totalMem
-        val heapLimitBytes = activityManager.memoryClass * 1024L * 1024L
-        
-        val safeBufferBytes = minOf(
-            (heapLimitBytes * 0.18).toLong(),
-            (totalRamBytes / 64)
-        ).toInt()
-        val targetBufferBytes = safeBufferBytes.coerceIn(12 * 1024 * 1024, 32 * 1024 * 1024)
-        
+        val lowMemory = activityManager.isLowRamDevice || activityManager.memoryClass <= 128
+        val heapLimitBytes = activityManager.memoryClass.toLong() * 1024L * 1024L
+        val targetBufferBytes = if (lowMemory) {
+            (heapLimitBytes / 6L).coerceIn(12L * 1024L * 1024L, 20L * 1024L * 1024L).toInt()
+        } else {
+            (heapLimitBytes / 6L).coerceIn(24L * 1024L * 1024L, 48L * 1024L * 1024L).toInt()
+        }
         val allocator = androidx.media3.exoplayer.upstream.DefaultAllocator(true, androidx.media3.common.C.DEFAULT_BUFFER_SEGMENT_SIZE)
         val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
             .setAllocator(allocator)
             .setBufferDurationsMs(
-                10000,   // minBufferMs (10s minimum buffer)
-                30000,   // maxBufferMs (30s max buffer)
-                500,     // bufferForPlaybackMs (fast 0.5s start)
-                2500     // bufferForPlaybackAfterRebufferMs (2.5s smooth recovery)
+                if (lowMemory) 15000 else 25000,
+                if (lowMemory) 30000 else 50000,
+                1000,
+                if (lowMemory) 3500 else 5000
             )
-            .setTargetBufferBytes(targetBufferBytes) // Hard cap so 1080p streams never OOM
-            .setPrioritizeTimeOverSizeThresholds(false)
-            .setBackBuffer(10000, false) // Keep 10s of video only (no retained keyframes)
+            .setTargetBufferBytes(targetBufferBytes)
+            .setPrioritizeTimeOverSizeThresholds(!lowMemory)
+            .setBackBuffer(0, false)
             .build()
 
         ExoPlayer.Builder(context)
@@ -702,7 +697,7 @@ fun PlayerScreen(
     }
 
     // Update stream and subtitle configuration
-    LaunchedEffect(streamUrl, subtitleUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
+    LaunchedEffect(streamUrl, selectedCookie, subtitleUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
         previewPlayer.stop()
         previewPlayer.clearMediaItems()
         pendingPreviewSource = null
@@ -820,6 +815,7 @@ fun PlayerScreen(
             )
             val mediaSource = mediaSourceFactory.createMediaSource(mediaItemBuilder.build())
 
+            val startPos = viewModel.playbackProgressMs.coerceAtLeast(0L)
             val currentEpisode = viewModel.currentEpisode
             val episodes = viewModel.episodesList
             if (subject.isTvShow && episodes.isNotEmpty() && currentEpisode != null) {
@@ -837,16 +833,14 @@ fun PlayerScreen(
                             )
                         }
                     }
-                    exoPlayer.setMediaSources(mediaSources, currentIndex, viewModel.playbackProgressMs)
+                    exoPlayer.setMediaSources(mediaSources, currentIndex, startPos)
                 } else {
-                    exoPlayer.setMediaSource(mediaSource)
+                    exoPlayer.setMediaSource(mediaSource, startPos)
                 }
             } else {
-                exoPlayer.setMediaSource(mediaSource)
+                exoPlayer.setMediaSource(mediaSource, startPos)
             }
             exoPlayer.prepare()
-            val startPos = viewModel.playbackProgressMs.coerceAtLeast(0L)
-            exoPlayer.seekTo(startPos)
             currentProgressMs = startPos
             if (viewModel.isPlaying) {
                 exoPlayer.play()
@@ -858,7 +852,11 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(isSeeking, pendingPreviewSource) {
-        if (isSeeking && !previewPrepared) {
+        if (!isSeeking && previewPrepared) {
+            previewPlayer.stop()
+            previewPlayer.clearMediaItems()
+            previewPrepared = false
+        } else if (isSeeking && !previewPrepared) {
             val source = pendingPreviewSource ?: return@LaunchedEffect
             try {
                 previewPlayer.setMediaSource(source)
@@ -871,64 +869,8 @@ fun PlayerScreen(
         }
     }
 
-    // Background Next-Episode preload into VideoCacheManager once current episode is actively playing
-    LaunchedEffect(viewModel.currentEpisode?.episodeId, viewModel.isPlaying, viewModel.isPlaybackLoading) {
-        if (!viewModel.isPlaying || viewModel.isPlaybackLoading || !subject.isTvShow) return@LaunchedEffect
-        delay(12000L)
-        if (!exoPlayer.isPlaying || exoPlayer.playbackState != androidx.media3.common.Player.STATE_READY) return@LaunchedEffect
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            try {
-                val (nextUrl, nextCookie) = viewModel.resolveNextEpisodePreload() ?: return@withContext
-                val defaultUa = when {
-                    viewModel.isCastle || nextUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
-                    viewModel.isAniFam -> "okhttp/4.12.0"
-                    else -> "MovieBoxPro/16.2.1 (Android 14; com.community.mbox.in)"
-                }
-                val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                    .setUserAgent(defaultUa)
-                    .setConnectTimeoutMs(10000)
-                    .setReadTimeoutMs(15000)
-                    .setAllowCrossProtocolRedirects(true)
-                val headers = mutableMapOf<String, String>()
-                if (viewModel.isAniFam || nextUrl.contains("dramahot.top") || nextUrl.contains("zokoanime")) {
-                    headers["Referer"] = "https://zokoanime.video/"
-                    headers["Origin"] = "https://zokoanime.video"
-                }
-                if (nextCookie.isNotEmpty()) {
-                    if (nextCookie.contains("=") && (nextCookie.contains("Referer=") || nextCookie.contains("Origin=") || nextCookie.contains("User-Agent="))) {
-                        nextCookie.split(";").forEach { pair ->
-                            val parts = pair.split("=", limit = 2)
-                            if (parts.size == 2) headers[parts[0].trim()] = parts[1].trim()
-                        }
-                        headers["User-Agent"]?.let { httpFactory.setUserAgent(it) }
-                    } else {
-                        headers["Cookie"] = nextCookie
-                    }
-                }
-                if (headers.isNotEmpty()) httpFactory.setDefaultRequestProperties(headers)
-
-                val cacheFactory = androidx.media3.datasource.cache.CacheDataSource.Factory()
-                    .setCache(VideoCacheManager.getCache(context))
-                    .setUpstreamDataSourceFactory(httpFactory)
-                    .setCacheKeyFactory { VideoCacheManager.getCacheKey(it.uri) }
-                    .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-
-                val preloadLen = if (nextUrl.contains(".m3u8", ignoreCase = true)) 256L * 1024L else 1500L * 1024L
-                val spec = androidx.media3.datasource.DataSpec.Builder()
-                    .setUri(nextUrl)
-                    .setPosition(0L)
-                    .setLength(preloadLen)
-                    .build()
-                androidx.media3.datasource.cache.CacheWriter(
-                    cacheFactory.createDataSource(),
-                    spec,
-                    null,
-                    null
-                ).cache()
-            } catch (_: kotlinx.coroutines.CancellationException) {
-            } catch (_: Throwable) {}
-        }
-    }
+    // Foreground playback owns the network budget. Do not download next-episode
+    // bytes while the current episode is playing; normal next-episode playback is unchanged.
 
     // Play/Pause sync
     LaunchedEffect(viewModel.isPlaying) {
@@ -1063,8 +1005,7 @@ fun PlayerScreen(
 
                 android.util.Log.e(
                     "PlayerScreen",
-                    "Player error on ${failedUri ?: "unknown source"}: ${error.errorCodeName}",
-                    error
+                    "Playback error: ${error.errorCodeName}"
                 )
 
                 // Record the failing position so the rebuilt stream resumes there
@@ -1960,7 +1901,7 @@ fun PlayerScreen(
                             }
 
                             // Center Buffering Spinner
-                            if (isBuffering || viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes) {
+                            if (isBuffering || viewModel.isPlaybackLoading || (streamUrl.isEmpty() && (viewModel.isLoadingDetails || viewModel.isLoadingEpisodes))) {
                                 CircularProgressIndicator(
                                     color = Color.White,
                                     modifier = Modifier
@@ -2287,7 +2228,7 @@ fun PlayerScreen(
                             }
 
                             // Center Buffering Spinner (if loading)
-                            if (isBuffering || viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes) {
+                            if (isBuffering || viewModel.isPlaybackLoading || (streamUrl.isEmpty() && (viewModel.isLoadingDetails || viewModel.isLoadingEpisodes))) {
                                 CircularProgressIndicator(
                                     color = Color.White,
                                     modifier = Modifier
@@ -2540,7 +2481,7 @@ fun PlayerScreen(
                     )
                 }
                 // Center loading spinner when controls are hidden and stream is still fetching/buffering
-                if (!isControllerVisible && (isBuffering || viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes)) {
+                if (!isControllerVisible && (isBuffering || viewModel.isPlaybackLoading || (streamUrl.isEmpty() && (viewModel.isLoadingDetails || viewModel.isLoadingEpisodes)))) {
                     CircularProgressIndicator(
                         color = Color.White,
                         modifier = Modifier.align(Alignment.Center)

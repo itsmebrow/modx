@@ -71,7 +71,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (preference.equals("Auto", ignoreCase = true)) {
             val autoStream = candidates.find { it.quality.equals("Auto", ignoreCase = true) }
             if (autoStream != null) return autoStream
-            return selectHighestQualityStream(candidates)
+            val activity = getApplication<Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val connectivity = getApplication<Application>().getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            val constrained = activity.isLowRamDevice || activity.memoryClass <= 128 ||
+                runCatching { connectivity?.isActiveNetworkMetered == true }.getOrDefault(false)
+            return com.example.data.model.selectBalancedPlaybackStream(candidates, if (constrained) 480 else 720)
         }
         if (preference.equals("Highest", ignoreCase = true)) {
             return selectHighestQualityStream(candidates)

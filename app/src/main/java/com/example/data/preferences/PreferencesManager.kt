@@ -167,7 +167,7 @@ class PreferencesManager(context: Context) {
         set(value) = prefs.edit().putString(KEY_SESSION_ID_COOKIE, value).apply()
 
     var defaultStreamQuality: String
-        get() = prefs.getString("default_stream_quality", "1080p") ?: "1080p"
+        get() = prefs.getString("default_stream_quality", "Auto") ?: "Auto"
         set(value) = prefs.edit().putString("default_stream_quality", value).apply()
 
     var defaultDownloadQuality: String
