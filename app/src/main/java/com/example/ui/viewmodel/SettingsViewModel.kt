@@ -335,6 +335,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     response.close()
                     withContext(Dispatchers.Main) {
                         isDownloadingUpdate = false
+                        updateStatusMessage = "Download failed. Tap to retry."
                         Toast.makeText(context, "Download failed: HTTP ${response.code}", Toast.LENGTH_SHORT).show()
                     }
                     return@launch
@@ -352,21 +353,30 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val buffer = ByteArray(8 * 1024)
                 var bytesRead: Int
                 var totalBytesRead: Long = 0
-
+                var lastUiUpdate = 0L
+                fun mb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
                 while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                     outputStream.write(buffer, 0, bytesRead)
                     totalBytesRead += bytesRead
-                    if (contentLength > 0) {
-                        val progress = ((totalBytesRead * 100) / contentLength).toInt().coerceIn(0,100)
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastUiUpdate >= 200L) {
+                        lastUiUpdate = now
+                        val progress = if (contentLength > 0) ((totalBytesRead * 100) / contentLength).toInt().coerceIn(0,99) else 0
+                        val sizeText = if (contentLength > 0) mb(totalBytesRead) + " / " + mb(contentLength) else mb(totalBytesRead) + " downloaded"
                         withContext(Dispatchers.Main) {
                             updateDownloadProgress = progress
-                            updateStatusMessage = "$progress%"
+                            updateStatusMessage = sizeText
                         }
                     }
                 }
+                if (contentLength > 0 && totalBytesRead != contentLength) error("Incomplete APK")
                 outputStream.flush()
                 }
                 }
+                }
+                withContext(Dispatchers.Main) {
+                    updateDownloadProgress = 100
+                    updateStatusMessage = "Verifying APK…"
                 }
                 val validApk = validateUpdateApk(context, apkFile, policy.latestVersionCode)
                 withContext(Dispatchers.Main) {
@@ -378,6 +388,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
                     isDownloadingUpdate = false
+                    updateStatusMessage = "Download failed. Tap to retry."
                     Toast.makeText(context, "Update download failed. Check your internet connection.", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -394,8 +405,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     ).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     }
+                    updateStatusMessage = "Allow installation, then tap Install update"
                     context.startActivity(settingsIntent)
-                    Toast.makeText(context, "Please allow 'Install unknown apps' and tap Update again", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Please allow 'Install unknown apps' and tap Install update", Toast.LENGTH_LONG).show()
                     return
                 }
             }

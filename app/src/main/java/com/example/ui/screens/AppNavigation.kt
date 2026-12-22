@@ -513,18 +513,25 @@ private fun CineflixUpdatePanel(
             if (isDownloading) {
                 val fraction = progress.coerceIn(0,100) / 100f
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Downloading update", color = Color.White, fontSize = 13.sp)
-                    Text(if (progress > 0) "$progress%" else statusText.ifBlank { "Connecting…" }, color = Color.White, fontSize = 13.sp)
+                    Text(if (statusText == "Verifying APK…") "Verifying update" else "Downloading update", color = Color.White, fontSize = 13.sp)
+                    Text(if (progress > 0) "$progress%" else "", color = Color.White, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(10.dp))
                 if (progress > 0) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Color.White, trackColor = Color(0xFF333333))
                 else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Color.White, trackColor = Color(0xFF333333))
+                Spacer(Modifier.height(8.dp))
+                Text(statusText.ifBlank { "Connecting…" }, color = Color(0xFFAAAAAA), fontSize = 12.sp)
+                Text("Keep CineFlix open until the update is ready.", color = Color(0xFFAAAAAA), fontSize = 11.sp, textAlign = TextAlign.Center)
             } else {
+                if (statusText.isNotBlank()) {
+                    Text(statusText, color = Color(0xFFBBBBBB), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(8.dp))
+                }
                 Button(onClick = onUpdateClick, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                     Icon(Icons.Filled.Download, null, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (directApk) "Download & install" else "View releases", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(if (!directApk) "View releases" else if (statusText == "Ready to install" || statusText == "Allow installation, then tap Install update") "Install update" else "Download & install", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = {
@@ -534,8 +541,10 @@ private fun CineflixUpdatePanel(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = BorderStroke(1.dp, Color(0xFF393939))) {
                     Text("Download from website", fontSize = 13.sp)
                 }
-                TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-                    Text(if (updateInfo.isForceUpdate) "Exit" else "Later", color = Color(0xFFAAAAAA), fontSize = 13.sp)
+                if (!updateInfo.isForceUpdate) {
+                    TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                        Text("Later", color = Color(0xFFAAAAAA), fontSize = 13.sp)
+                    }
                 }
             }
         }
