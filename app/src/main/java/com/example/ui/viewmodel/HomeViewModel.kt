@@ -161,8 +161,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (generation != feedGeneration || provider != currentProviderKey || tab != selectedCategoryTab) return@launch
                 var addedNativeShelfContent = false
-                if (tab == 8 && provider.startsWith("moviebox_")) {
-                    // Preserve the provider's actual Anime shelf names and order on every page.
+                if (provider.startsWith("moviebox_")) {
+                    // Preserve each native tab's actual shelf names and order on every page.
                     // Do not invent thematic rows from a generic or empty response.
                     val originalShelves = _categorySections.value
                     val mergedShelves = originalShelves.toMutableList()

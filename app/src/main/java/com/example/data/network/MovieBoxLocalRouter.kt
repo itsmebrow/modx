@@ -2788,11 +2788,11 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                             var responseMap = parseJsonToMap(rawResponse)
                             var dataMap = responseMap["data"] as? Map<String, Any?>
-                            var list = (dataMap?.get("list") ?: dataMap?.get("items") ?: dataMap?.get("subjects")) as? List<Map<String, Any?>> 
+                            var list = ((dataMap?.get("sections") as? List<*>)?.takeIf { it.isNotEmpty() } ?: dataMap?.get("list") ?: dataMap?.get("items") ?: dataMap?.get("subjects")) as? List<Map<String, Any?>> 
                                 ?: responseMap["data"] as? List<Map<String, Any?>> 
                                 ?: emptyList()
 
-                            var formatted = formatTabSections(list)
+                            var formatted = formatTabSections(list, categoryId)
 
                             // If specific category is empty, try fallback regions (e.g., US, DZ) for regional catalog availability
                             if (formatted.isEmpty() && (categoryId == 8 || categoryId == 18)) {
@@ -2807,10 +2807,10 @@ class MovieBoxLocalRouter(private val context: Context) {
                                         )
                                         val altMap = parseJsonToMap(altRaw)
                                         val altData = altMap["data"] as? Map<String, Any?>
-                                        val altList = (altData?.get("list") ?: altData?.get("items") ?: altData?.get("subjects")) as? List<Map<String, Any?>>
+                                        val altList = ((altData?.get("sections") as? List<*>)?.takeIf { it.isNotEmpty() } ?: altData?.get("list") ?: altData?.get("items") ?: altData?.get("subjects")) as? List<Map<String, Any?>>
                                             ?: altMap["data"] as? List<Map<String, Any?>>
                                             ?: emptyList()
-                                        val altFormatted = formatTabSections(altList)
+                                        val altFormatted = formatTabSections(altList, categoryId)
                                         if (altFormatted.isNotEmpty()) {
                                             formatted = altFormatted
                                             break
@@ -2820,7 +2820,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                             }
 
                             // If Anime (8) or Asian (18) is still empty, fetch from ranking list or search
-                            if (formatted.isEmpty() && categoryId == 8) {
+                            if (formatted.isEmpty() && categoryId == 8 && page == "1") {
                                 Log.w("LocalMovieBoxServer", "Empty Anime feed, attempting ranking-list & keyword fallback")
                                 try {
                                     // Try ranking list for Anime
@@ -2858,7 +2858,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                                 }
                             }
 
-                            if (formatted.isEmpty() && categoryId == 18) {
+                            if (formatted.isEmpty() && categoryId == 18 && page == "1") {
                                 Log.w("LocalMovieBoxServer", "Empty Asian feed, attempting ranking-list & keyword fallback")
                                 try {
                                     val rankRaw = makeOfficialRequest("GET", "/wefeed-mobile-bff/tab/ranking-list", mapOf("tabId" to "18", "page" to page, "perPage" to "50"))
@@ -2896,7 +2896,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                             }
 
                             // If Home/Trending returns empty, fallback to tabId=1
-                            if (formatted.isEmpty() && (categoryId == 0 || categoryId == 1 || categoryId == 2)) {
+                            if (formatted.isEmpty() && page == "1" && categoryId == 0) {
                                 Log.w("LocalMovieBoxServer", "Empty list for tabId $categoryId, falling back to tabId=1")
                                 rawResponse = makeOfficialRequest(
                                     "GET",
@@ -2905,14 +2905,14 @@ class MovieBoxLocalRouter(private val context: Context) {
                                 )
                                 responseMap = parseJsonToMap(rawResponse)
                                 dataMap = responseMap["data"] as? Map<String, Any?>
-                                list = (dataMap?.get("list") ?: dataMap?.get("items") ?: dataMap?.get("subjects")) as? List<Map<String, Any?>> 
+                                list = ((dataMap?.get("sections") as? List<*>)?.takeIf { it.isNotEmpty() } ?: dataMap?.get("list") ?: dataMap?.get("items") ?: dataMap?.get("subjects")) as? List<Map<String, Any?>> 
                                     ?: responseMap["data"] as? List<Map<String, Any?>> 
                                     ?: emptyList()
-                                formatted = formatTabSections(list)
+                                formatted = formatTabSections(list, categoryId)
                             }
 
-                            // Never mix generic recommendations into a language-specific catalog.
-                            if (formatted.isEmpty() && !com.example.data.model.isAudioLanguageCategory(categoryId)) {
+                            // Generic recommendations belong to Home only, never another category or a later page.
+                            if (formatted.isEmpty() && categoryId == 0 && page == "1") {
                                 Log.w("LocalMovieBoxServer", "Feed still empty for categoryId $categoryId, using trending fallback")
                                 try {
                                     val topRecRaw = makeOfficialRequest("POST", "/wefeed-mobile-bff/subject-api/top-rec", emptyMap(), "{}")
@@ -2982,13 +2982,13 @@ class MovieBoxLocalRouter(private val context: Context) {
 
     }
 
-    private fun formatTabSections(items: List<Map<String, Any?>>): List<Map<String, Any?>> {
+    private fun formatTabSections(items: List<Map<String, Any?>>, categoryId: Int): List<Map<String, Any?>> {
         val sections = mutableListOf<Map<String, Any?>>()
 
         var isDirectMovies = true
 
         for (row in items) {
-            if (row.containsKey("list") || row.containsKey("items") || row.containsKey("subjects") || row.containsKey("movieList") || row.containsKey("customData") || row.containsKey("banner") || row.containsKey("rankingListData") || row.containsKey("filters") || row.containsKey("postData")) {
+            if (row.containsKey("list") || row.containsKey("items") || row.containsKey("subjects") || row.containsKey("movieList") || row.containsKey("customData") || row.containsKey("banner") || row.containsKey("rankingListData") || row.containsKey("filters") || row.containsKey("postData") || row.containsKey("staffs") || row.containsKey("stars")) {
                 isDirectMovies = false
 
                 break
@@ -3019,7 +3019,7 @@ class MovieBoxLocalRouter(private val context: Context) {
             val rowType = (row["type"] ?: row["subjectType"] ?: "").toString()
 
             if (titleStr.contains("Join Us", ignoreCase = true) ||
-                (rowType != "SPORT_POST_LIST" && titleStr.contains("Short", ignoreCase = true)) ||
+                (categoryId == 0 && rowType != "SPORT_POST_LIST" && titleStr.contains("Short", ignoreCase = true)) ||
                 titleStr.contains("Watch on TV", ignoreCase = true) ||
                 titleStr.contains("Get Free Premium", ignoreCase = true) ||
                 titleStr.contains("Diwali", ignoreCase = true) ||

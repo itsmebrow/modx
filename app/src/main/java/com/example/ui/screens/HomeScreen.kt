@@ -185,14 +185,14 @@ fun HomeScreen(
     var selectedStaffItem by remember { mutableStateOf<MovieSubject?>(null) }
     var selectedOttPlatform by remember { mutableStateOf<OttPlatform?>(null) }
 
-    val validSections = remember(categorySections, strictLanguageTab) {
+    val validSections = remember(categorySections, strictLanguageTab, isHomeTab) {
         if (strictLanguageTab) emptyList() else categorySections.filter { sec ->
             sec.items.isNotEmpty() &&
             !sec.type.contains("BANNER", ignoreCase = true) &&
             !sec.title.contains("Banner", ignoreCase = true) &&
             !sec.type.contains("SPOTLIGHT", ignoreCase = true) &&
             !sec.title.contains("Spotlight", ignoreCase = true) &&
-            !sec.title.contains("Short", ignoreCase = true) &&
+            (!isHomeTab || !sec.title.contains("Short", ignoreCase = true)) &&
             !sec.title.contains("Join Us", ignoreCase = true) &&
             !sec.title.contains("Watch on TV", ignoreCase = true) &&
             !sec.title.contains("Get Free Premium", ignoreCase = true) &&
