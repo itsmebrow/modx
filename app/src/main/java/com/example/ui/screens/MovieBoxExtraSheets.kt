@@ -484,15 +484,7 @@ fun MovieBoxFilterSheet(
                 IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
                 Text("CineFlix", color = CinematicRed, fontSize = 23.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             }
-            val categoryOptions = if (sourceTab == 0) listOf(1 to "Movies", 2 to "Series", 1006 to "Anime") else listOf(selectedChannel to when (sourceTab) {
-                2 -> "Movies"; 5 -> "Series"; 8 -> "Anime"; 20 -> "Indian"; 18 -> "Asian"; 19 -> "Western"; 13 -> "Short TV"; 23 -> "Kids Movies"; -103 -> "Animation"; 15 -> "Hindi"; 22 -> "Bangla"; else -> "Category"
-            })
-            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(categoryOptions) { (channel, label) ->
-                    CatalogFilterPill(label, selectedChannel == channel) { selectedChannel = channel; selectedGenre = "All" }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             CatalogFilterRow("Genre", genres, selectedGenre) { selectedGenre = it }
             CatalogFilterRow("Country", if (sourceTab == 20) listOf("India") else countries, selectedCountry) { selectedCountry = it }
             CatalogFilterRow("Year", years, selectedYear) { selectedYear = it }
