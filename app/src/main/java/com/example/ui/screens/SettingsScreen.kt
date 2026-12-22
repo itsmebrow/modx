@@ -48,6 +48,12 @@ fun SettingsScreen(
     var showLoginForm by remember { mutableStateOf(false) }
     var showMxNoLoginDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    var showCineflixAccount by remember { mutableStateOf(false) }
+    val cineflixUser = rememberCineflixUser()
+    if (showCineflixAccount) {
+        CineflixAccountPage(firstRun = false, onClose = { showCineflixAccount = false })
+        return
+    }
     var showAdultPin by remember { mutableStateOf(false) }
     var adultPinCreated by remember { mutableStateOf(com.example.util.AdultPinStore(context).hasPin) }
     if (showAdultPin) AdultPinDialog(manage = true, onDismiss = { showAdultPin = false }, onSuccess = {
@@ -202,7 +208,20 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.Top
             ) {
                 Text("My Profile", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
-                // Section 1: Hero Profile Card
+                // The CineFlix account is separate from the content provider session.
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ObsidianCard)
+                    .clickable { showCineflixAccount = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(cineflixUser?.displayName ?: "CineFlix account", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(cineflixUser?.email ?: "Sign in with Google or email", color = TextSecondary, fontSize = 12.sp)
+                    }
+                    Icon(Icons.Filled.ChevronRight, contentDescription = "Account", tint = TextSecondary)
+                }
+                Spacer(Modifier.height(12.dp))
+                // Section 1: Existing provider profile (separate from CineFlix login)
+                Text("MovieBox profile", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
