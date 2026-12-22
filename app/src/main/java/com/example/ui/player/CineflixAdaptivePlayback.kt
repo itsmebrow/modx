@@ -64,6 +64,8 @@ private class AutoPlaybackState {
     var lastSampleAt = 0L
     var bitrate = 0L
     var sampleCount = 0L
+    var lastDowngrade = 0L
+    var visitedQualityUrls = mutableSetOf<String>()
 }
 
 // Native ABR handles adaptive manifests. Only separate fixed-quality URLs need
@@ -92,6 +94,7 @@ internal fun CineflixAdaptivePlayback(
             var bufferingSince = 0L
             var stableSamples = 0
             var lastCount = state.sampleCount
+            state.visitedQualityUrls.add(current.url)
             while (isActive) {
                 delay(2000)
                 if (!viewModel.defaultStreamQuality.equals("Auto", true) || viewModel.isPlaybackLoading ||
@@ -111,21 +114,25 @@ internal fun CineflixAdaptivePlayback(
                     stableSamples = 0
                 } else bufferingSince = 0L
                 val stalled = bufferingSince != 0L && now - bufferingSince >= 6_000L
-                val weak = fresh && bufferedMs < 4_000L && state.bitrate < autoQualityRequiredBps(currentHeight)
-                val canDown = now - state.lastSwitch >= 10_000L && (stalled || weak || currentHeight > deviceCap)
+                val weak = fresh && bufferedMs < 2_000L && state.bitrate < autoQualityRequiredBps(currentHeight) * 0.8
+                val canDown = now - state.lastSwitch >= 15_000L && (stalled || weak || currentHeight > deviceCap)
                 var target: StreamItem? = null
                 if (canDown) {
                     target = nextAutoPlaybackStream(streams, current, deviceCap, if (fresh) state.bitrate else 0L, true)
-                } else if (player.playbackState == Player.STATE_READY && fresh && bufferedMs >= 12_000L) {
+                } else if (player.isPlaying && fresh && bufferedMs >= 15_000L) {
                     if (state.sampleCount != lastCount) stableSamples++
-                    if (stableSamples >= 3 && now - state.lastSwitch >= 25_000L) {
-                        target = nextAutoPlaybackStream(streams, current, deviceCap, state.bitrate, false)
+                    if (stableSamples >= 5 && now - state.lastSwitch >= 60_000L && now - state.lastDowngrade >= 120_000L) {
+                        target = nextAutoPlaybackStream(streams.filter { it.url !in state.visitedQualityUrls || now - state.lastDowngrade >= 180_000L }, current, deviceCap, (state.bitrate * 0.8).toLong(), false)
                     }
                 } else stableSamples = 0
                 lastCount = state.sampleCount
                 if (target != null) {
                     // The existing media effect rebuilds only the new URL, from this position.
                     state.lastSwitch = now
+                    if ((playbackHeight(target.quality) ?: currentHeight) < currentHeight) state.lastDowngrade = now
+                    // A new URL must not inherit stale speed samples from the previous one.
+                    state.lastSampleAt = 0L
+                    state.bitrate = 0L
                     viewModel.playbackProgressMs = player.currentPosition.coerceAtLeast(0L)
                     viewModel.selectedStream = target
                     break

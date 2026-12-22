@@ -473,27 +473,32 @@ fun PlayerScreen(
             }
         }
         
-        // Prefer a sustained time buffer without letting low-memory devices grow unbounded.
+        // Restore the previous fast-start buffer profile for controlled comparison.
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-        val lowMemory = activityManager.isLowRamDevice || activityManager.memoryClass <= 128
-        val heapLimitBytes = activityManager.memoryClass.toLong() * 1024L * 1024L
-        val targetBufferBytes = if (lowMemory) {
-            (heapLimitBytes / 6L).coerceIn(12L * 1024L * 1024L, 20L * 1024L * 1024L).toInt()
-        } else {
-            (heapLimitBytes / 6L).coerceIn(24L * 1024L * 1024L, 48L * 1024L * 1024L).toInt()
-        }
+        val memoryInfo = android.app.ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memoryInfo)
+        
+        val totalRamBytes = memoryInfo.totalMem
+        val heapLimitBytes = activityManager.memoryClass * 1024L * 1024L
+        
+        val safeBufferBytes = minOf(
+            (heapLimitBytes * 0.18).toLong(),
+            (totalRamBytes / 64)
+        ).toInt()
+        val targetBufferBytes = safeBufferBytes.coerceIn(12 * 1024 * 1024, 32 * 1024 * 1024)
+        
         val allocator = androidx.media3.exoplayer.upstream.DefaultAllocator(true, androidx.media3.common.C.DEFAULT_BUFFER_SEGMENT_SIZE)
         val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
             .setAllocator(allocator)
             .setBufferDurationsMs(
-                if (lowMemory) 15000 else 25000,
-                if (lowMemory) 30000 else 50000,
-                1000,
-                if (lowMemory) 3500 else 5000
+                10000,   // minBufferMs (10s minimum buffer)
+                30000,   // maxBufferMs (30s max buffer)
+                500,     // bufferForPlaybackMs (fast 0.5s start)
+                2500     // bufferForPlaybackAfterRebufferMs (2.5s smooth recovery)
             )
-            .setTargetBufferBytes(targetBufferBytes)
-            .setPrioritizeTimeOverSizeThresholds(!lowMemory)
-            .setBackBuffer(0, false)
+            .setTargetBufferBytes(targetBufferBytes) // Target size, not a hard memory limit
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .setBackBuffer(10000, false) // Keep 10s of video only (no retained keyframes)
             .build()
 
         ExoPlayer.Builder(context)
@@ -712,6 +717,7 @@ fun PlayerScreen(
             exoPlayer.clearMediaItems()
         }
         if (streamUrl.isNotEmpty()) {
+            val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality)
             val defaultUa = when {
                 viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
                 viewModel.isAniFam -> "okhttp/4.12.0"
@@ -750,7 +756,7 @@ fun PlayerScreen(
             // 1. Wrap base HTTP DataSource with on-disk LRU media cache for zero-stutter seeks and zero repeated downloads
             val cacheDataSourceFactory = androidx.media3.datasource.cache.CacheDataSource.Factory()
                 .setCache(VideoCacheManager.getCache(context))
-                .setUpstreamDataSourceFactory(httpDataSourceFactory)
+                .setUpstreamDataSourceFactory(cineflixMeasuredHttpFactory(httpDataSourceFactory, diagnosticAttempt))
                 .setCacheKeyFactory { VideoCacheManager.getCacheKey(it.uri) }
                 .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
@@ -820,7 +826,6 @@ fun PlayerScreen(
             )
             val mediaSource = mediaSourceFactory.createMediaSource(mediaItemBuilder.build())
 
-            CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality)
             val startPos = viewModel.playbackProgressMs.coerceAtLeast(0L)
             val currentEpisode = viewModel.currentEpisode
             val episodes = viewModel.episodesList

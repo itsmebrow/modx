@@ -92,6 +92,16 @@ internal fun CineflixDiagnosticsPage(onBack: () -> Unit) {
     val average = if (report.transferMs > 0) (report.transferredBytes.toDouble() * 8000.0 / report.transferMs).toLong() else null
     val rows = listOf(
         "Quality" to (report.quality ?: "Not measured"),
+        "Actual video height" to (report.actualHeight?.let { "${it}p" } ?: "Not measured"),
+        "Media restarts" to report.mediaRestarts.toString(),
+        "HTTP opens" to report.httpOpenCount.toString(),
+        "HTTP open average" to ms(if (report.httpOpenCount > 0) report.httpOpenTotalMs / report.httpOpenCount else null),
+        "HTTP open longest" to ms(report.httpOpenMaxMs.takeIf { report.httpOpenCount > 0 }),
+        "HTTP open failures" to report.httpOpenFailures.toString(),
+        "Media loads completed" to report.mediaLoadCount.toString(),
+        "Longest media load" to ms(report.mediaLoadMaxMs.takeIf { report.mediaLoadCount > 0 }),
+        "Media load errors" to report.mediaLoadErrors.toString(),
+        "Last load error type" to (report.lastLoadErrorType ?: "None recorded"),
         "Source resolution" to ms(report.sourceMs),
         "Source available" to (report.sourceAvailable?.let { if (it) "Yes" else "No" } ?: "Not measured"),
         "Player first frame" to ms(report.firstFrameMs),
@@ -151,6 +161,6 @@ internal fun CineflixDiagnosticsPage(onBack: () -> Unit) {
                 ?.setPrimaryClip(ClipData.newPlainText("Playback diagnostics", text))
             notice = "Report copied."
         }, modifier = Modifier.fillMaxWidth()) { Text("Copy report", color = Color.White) }
-        Text("Latest attempt only • network measurements exclude cached media • seek buffering excluded where detected • results are estimates", color = Color(0xFF888888), fontSize = 12.sp)
+        Text("Latest playback request • HTTP open includes connection and response headers, not separate DNS/TLS timing • media loads can include cache • preview HTTP opens may be included • seek buffering excluded where detected", color = Color(0xFF888888), fontSize = 12.sp)
     }
 }
