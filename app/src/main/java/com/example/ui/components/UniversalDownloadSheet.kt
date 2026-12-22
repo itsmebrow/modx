@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.Dialog
@@ -105,12 +106,9 @@ fun UniversalDownloadSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val initialQuality = remember(options) {
-        options.qualities.firstOrNull { it.equals(options.defaultQuality, ignoreCase = true) }
-            ?: options.qualities.firstOrNull { it.equals("1080p", ignoreCase = true) }
-            ?: options.qualities.firstOrNull().orEmpty()
-    }
+    val initialQuality = remember(options) { rankedDownloadQualities(options.qualities).firstOrNull().orEmpty() }
     var quality by remember(options) { mutableStateOf(initialQuality) }
+    var manualQuality by remember(options) { mutableStateOf<String?>(null) }
     var audio by remember(options) {
         mutableStateOf<ResourceDetector?>(
             options.audios.firstOrNull { it.resourceId == options.selectedResourceId }
@@ -186,11 +184,10 @@ fun UniversalDownloadSheet(
                 subtitleLanguages = emptyList()
             }
         }
-        if (qualities.none { it.equals(quality, ignoreCase = true) }) {
-            quality = qualities.firstOrNull { it.equals(options.defaultQuality, ignoreCase = true) }
-                ?: qualities.firstOrNull { it.equals("1080p", ignoreCase = true) }
-                ?: qualities.firstOrNull().orEmpty()
-        }
+        // Default to the highest real quality on each source. Retain an explicit
+        // manual choice whenever that quality is available on the current source.
+        quality = manualQuality?.let { requested -> qualities.firstOrNull { it.equals(requested, ignoreCase = true) } }
+            ?: rankedDownloadQualities(qualities).firstOrNull().orEmpty()
         selectedSubtitles = subtitleLanguages.filter { lang ->
             selectedSubtitles.any { it.equals(lang, ignoreCase = true) }
         }.toSet()
@@ -251,24 +248,36 @@ fun UniversalDownloadSheet(
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (options.isSeries) {
-                    DownloadSelectorTab("Season", "Season $season", Icons.Filled.CalendarToday,
-                        Modifier.weight(1f), enabled = availableSeasons.isNotEmpty()) { activePicker = "season" }
+            val subtitleLabel = when {
+                loadingVariant -> "Checking…"
+                selectedSubtitles.isEmpty() -> "Off"
+                selectedSubtitles.size == 1 -> selectedSubtitles.first()
+                else -> "${selectedSubtitles.size} selected"
+            }
+            val qualityLabel = when {
+                loadingVariant -> "Checking…"
+                quality.isBlank() -> "Unavailable"
+                else -> quality
+            }
+            val tabs = buildList {
+                if (options.isSeries) add(DownloadSelectorSpec("season", "Season", "Season $season", Icons.Filled.CalendarToday, availableSeasons.isNotEmpty()))
+                add(DownloadSelectorSpec("language", "Language", audio?.name?.takeIf { it.isNotBlank() } ?: "Original", Icons.Filled.GraphicEq, options.audios.isNotEmpty()))
+                add(DownloadSelectorSpec("subtitle", "Subtitle", subtitleLabel, Icons.Filled.Subtitles, !loadingVariant))
+                add(DownloadSelectorSpec("quality", "Quality", qualityLabel, Icons.Filled.HighQuality, !loadingVariant && qualities.isNotEmpty()))
+            }
+            val tabColumns = if (options.isSeries) 2 else 3
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tabs.chunked(tabColumns).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { tab ->
+                            DownloadSelectorTab(tab.label, tab.value, tab.icon, Modifier.weight(1f), enabled = tab.enabled) {
+                                activePicker = tab.key
+                            }
+                        }
+                        repeat(tabColumns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
-                DownloadSelectorTab("Language", audio?.name?.takeIf { it.isNotBlank() } ?: "Original", Icons.Filled.GraphicEq,
-                    Modifier.weight(1f), enabled = options.audios.isNotEmpty()) { activePicker = "language" }
-                val subtitleLabel = when {
-                    loadingVariant -> "Checking…"
-                    selectedSubtitles.isEmpty() -> "Off"
-                    selectedSubtitles.size == 1 -> selectedSubtitles.first()
-                    else -> "${selectedSubtitles.size} selected"
-                }
-                DownloadSelectorTab("Subtitle", subtitleLabel, Icons.Filled.Subtitles,
-                    Modifier.weight(1f), enabled = !loadingVariant) { activePicker = "subtitle" }
             }
             HorizontalDivider(color = Color(0xFF292929))
 
@@ -345,75 +354,15 @@ fun UniversalDownloadSheet(
                     }
                 }
 
-                // Video quality selector
-                item {
-                    SheetSectionTitle("Video quality")
-                    when {
-                        loadingVariant -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            ) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
+                if (loadingVariant || qualities.isEmpty()) {
+                    item(key = "quality_status") {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (loadingVariant) {
+                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.width(10.dp))
-                                Text("Checking this source…", color = TextSecondary, fontSize = 12.sp)
                             }
-                        }
-                        qualities.isEmpty() -> {
-                            Text(
-                                text = "The provider did not report downloadable qualities.",
-                                color = TextSecondary,
-                                fontSize = 12.sp
-                            )
-                        }
-                        else -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                qualities.distinctBy { it.lowercase(Locale.ROOT) }.sortedByDescending { DownloadOptionsHelper.qualityRank(it) }.forEach { value ->
-                                    val checked = quality.equals(value, ignoreCase = true)
-                                    val reported = streamSizes[value.lowercase(Locale.ROOT)]
-                                    val size = parseReportedSize(reported)?.let { DownloadOptionsHelper.formatBytes(it) }
-                                        ?: options.durationMinutes?.takeIf { !options.isSeries }?.let { "≈ " + DownloadOptionsHelper.formatBytes(DownloadOptionsHelper.estimateBytes(value, it)) }
-                                        ?: "Size unknown"
-                                    val rank = DownloadOptionsHelper.qualityRank(value)
-                                    val description = when {
-                                        rank >= 2160 -> "4K"
-                                        rank >= 1080 -> "Full HD"
-                                        rank >= 720 -> "HD"
-                                        rank >= 480 -> "SD"
-                                        rank >= 360 -> "Low"
-                                        else -> "Available source"
-                                    }
-                                    DownloadOptionRow(
-                                        title = value, subtitle = description,
-                                        trailing = size, selected = checked,
-                                        onSelect = { quality = value }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Quality fallback (series only)
-                if (options.isSeries && qualities.isNotEmpty()) {
-                    item {
-                        SheetSectionTitle("When a quality is unavailable")
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            QualityFallback.entries.forEach { policy ->
-                                FilterChip(
-                                    selected = fallback == policy,
-                                    onClick = { fallback = policy },
-                                    label = { Text(policy.label, fontSize = 12.sp) },
-                                    colors = sheetChipColors()
-                                )
-                            }
+                            Text(if (loadingVariant) "Checking available qualities…" else "No downloadable quality reported for this source.",
+                                color = TextSecondary, fontSize = 12.sp)
                         }
                     }
                 }
@@ -520,6 +469,36 @@ fun UniversalDownloadSheet(
                         onSelect = { audio = value; activePicker = null })
                 }
             }
+            "quality" -> DownloadPickerDialog("Video quality", "Highest available by default · choose any available quality", onDismiss = { activePicker = null }) {
+                val ranked = rankedDownloadQualities(qualities)
+                items(ranked, key = { "quality:" + it.lowercase(Locale.ROOT) }) { value ->
+                    val reported = streamSizes[value.lowercase(Locale.ROOT)]
+                    val size = parseReportedSize(reported)?.let { DownloadOptionsHelper.formatBytes(it) }
+                        ?: options.durationMinutes?.takeIf { !options.isSeries }?.let { "≈ " + DownloadOptionsHelper.formatBytes(DownloadOptionsHelper.estimateBytes(value, it)) }
+                        ?: "Size unknown"
+                    val rank = DownloadOptionsHelper.qualityRank(value)
+                    val description = when {
+                        rank >= 2160 -> "4K"
+                        rank >= 1440 -> "QHD"
+                        rank >= 1080 -> "Full HD"
+                        rank >= 720 -> "HD"
+                        rank >= 480 -> "SD"
+                        rank >= 360 -> "Low"
+                        else -> "Available source"
+                    }
+                    DownloadOptionRow(title = value,
+                        subtitle = if (value == ranked.firstOrNull()) "$description · Highest available" else description,
+                        trailing = size, selected = quality.equals(value, ignoreCase = true),
+                        onSelect = { manualQuality = value; quality = value; activePicker = null })
+                }
+                if (options.isSeries && ranked.isNotEmpty()) {
+                    item(key = "quality_fallback_heading") { SheetSectionTitle("If unavailable in another episode") }
+                    items(QualityFallback.entries, key = { "fallback:" + it.name }) { policy ->
+                        DownloadOptionRow(title = policy.label, subtitle = null, trailing = null,
+                            selected = fallback == policy, onSelect = { fallback = policy })
+                    }
+                }
+            }
             "subtitle" -> DownloadPickerDialog("Subtitles", "Choose one or more subtitle files", onDismiss = { activePicker = null }) {
                 item(key = "subtitle_off") {
                     DownloadOptionRow(title = "Off", subtitle = "Video only", trailing = null,
@@ -542,6 +521,18 @@ fun UniversalDownloadSheet(
         }
     }
 }
+
+private data class DownloadSelectorSpec(
+    val key: String,
+    val label: String,
+    val value: String,
+    val icon: ImageVector,
+    val enabled: Boolean
+)
+
+private fun rankedDownloadQualities(values: List<String>): List<String> =
+    values.filter { it.isNotBlank() }.distinctBy { it.lowercase(Locale.ROOT) }
+        .sortedByDescending { DownloadOptionsHelper.qualityRank(it) }
 
 @Composable
 private fun DownloadSelectorTab(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier,
