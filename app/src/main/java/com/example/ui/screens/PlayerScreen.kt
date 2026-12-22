@@ -370,8 +370,18 @@ fun PlayerScreen(
     var smartProbes by remember(subject.id, viewModel.currentEpisode?.episodeId, viewModel.selectedResource?.resourceId, smartSources) { mutableStateOf(emptyMap<String, Long>()) }
     val smartTried = remember(subject.id, viewModel.currentEpisode?.episodeId, viewModel.selectedResource?.resourceId, smartSources) { mutableSetOf<String>() }
     var smartRestart by remember { mutableStateOf(0) }
-    val availablePlayerStreams = remember(playInfo.streamList, playInfo.sourceList, selectedStream, smartProbes) {
+    // Keep provider source identities available internally for diagnostics, but
+    // expose only quality choices in both orientations of the public player.
+    val internalPlayerSources = remember(playInfo.streamList, playInfo.sourceList, selectedStream, smartProbes) {
         cineflixQualityAndSourceMenu(playInfo.streamList, playInfo.sourceList, selectedStream, smartProbes)
+    }
+    val availablePlayerStreams = remember(internalPlayerSources) {
+        internalPlayerSources
+            .filter { it.sourceNumber == null }
+            .distinctBy { it.stream.quality.trim().lowercase(java.util.Locale.ROOT) }
+            .map { entry ->
+                if (entry.stream.quality.equals("Auto", true)) entry.copy(label = "Auto") else entry
+            }
     }
 
     // Double-tap Gesture Indicator States
@@ -735,7 +745,7 @@ fun PlayerScreen(
             exoPlayer.clearMediaItems()
         }
         if (streamUrl.isNotEmpty()) {
-            val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality, if (legacyEngine) "Legacy" else "Current", availablePlayerStreams.firstOrNull { it.sourceNumber != null && it.stream.url == streamUrl }?.sourceNumber)
+            val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality, if (legacyEngine) "Legacy" else "Current", internalPlayerSources.firstOrNull { it.sourceNumber != null && it.stream.url == streamUrl }?.sourceNumber)
             val defaultUa = when {
                 viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
                 viewModel.isAniFam -> "okhttp/4.12.0"
@@ -2634,7 +2644,7 @@ fun PlayerScreen(
                                         "language" -> "Select language"
                                         "season" -> "${viewModel.seasonsList.size} seasons"
                                         "subtitle" -> "Select subtitle"
-                                        "quality" -> "Quality & video sources"
+                                        "quality" -> "Select quality"
                                         "speed" -> "Playback speed"
                                         "episodes" -> "All episodes"
                                         else -> ""
@@ -4401,7 +4411,7 @@ fun PlayerScreen(
                                     "language" -> "Select language"
                                     "season" -> "${viewModel.seasonsList.size} seasons"
                                     "subtitle" -> "Select subtitle"
-                                    "quality" -> "Quality & video sources"
+                                    "quality" -> "Select quality"
                                     "speed" -> "Playback speed"
                                     "episodes" -> "All episodes"
                                     else -> ""
