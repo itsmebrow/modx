@@ -699,6 +699,8 @@ fun PlayerScreen(
         }
     }
 
+    CineflixObservePlayback(exoPlayer, playbackBandwidth)
+
     // Update stream and subtitle configuration
     LaunchedEffect(streamUrl, selectedCookie, subtitleUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
         previewPlayer.stop()
@@ -818,6 +820,7 @@ fun PlayerScreen(
             )
             val mediaSource = mediaSourceFactory.createMediaSource(mediaItemBuilder.build())
 
+            CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality)
             val startPos = viewModel.playbackProgressMs.coerceAtLeast(0L)
             val currentEpisode = viewModel.currentEpisode
             val episodes = viewModel.episodesList

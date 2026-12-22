@@ -65,6 +65,11 @@ private fun CineflixAppSettings(
         CineflixAccountPage(firstRun = false, onClose = { showCineflixAccount = false })
         return
     }
+    var showPlaybackDiagnostics by remember { mutableStateOf(false) }
+    if (showPlaybackDiagnostics) {
+        com.example.ui.player.CineflixDiagnosticsPage(onBack = { showPlaybackDiagnostics = false })
+        return
+    }
     var showAdultPin by remember { mutableStateOf(false) }
     var adultPinCreated by remember { mutableStateOf(com.example.util.AdultPinStore(context).hasPin) }
     if (showAdultPin) AdultPinDialog(manage = true, onDismiss = { showAdultPin = false }, onSuccess = {
@@ -233,6 +238,17 @@ private fun CineflixAppSettings(
                         Text(cineflixUser?.email ?: "Sign in with Google or email", color = TextSecondary, fontSize = 12.sp)
                     }
                     Icon(Icons.Filled.ChevronRight, contentDescription = "Account", tint = TextSecondary)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ObsidianCard)
+                    .clickable { showPlaybackDiagnostics = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Info, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Playback Diagnostics", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("DNS, startup time, speed and buffering", color = TextSecondary, fontSize = 12.sp)
+                    }
+                    Icon(Icons.Filled.ChevronRight, contentDescription = "Open diagnostics", tint = TextSecondary)
                 }
                 Spacer(Modifier.height(12.dp))
                 // Section 1: Existing provider profile (separate from CineFlix login)

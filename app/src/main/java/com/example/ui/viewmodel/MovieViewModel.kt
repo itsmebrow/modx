@@ -1596,6 +1596,30 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun resolvePlaybackWithDiagnostics(
+        generation: Int, subjectId: String, season: Int, episode: Int,
+        resourceId: String? = null
+    ): com.example.data.model.PlayInfo {
+        val started = android.os.SystemClock.elapsedRealtime()
+        if (generation == playbackGeneration) com.example.ui.player.CineflixPlaybackDiagnostics.beginRequest()
+        try {
+            val info = repository.getPlayInfo(subjectId, season, episode, resourceId = resourceId)
+            if (generation == playbackGeneration) {
+                com.example.ui.player.CineflixPlaybackDiagnostics.sourceResult(
+                    android.os.SystemClock.elapsedRealtime() - started, info.streamList.any { com.example.data.model.validPlaybackStream(it) }
+                )
+            }
+            return info
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (generation == playbackGeneration) com.example.ui.player.CineflixPlaybackDiagnostics.sourceResult(
+                android.os.SystemClock.elapsedRealtime() - started, false
+            )
+            throw e
+        }
+    }
+
     fun selectEpisode(episode: Episode) {
         val subject = selectedSubject ?: return
         playbackRequest?.cancel()
@@ -1664,7 +1688,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 playbackProgressMs = resumePos
                 mediaDurationMs = existingProgress?.totalTime ?: 0L
 
-                val resolvedPlayInfo = repository.getPlayInfo(
+                val resolvedPlayInfo = resolvePlaybackWithDiagnostics(generation, 
                     subject.id,
                     episode.seasonNumber,
                     episode.episodeNumber,
@@ -1703,7 +1727,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         playbackRequest = viewModelScope.launch {
             try {
                 val resolvedPlayInfo = if (episode != null && subject.isTvShow) {
-                    repository.getPlayInfo(
+                    resolvePlaybackWithDiagnostics(generation, 
                         subject.id,
                         episode.seasonNumber,
                         episode.episodeNumber,
@@ -1711,7 +1735,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 } else {
                     // Single movie / no current episode: same call shape as selectMovieDirect
-                    repository.getPlayInfo(subject.id, 0, 0, resourceId = selectedResource?.resourceId)
+                    resolvePlaybackWithDiagnostics(generation, subject.id, 0, 0, resourceId = selectedResource?.resourceId)
                 }
 
                 if (generation != playbackGeneration || selectedSubject == null) return@launch
@@ -1945,7 +1969,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         }
         playbackRequest = viewModelScope.launch {
             try {
-                val resolvedPlayInfo = repository.getPlayInfo(
+                val resolvedPlayInfo = resolvePlaybackWithDiagnostics(generation, 
                     subject.id,
                     0,
                     0,
@@ -2051,9 +2075,9 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
                 val previousSubs = playInfo?.subTitleList ?: emptyList()
                 val resolvedPlayInfo = if (originalSubject.isTvShow) {
-                    repository.getPlayInfo(activeSubjectId, seNum, epNum, resourceId = resource.resourceId)
+                    resolvePlaybackWithDiagnostics(generation, activeSubjectId, seNum, epNum, resourceId = resource.resourceId)
                 } else {
-                    repository.getPlayInfo(activeSubjectId, 0, 0, resourceId = resource.resourceId)
+                    resolvePlaybackWithDiagnostics(generation, activeSubjectId, 0, 0, resourceId = resource.resourceId)
                 }
                 if (session != detailsSession || generation != playbackGeneration) return@launch
                 val mergedSubs = (resolvedPlayInfo.subTitleList + previousSubs)
