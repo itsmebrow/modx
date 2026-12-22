@@ -330,126 +330,58 @@ fun TelegramJoinDialog(
     telegramUrl: String = "https://t.me/CineFlixHG"
 ) {
     val context = LocalContext.current
-
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false
+            dismissOnBackPress = true, dismissOnClickOutside = true, usePlatformDefaultWidth = false
         )
     ) {
         Card(
-            modifier = Modifier
-                .fillMaxWidth(0.86f)
-                .wrapContentHeight(),
+            modifier = Modifier.fillMaxWidth(0.88f).widthIn(max = 380.dp),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1D22)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF151515)),
+            border = BorderStroke(1.dp, Color(0xFF303030))
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // App Logo sitting cleanly on dark background
-                Image(
-                    painter = painterResource(id = R.drawable.cineflix_splash_mark),
-                    contentDescription = "CineFlix Logo",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(76.dp)
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Title
-                Text(
-                    text = buildAnnotatedString {
-                        append("Join the Any")
-                        withStyle(SpanStyle(color = Color(0xFFFF2A6D))) {
-                            append("Film")
-                        }
-                        append(" Family")
-                    },
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Subtitle / Description
-                Text(
-                    text = "Be a special member of our Telegram family \u2014 get early access, request titles, and hear about new features first.",
-                    color = Color(0xFFA6A6B0),
-                    fontSize = 13.5.sp,
-                    lineHeight = 19.sp,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Action Button: Join Telegram
-                Button(
-                    onClick = {
-                        try {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(telegramUrl))
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Could not open Telegram: ${e.message}", Toast.LENGTH_SHORT).show()
-                        }
-                        onDismiss()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .background(
-                            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                colors = listOf(Color(0xFF7C3AED), Color(0xFFE130CF))
-                            ),
-                            shape = RoundedCornerShape(12.dp)
-                        ),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                    contentPadding = PaddingValues()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Send,
-                            contentDescription = "Telegram",
-                            tint = Color.White,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .rotate(-25f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Join Telegram",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                Image(painterResource(R.drawable.cineflix_splash_mark), contentDescription = "CineFlix",
+                    contentScale = ContentScale.Fit, modifier = Modifier.size(72.dp))
+                Spacer(Modifier.height(14.dp))
+                Text("OFFICIAL COMMUNITY", color = Color(0xFFAAAAAA), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text("Stay connected with CineFlix", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(10.dp))
+                Text("Get the latest app releases, important updates and announcements from our official channel.",
+                    color = Color(0xFFAAAAAA), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(20.dp))
+                Row(Modifier.fillMaxWidth().background(Color(0xFF222222), RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("CineFlix Official", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("@CineFlixHG", color = Color(0xFFAAAAAA), fontSize = 12.sp)
                     }
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Dismiss: Maybe later
-                TextButton(
-                    onClick = onDismiss
-                ) {
-                    Text(
-                        text = "Maybe later",
-                        color = Color(0xFF92929D),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(telegramUrl)))
+                        onDismiss()
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Unable to open Telegram", Toast.LENGTH_SHORT).show()
+                    }
+                }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                    Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Join Telegram", fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text("Maybe later", color = Color(0xFFAAAAAA), fontSize = 14.sp)
                 }
             }
         }
