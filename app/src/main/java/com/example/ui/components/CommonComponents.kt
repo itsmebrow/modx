@@ -305,9 +305,9 @@ fun DownloadQualityPickerSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = ObsidianCard,
+        containerColor = com.example.ui.theme.CineflixPopupSurface,
         contentColor = TextPrimary,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -322,7 +322,7 @@ fun DownloadQualityPickerSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
+                .padding(bottom = 14.dp)
         ) {
             Text(
                 text = title,
@@ -342,7 +342,7 @@ fun DownloadQualityPickerSheet(
             }
 
             HorizontalDivider(
-                modifier = Modifier.padding(vertical = 14.dp),
+                modifier = Modifier.padding(vertical = 8.dp),
                 color = Color.White.copy(alpha = 0.08f)
             )
 
