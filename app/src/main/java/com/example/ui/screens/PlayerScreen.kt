@@ -287,8 +287,8 @@ fun PlayerScreen(
     val playInfo = viewModel.playInfo ?: com.example.data.model.PlayInfo()
     val subject = viewModel.selectedSubject ?: return
     val context = LocalContext.current
-    // Engine changes apply on the next player screen entry, not mid-stream.
-    val legacyEngine = remember(context) { com.example.data.preferences.PreferencesManager(context).playbackEngine == "legacy" }
+    // Keep the verified Legacy player active even if an earlier test saved another engine.
+    val legacyEngine = true
 
     val selectedStream = viewModel.selectedStream
     val rawUrl = selectedStream?.url ?: ""

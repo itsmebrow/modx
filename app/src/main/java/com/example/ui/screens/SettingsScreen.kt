@@ -65,39 +65,6 @@ private fun CineflixAppSettings(
         CineflixAccountPage(firstRun = false, onClose = { showCineflixAccount = false })
         return
     }
-    val enginePrefs = remember(context) { com.example.data.preferences.PreferencesManager(context) }
-    var selectedEngine by remember { mutableStateOf(enginePrefs.playbackEngine) }
-    var showEnginePicker by remember { mutableStateOf(false) }
-    if (showEnginePicker) {
-        AlertDialog(
-            onDismissRequest = { showEnginePicker = false },
-            title = { Text("Playback Engine") },
-            text = {
-                Column {
-                    listOf("legacy" to "CineFlix Legacy Player", "current" to "CineFlix New Player").forEach { (id, name) ->
-                        Row(Modifier.fillMaxWidth().clickable {
-                            enginePrefs.playbackEngine = id
-                            selectedEngine = id
-                            showEnginePicker = false
-                        }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = selectedEngine == id, onClick = null)
-                            Column(Modifier.weight(1f)) {
-                                Text(name, fontWeight = FontWeight.Medium)
-                                Text(if (id == "legacy") "Old engine profile · Direct HTTP" else "Current engine · Media cache", fontSize = 12.sp)
-                            }
-                        }
-                    }
-                    Text("Applies when you reopen the player.", fontSize = 12.sp)
-                }
-            },
-            confirmButton = { TextButton(onClick = { showEnginePicker = false }) { Text("Close") } }
-        )
-    }
-    var showPlaybackDiagnostics by remember { mutableStateOf(false) }
-    if (showPlaybackDiagnostics) {
-        com.example.ui.player.CineflixDiagnosticsPage(onBack = { showPlaybackDiagnostics = false })
-        return
-    }
     var showAdultPin by remember { mutableStateOf(false) }
     var adultPinCreated by remember { mutableStateOf(com.example.util.AdultPinStore(context).hasPin) }
     if (showAdultPin) AdultPinDialog(manage = true, onDismiss = { showAdultPin = false }, onSuccess = {
@@ -266,28 +233,6 @@ private fun CineflixAppSettings(
                         Text(cineflixUser?.email ?: "Sign in with Google or email", color = TextSecondary, fontSize = 12.sp)
                     }
                     Icon(Icons.Filled.ChevronRight, contentDescription = "Account", tint = TextSecondary)
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ObsidianCard)
-                    .clickable { showPlaybackDiagnostics = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Info, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Playback Diagnostics", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("DNS, startup time, speed and buffering", color = TextSecondary, fontSize = 12.sp)
-                    }
-                    Icon(Icons.Filled.ChevronRight, contentDescription = "Open diagnostics", tint = TextSecondary)
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ObsidianCard)
-                    .clickable { showEnginePicker = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Playback Engine", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text(if (selectedEngine == "legacy") "CineFlix Legacy Player" else "CineFlix New Player", color = TextSecondary, fontSize = 12.sp)
-                    }
-                    Icon(Icons.Filled.ChevronRight, contentDescription = "Select engine", tint = TextSecondary)
                 }
                 Spacer(Modifier.height(12.dp))
                 // Section 1: Existing provider profile (separate from CineFlix login)
