@@ -131,9 +131,9 @@ private fun CineflixAppSettings(
             }
 
             if (showMxNoLoginDialog) {
-                AlertDialog(
+                com.example.ui.theme.CineflixAlertDialog(
                     onDismissRequest = { showMxNoLoginDialog = false },
-                    containerColor = ObsidianCard,
+                    containerColor = com.example.ui.theme.CineflixPopupSurface,
                     title = {
                         Text(
                             text = "Not Supported",
@@ -164,7 +164,7 @@ private fun CineflixAppSettings(
             }
 
             if (showEditNicknameDialog && viewModel.isLoggedIn) {
-                AlertDialog(
+                com.example.ui.theme.CineflixAlertDialog(
                     onDismissRequest = { showEditNicknameDialog = false },
                     title = { Text("Edit Nickname", color = TextPrimary, fontWeight = FontWeight.Bold) },
                     text = {
@@ -846,10 +846,10 @@ private fun CineflixAppSettings(
                             val internalFree = remember { formatFreeGb(internalDir) }
                             val sdFree = remember(sdCardDir) { formatFreeGb(sdCardDir) }
 
-                            AlertDialog(
+                            com.example.ui.theme.CineflixAlertDialog(
                                 onDismissRequest = { showDownloadPrefsDialog = false },
-                                containerColor = ObsidianCard,
-                                shape = RoundedCornerShape(20.dp),
+                                containerColor = com.example.ui.theme.CineflixPopupSurface,
+                                shape = RoundedCornerShape(26.dp),
                                 title = {
                                     Text(
                                         text = "Download Preferences",
@@ -1166,10 +1166,10 @@ private fun CineflixAppSettings(
                         }
 
                         if (showPlayerPrefsDialog) {
-                            AlertDialog(
+                            com.example.ui.theme.CineflixAlertDialog(
                                 onDismissRequest = { showPlayerPrefsDialog = false },
-                                containerColor = ObsidianCard,
-                                shape = RoundedCornerShape(20.dp),
+                                containerColor = com.example.ui.theme.CineflixPopupSurface,
+                                shape = RoundedCornerShape(26.dp),
                                 title = {
                                     Text(
                                         text = "Player Preferences",
@@ -1377,10 +1377,10 @@ private fun CineflixAppSettings(
                             ?.key
                     }
 
-                    AlertDialog(
+                    com.example.ui.theme.CineflixAlertDialog(
                         onDismissRequest = { showDohDialog = false },
-                        containerColor = ObsidianCard,
-                        shape = RoundedCornerShape(20.dp),
+                        containerColor = com.example.ui.theme.CineflixPopupSurface,
+                        shape = RoundedCornerShape(26.dp),
                         title = {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1784,7 +1784,7 @@ private fun CineflixAppSettings(
 
 
                 if (showLocationDialog) {
-                    AlertDialog(
+                    com.example.ui.theme.CineflixAlertDialog(
                         onDismissRequest = { showLocationDialog = false },
                         title = { Text("Select Region", color = TextPrimary, fontWeight = FontWeight.Bold) },
                         text = {
@@ -2114,9 +2114,9 @@ fun WatchTogetherHubDialog(
                     }
 
                     if (showJoinCodeDialog) {
-                        AlertDialog(
+                        com.example.ui.theme.CineflixAlertDialog(
                             onDismissRequest = { showJoinCodeDialog = false },
-                            containerColor = ObsidianCard,
+                            containerColor = com.example.ui.theme.CineflixPopupSurface,
                             title = {
                                 Text(
                                     text = "Join Watch Party",
@@ -2344,9 +2344,9 @@ fun SettingsScreen(
         viewModel.lockAdultCategory()
         showPin = false
     })
-    if (showPhoto) AlertDialog(
+    if (showPhoto) com.example.ui.theme.CineflixAlertDialog(
         onDismissRequest = { showPhoto = false },
-        containerColor = Color(0xFF191919),
+        containerColor = com.example.ui.theme.CineflixPopupSurface,
         title = { Text("Profile picture", color = Color.White) },
         text = { Text("Customize your profile on this device.", color = Color(0xFFAAAAAA)) },
         confirmButton = { TextButton(onClick = {
@@ -2362,9 +2362,9 @@ fun SettingsScreen(
             else TextButton(onClick = { showPhoto = false }) { Text("Cancel", color = Color(0xFFAAAAAA)) }
         }
     )
-    if (showName) AlertDialog(
+    if (showName) com.example.ui.theme.CineflixAlertDialog(
         onDismissRequest = { showName = false },
-        containerColor = Color(0xFF191919),
+        containerColor = com.example.ui.theme.CineflixPopupSurface,
         title = { Text("Edit profile name", color = Color.White) },
         text = { OutlinedTextField(nameInput, { nameInput = it.take(80) }, label = { Text("Name") }, singleLine = true) },
         confirmButton = { TextButton(enabled = nameInput.isNotBlank(), onClick = {
@@ -2374,9 +2374,9 @@ fun SettingsScreen(
         }) { Text("Save", color = Color.White) } },
         dismissButton = { TextButton(onClick = { showName = false }) { Text("Cancel", color = Color(0xFFAAAAAA)) } }
     )
-    if (showPremium) AlertDialog(
+    if (showPremium) com.example.ui.theme.CineflixAlertDialog(
         onDismissRequest = { showPremium = false },
-        containerColor = Color(0xFF191919),
+        containerColor = com.example.ui.theme.CineflixPopupSurface,
         title = { Text("CineFlix Premium", color = Color.White) },
         text = { Text("Premium is coming soon. Plans and purchases are not available yet. All current features remain free.", color = Color(0xFFCCCCCC)) },
         confirmButton = { TextButton(onClick = { showPremium = false }) { Text("Got it", color = Color.White) } }

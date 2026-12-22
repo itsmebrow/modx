@@ -205,9 +205,9 @@ fun UniversalDownloadSheet(
     ModalBottomSheet(
         onDismissRequest = { if (activePicker != null) activePicker = null else onDismiss() },
         sheetState = sheetState,
-        containerColor = Color(0xFF101010),
+        containerColor = com.example.ui.theme.CineflixPopupSurface,
         contentColor = Color.White,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
             // Header
@@ -565,8 +565,8 @@ private fun DownloadPickerDialog(
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF151515),
-            border = BorderStroke(1.dp, Color(0xFF343434))) {
+        Surface(shape = RoundedCornerShape(26.dp), color = com.example.ui.theme.CineflixPopupSurface,
+            border = BorderStroke(1.dp, com.example.ui.theme.CineflixPopupBorder)) {
             Column(Modifier.fillMaxWidth().padding(18.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

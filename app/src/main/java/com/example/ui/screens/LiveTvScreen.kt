@@ -1403,8 +1403,8 @@ fun SelectCountryDialog(
             modifier = Modifier
                 .fillMaxWidth(0.9f)
                 .fillMaxHeight(0.85f),
-            colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-            shape = RoundedCornerShape(16.dp)
+            colors = CardDefaults.cardColors(containerColor = com.example.ui.theme.CineflixPopupSurface),
+            shape = RoundedCornerShape(26.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -2652,7 +2652,7 @@ fun UnifiedLiveTvPlayerDialog(
 
             // Audio Track Selection Dialog
             if (showAudioDialog && availableAudioTracks.isNotEmpty()) {
-                AlertDialog(
+                com.example.ui.theme.CineflixAlertDialog(
                     onDismissRequest = { showAudioDialog = false },
                     title = {
                         Text("Audio Language Tracks", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)

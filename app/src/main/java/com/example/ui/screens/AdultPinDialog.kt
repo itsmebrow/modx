@@ -21,7 +21,7 @@ fun AdultPinDialog(manage: Boolean, onDismiss: () -> Unit, onSuccess: () -> Unit
     val context = LocalContext.current
     val account = rememberCineflixUser()
     if (account == null) {
-        AlertDialog(onDismissRequest = onDismiss, containerColor = ObsidianCard,
+        com.example.ui.theme.CineflixAlertDialog(onDismissRequest = onDismiss, containerColor = com.example.ui.theme.CineflixPopupSurface,
             title = { Text("Sign in required", color = Color.White) },
             text = { Text("Sign in with a verified CineFlix account before creating a PIN or unlocking 18+ content. Adults only.", color = TextSecondary) },
             confirmButton = { TextButton(onClick = onDismiss) { Text("Got it", color = Color.White) } })
@@ -51,9 +51,9 @@ fun AdultPinDialog(manage: Boolean, onDismiss: () -> Unit, onSuccess: () -> Unit
         )
     }
 
-    AlertDialog(
+    com.example.ui.theme.CineflixAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        containerColor = ObsidianCard,
+        containerColor = com.example.ui.theme.CineflixPopupSurface,
         title = { Text(if (manage) { if (exists) "Change 18+ PIN" else "Create 18+ PIN" } else "Unlock 18+", color = Color.White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

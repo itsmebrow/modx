@@ -496,8 +496,8 @@ fun DownloadItemOptionsMenu(
         DropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            shape = RoundedCornerShape(12.dp),
-            containerColor = Color(0xFF222222),
+            shape = RoundedCornerShape(18.dp),
+            containerColor = com.example.ui.theme.CineflixPopupSurface,
             tonalElevation = 0.dp,
             shadowElevation = 8.dp
         ) {
@@ -1273,8 +1273,8 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                             DropdownMenu(
                                                 expanded = showMenuExpanded,
                                                 onDismissRequest = { showMenuExpanded = false },
-                                                shape = RoundedCornerShape(12.dp),
-                                                containerColor = Color(0xFF222222),
+                                                shape = RoundedCornerShape(18.dp),
+                                                containerColor = com.example.ui.theme.CineflixPopupSurface,
                                                 tonalElevation = 0.dp,
                                                 shadowElevation = 8.dp
                                             ) {
@@ -1393,9 +1393,9 @@ fun DownloadScreen(viewModel: MovieViewModel) {
         }
         
         cancelTarget?.let { target ->
-            AlertDialog(
+            com.example.ui.theme.CineflixAlertDialog(
                 onDismissRequest = { cancelTarget = null },
-                containerColor = Color(0xFF161616),
+                containerColor = com.example.ui.theme.CineflixPopupSurface,
                 titleContentColor = Color.White,
                 textContentColor = TextSecondary,
                 title = { Text("Cancel download?") },
@@ -1417,9 +1417,9 @@ fun DownloadScreen(viewModel: MovieViewModel) {
 
             ModalBottomSheet(
                 onDismissRequest = { playerPickerFile = null },
-                containerColor = com.example.ui.theme.ObsidianCard,
+                containerColor = com.example.ui.theme.CineflixPopupSurface,
                 contentColor = TextPrimary,
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 dragHandle = {
                     Box(
                         modifier = Modifier

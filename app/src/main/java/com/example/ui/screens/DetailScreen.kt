@@ -233,7 +233,9 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                                 enabled = audioOptions.isNotEmpty() && !viewModel.isLoadingDetails && !viewModel.isPlaybackLoading,
                                                 onClick = { audioMenu = true }
                                             )
-                                            DropdownMenu(expanded = audioMenu, onDismissRequest = { audioMenu = false }) {
+                                            DropdownMenu(expanded = audioMenu, onDismissRequest = { audioMenu = false },
+                                                shape = RoundedCornerShape(18.dp), containerColor = com.example.ui.theme.CineflixPopupSurface,
+                                                border = BorderStroke(1.dp, com.example.ui.theme.CineflixPopupBorder), tonalElevation = 0.dp) {
                                                 audioOptions.forEach { option ->
                                                     DropdownMenuItem(
                                                         text = { Text(englishDetailLabel(option.name)) },
@@ -258,7 +260,9 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                                 enabled = viewModel.seasonsList.size > 1 && !viewModel.isLoadingEpisodes,
                                                 onClick = { seasonMenu = true }
                                             )
-                                            DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
+                                            DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false },
+                                                shape = RoundedCornerShape(18.dp), containerColor = com.example.ui.theme.CineflixPopupSurface,
+                                                border = BorderStroke(1.dp, com.example.ui.theme.CineflixPopupBorder), tonalElevation = 0.dp) {
                                                 viewModel.seasonsList.forEach { season ->
                                                     DropdownMenuItem(
                                                         text = { Text("Season $season") },
@@ -409,7 +413,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
         )
 
         if (showInfo) {
-            AlertDialog(onDismissRequest = { showInfo = false }, containerColor = Color(0xFF181818),
+            com.example.ui.theme.CineflixAlertDialog(onDismissRequest = { showInfo = false }, containerColor = com.example.ui.theme.CineflixPopupSurface,
                 title = { Text(displayTitle, color = Color.White, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {

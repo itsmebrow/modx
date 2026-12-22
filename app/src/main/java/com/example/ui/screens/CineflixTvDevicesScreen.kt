@@ -134,7 +134,7 @@ fun CineflixTvDevicesScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
     approval?.let { pending ->
         val id = pending.id
         val tvName = pending.name
-        AlertDialog(onDismissRequest = { approval = null }, title = { Text("Approve TV connection") },
+        com.example.ui.theme.CineflixAlertDialog(onDismissRequest = { approval = null }, title = { Text("Approve TV connection") },
             text = { Text("Device: $tvName\nTV reference: ${id.takeLast(8).uppercase()}\n\nCompare the reference on your TV before approving.") },
             confirmButton = { TextButton(onClick = {
                 approval = null
@@ -148,7 +148,7 @@ fun CineflixTvDevicesScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
             }) { Text("Approve") } }, dismissButton = { TextButton(onClick = { approval = null }) { Text("Cancel") } })
     }
     revoke?.let { device ->
-        AlertDialog(onDismissRequest = { revoke = null }, title = { Text("Remove TV?") }, text = { Text("${device.name} will need to sign in again.") },
+        com.example.ui.theme.CineflixAlertDialog(onDismissRequest = { revoke = null }, title = { Text("Remove TV?") }, text = { Text("${device.name} will need to sign in again.") },
             confirmButton = { TextButton(onClick = {
                 revoke = null
                 perform { uid ->

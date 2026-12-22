@@ -68,10 +68,10 @@ internal fun CineflixAnnouncement(canShow: Boolean): Boolean {
             edit.putString("last_id", notice.id).putLong("next_at", if (opened) Long.MAX_VALUE else System.currentTimeMillis()+86400000L).apply()
             revision++
         }
-        AlertDialog(
+        com.example.ui.theme.CineflixAlertDialog(
             onDismissRequest = { if (!notice.force) acknowledge(false) },
             properties = DialogProperties(dismissOnBackPress = !notice.force, dismissOnClickOutside = false),
-            containerColor = Color(0xFF171717), shape = RoundedCornerShape(22.dp),
+            containerColor = com.example.ui.theme.CineflixPopupSurface, shape = RoundedCornerShape(26.dp),
             title = { Column { Text(if (notice.force) "IMPORTANT ANNOUNCEMENT" else "CINEFLIX ANNOUNCEMENT", color = Color(0xFFAAAAAA), fontSize = 11.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(8.dp)); Text(notice.title, color = Color.White, fontWeight = FontWeight.Bold) } },
             text = { Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(notice.message, color = Color(0xFFDDDDDD))

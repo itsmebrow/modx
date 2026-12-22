@@ -179,7 +179,7 @@ fun TelegramJoinDialog(
         )
     ) {
         Box(Modifier.widthIn(max = 380.dp).fillMaxWidth(0.9f).clip(shape)
-            .background(Color(0xFF111111)).border(1.dp, Color(0xFF353535), shape)) {
+            .background(com.example.ui.theme.CineflixPopupSurface).border(1.dp, com.example.ui.theme.CineflixPopupBorder, shape)) {
             Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).verticalScroll(rememberScrollState())) {
                 Box(Modifier.fillMaxWidth().height(138.dp)
                     .background(Brush.verticalGradient(listOf(Color(0xFF292929), Color(0xFF111111))))
@@ -302,8 +302,8 @@ private fun CineflixUpdatePanel(
         java.net.URI(updateInfo.downloadUrl).path.endsWith(".apk", ignoreCase = true)
     }.getOrDefault(false) }
     val shape = RoundedCornerShape(26.dp)
-    Column(Modifier.widthIn(max = 400.dp).fillMaxWidth().clip(shape).background(Color(0xFF111111))
-        .border(1.dp, Color(0xFF343434), shape).heightIn(max = 650.dp).verticalScroll(rememberScrollState()),
+    Column(Modifier.widthIn(max = 400.dp).fillMaxWidth().clip(shape).background(com.example.ui.theme.CineflixPopupSurface)
+        .border(1.dp, com.example.ui.theme.CineflixPopupBorder, shape).heightIn(max = 650.dp).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(134.dp)
             .background(Brush.verticalGradient(listOf(Color(0xFF292929), Color(0xFF111111))))

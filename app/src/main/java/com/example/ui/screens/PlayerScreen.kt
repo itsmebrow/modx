@@ -2544,7 +2544,9 @@ fun PlayerScreen(
                     PlayerLayoutColumn(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(ObsidianDark)
+                            .padding(top = 6.dp, start = 8.dp, end = 8.dp)
+                            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                            .background(com.example.ui.theme.CineflixPopupSurface)
                             .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 16.dp)
                             .verticalScroll(rememberScrollState())
@@ -2822,7 +2824,7 @@ fun PlayerScreen(
                                                         activeSheet = null
                                                     },
                                                     colors = ButtonDefaults.buttonColors(
-                                                        containerColor = if (isSelected) Color.White else Color(0xFF222222)
+                                                        containerColor = if (isSelected) Color.White else Color(0xFF2A2A30)
                                                     ),
                                                     shape = RoundedCornerShape(12.dp),
                                                     contentPadding = PaddingValues(horizontal = if (activeSheet == "episodes") 4.dp else 14.dp),
@@ -3560,9 +3562,9 @@ fun PlayerScreen(
                                 }
 
                                 if (showCreateW2GDialog && createdRoomCode != null) {
-                                    AlertDialog(
+                                    com.example.ui.theme.CineflixAlertDialog(
                                         onDismissRequest = { showCreateW2GDialog = false },
-                                        containerColor = ObsidianCard,
+                                        containerColor = com.example.ui.theme.CineflixPopupSurface,
                                         title = {
                                             Text(
                                                 text = "Watch Party Created!",
@@ -3623,9 +3625,9 @@ fun PlayerScreen(
 
                                 if (viewModel.showActiveRoomDialog && viewModel.activeExistingW2GRoom != null) {
                                     val existing = viewModel.activeExistingW2GRoom!!
-                                    AlertDialog(
+                                    com.example.ui.theme.CineflixAlertDialog(
                                         onDismissRequest = { viewModel.showActiveRoomDialog = false },
-                                        containerColor = ObsidianCard,
+                                        containerColor = com.example.ui.theme.CineflixPopupSurface,
                                         title = {
                                             Text(
                                                 text = "Active Watch Party Found",
@@ -4310,8 +4312,9 @@ fun PlayerScreen(
                         .widthIn(max = 480.dp).fillMaxWidth()
                         .fillMaxHeight(if (isPlayerSheet) 0.85f else 0.6f)
                         .clickable(enabled = false) {}, // prevent click-through
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF121212)),
-                    shape = if (isPlayerSheet) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                    colors = CardDefaults.cardColors(containerColor = com.example.ui.theme.CineflixPopupSurface),
+                    border = BorderStroke(1.dp, com.example.ui.theme.CineflixPopupBorder),
+                    shape = if (isPlayerSheet) RoundedCornerShape(26.dp) else RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -4593,7 +4596,7 @@ fun PlayerScreen(
                                                 activeSheet = null
                                             },
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (isSelected) Color.White else Color(0xFF222222)
+                                                containerColor = if (isSelected) Color.White else Color(0xFF2A2A30)
                                             ),
                                             shape = RoundedCornerShape(12.dp),
                                             contentPadding = PaddingValues(horizontal = if (activeSheet == "episodes") 4.dp else 14.dp),
@@ -5905,7 +5908,7 @@ fun OfflinePlayerScreen(
                                                     activeOfflineSheet = null
                                                 },
                                                 colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (isSelected) Color.White else Color(0xFF222222)
+                                                    containerColor = if (isSelected) Color.White else Color(0xFF2A2A30)
                                                 ),
                                                 shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier
@@ -5958,7 +5961,7 @@ fun OfflinePlayerScreen(
                                                     activeOfflineSheet = null
                                                 },
                                                 colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (isSelected) Color.White else Color(0xFF222222)
+                                                    containerColor = if (isSelected) Color.White else Color(0xFF2A2A30)
                                                 ),
                                                 shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier

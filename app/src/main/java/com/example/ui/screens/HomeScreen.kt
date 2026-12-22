@@ -732,9 +732,9 @@ private fun CineflixNotificationDialog(onDismiss: () -> Unit) {
             manager.activeNotifications.sortedByDescending { it.postTime }
         }.getOrDefault(emptyList())
     }
-    AlertDialog(
+    com.example.ui.theme.CineflixAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = ObsidianCard,
+        containerColor = com.example.ui.theme.CineflixPopupSurface,
         title = { Text("Notifications", color = Color.White, fontWeight = FontWeight.Bold) },
         text = {
             if (alerts.isEmpty()) {
