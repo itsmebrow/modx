@@ -111,6 +111,8 @@ dependencies {
   implementation(libs.coil.svg)
   implementation(libs.converter.moshi)
   implementation("com.google.firebase:firebase-auth")
+  implementation("com.google.firebase:firebase-database")
+  implementation("androidx.lifecycle:lifecycle-process:2.8.7")
   implementation("androidx.credentials:credentials:1.3.0")
   implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
   implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
