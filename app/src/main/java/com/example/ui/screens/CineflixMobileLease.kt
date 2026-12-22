@@ -83,8 +83,13 @@ internal fun CineflixMobileSessionGate(onAccessLost: () -> Unit, content: @Compo
     if (!CineflixMobileLease.enabled) { content(); return }
     val account = rememberCineflixUser()
     if (account == null) { content(); return }
-    val uid = account.uid
-    key(uid) {
+    key(account.uid) {
+        CineflixMobileSessionContent(account.uid, onAccessLost, content)
+    }
+}
+
+@Composable
+private fun CineflixMobileSessionContent(uid: String, onAccessLost: () -> Unit, content: @Composable () -> Unit) {
         val context = LocalContext.current
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         val scope = rememberCoroutineScope()
@@ -101,14 +106,14 @@ internal fun CineflixMobileSessionGate(onAccessLost: () -> Unit, content: @Compo
                 while (true) {
                     try {
                         val result = CineflixMobileLease.claim(context, uid)
-                        if (CineflixEntryAccount.authOrNull()?.currentUser?.uid != uid) return@repeatOnLifecycle
+                        if (CineflixEntryAccount.authOrNull()?.currentUser?.uid != uid) break
                         approved = result.status == 200 && result.data.optBoolean("accepted", false)
                         status = result.status
                         if (!approved) {
                             onAccessLost()
                             val mine = CineflixMobileLease.currentId(context, uid)
                             val listed = CineflixMobileLease.list(uid)
-                            if (CineflixEntryAccount.authOrNull()?.currentUser?.uid != uid) return@repeatOnLifecycle
+                            if (CineflixEntryAccount.authOrNull()?.currentUser?.uid != uid) break
                             val array = listed.data.optJSONArray("devices")
                             devices = if (listed.status != 200 || array == null) emptyList() else buildList {
                                 for (i in 0 until array.length()) {
@@ -130,7 +135,9 @@ internal fun CineflixMobileSessionGate(onAccessLost: () -> Unit, content: @Compo
                 }
             }
         }
-        if (approved) { content(); return@key }
+        if (approved) {
+            content()
+        } else {
         BackHandler { }
         Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()
             .verticalScroll(rememberScrollState()).padding(24.dp),
@@ -177,5 +184,5 @@ internal fun CineflixMobileSessionGate(onAccessLost: () -> Unit, content: @Compo
                 }) { Text("Remove") } },
                 dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
         }
-    }
+        }
 }
