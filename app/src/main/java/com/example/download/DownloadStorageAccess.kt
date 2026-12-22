@@ -13,19 +13,20 @@ import androidx.core.app.ActivityCompat
 import java.io.File
 
 /**
- * Shared download storage resolution + runtime permission helpers for AnyFilm.
+ * Shared download storage resolution + runtime permission helpers for CineFlix.
  *
- * Android 11+ refuses writes into the shared Movies/AnyFilm folder until the app holds
+ * Android 11+ refuses writes into the shared Movies/CineFlix folder until the app holds
  * All-files access (MANAGE_EXTERNAL_STORAGE). Android 6..10 need the legacy
  * WRITE_EXTERNAL_STORAGE runtime grant. Every directory is verified with a real
  * create probe because scoped storage can report exists()/canWrite() while still
  * failing file creation with EPERM.
  */
 object DownloadStorageAccess {
-    const val APP_FOLDER = "AnyFilm"
+    const val APP_FOLDER = "CineFlix"
+    private const val LEGACY_FOLDER = "AnyFilm" // Read-only discovery for existing downloads.
     const val REQUEST_WRITE_STORAGE = 102
 
-    /** Public Movies/AnyFilm folder only when writable; otherwise app-specific, then internal. */
+    /** Public Movies/CineFlix folder only when writable; otherwise app-specific, then internal. */
     fun directory(context: Context, storageMode: String): File {
         if (storageMode == "sdcard") {
             try {
@@ -60,6 +61,17 @@ object DownloadStorageAccess {
         val internalDir = File(context.filesDir, APP_FOLDER)
         if (!internalDir.exists()) internalDir.mkdirs()
         return internalDir
+    }
+
+    /** Discover both new and existing files without moving or deleting user data. */
+    fun candidateDirectories(context: Context): List<File> {
+        val roots = mutableListOf<File>()
+        runCatching { roots.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)) }
+        runCatching { context.getExternalFilesDirs(Environment.DIRECTORY_MOVIES)?.filterNotNull()?.let(roots::addAll) }
+        roots.add(context.filesDir)
+        val dirs = roots.flatMap { root -> listOf(File(root, APP_FOLDER), File(root, LEGACY_FOLDER)) }.toMutableList()
+        runCatching { dirs.add(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Genga World")) }
+        return dirs.distinctBy { it.absolutePath }
     }
 
     fun hasPublicStorageAccess(): Boolean =

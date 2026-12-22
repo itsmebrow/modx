@@ -1,0 +1,3 @@
+# CineFlix branding migration
+
+New downloads use Movies/CineFlix. Discovery includes existing AnyFilm directories in public, app-specific, removable and internal storage and the older Genga World folder. Existing files and absolute job paths are not moved or deleted. Legacy Android notification channel IDs remain to preserve OS preferences; legacy WorkManager names are cancelled. App-visible labels and links now use CineFlix. Inherited sponsor gateway requests and external browser launching are disabled; no provider-side entitlement or authentication changes. Upstream attribution remains. version.json is not the update authority; Firebase appUpdate remains authoritative. No APK build or live tests performed.

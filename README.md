@@ -1,4 +1,4 @@
-
+# CineFlix Rebuild
 
 ## 🌟 Key Features
 
@@ -57,8 +57,8 @@
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/solo12345689/AnyFilm.git
-cd AnyFilm
+git clone https://github.com/itsmebrow/modx.git
+cd modx
 ```
 
 ### 2. Generate Debug APK
@@ -95,18 +95,6 @@ The signed release APK will be at:
 
 ---
 
-## 📊 Star History
+## Upstream attribution
 
-<a href="https://www.star-history.com/?repos=solo12345689%2FAnyFilm&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=solo12345689/AnyFilm&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=solo12345689/AnyFilm&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=solo12345689/AnyFilm&type=date&legend=top-left" />
- </picture>
-</a>
-
----
-
-<p align="center">
-  Made with ❤️ by <a href="https://github.com/solo12345689">solo12345689</a>
-</p>
+This rebuild contains code derived from [AnyFilm](https://github.com/solo12345689/AnyFilm) by [solo12345689](https://github.com/solo12345689). Retain applicable upstream license and attribution notices. CineFlix is the current application branding; upstream links here are attribution only.

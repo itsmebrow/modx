@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit
 
 object AppNotificationHelper {
 
+    // Preserve existing channel IDs so Android notification preferences survive updates.
     const val CHANNEL_UPDATES = "anyfilm_updates"
     const val CHANNEL_RECOMMENDATIONS = "anyfilm_recommendations"
 
@@ -51,7 +52,7 @@ object AppNotificationHelper {
             "App Updates",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Notifications when a new AnyFilm version is available"
+            description = "Notifications when a new CineFlix version is available"
             enableLights(true)
             enableVibration(true)
         }
@@ -94,7 +95,7 @@ object AppNotificationHelper {
 
         val builder = NotificationCompat.Builder(context, CHANNEL_RECOMMENDATIONS)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Welcome to AnyFilm!")
+            .setContentTitle("Welcome to CineFlix!")
             .setContentText("Stream movies, anime, series & live TV for free — tap to start watching.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
@@ -132,7 +133,7 @@ object AppNotificationHelper {
 
         val builder = NotificationCompat.Builder(context, CHANNEL_UPDATES)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("AnyFilm v$versionName Update Available")
+            .setContentTitle("CineFlix v$versionName Update Available")
             .setContentText(summary)
             .setStyle(
                 NotificationCompat.BigTextStyle()

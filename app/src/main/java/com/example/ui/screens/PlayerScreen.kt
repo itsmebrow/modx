@@ -3381,7 +3381,7 @@ fun PlayerScreen(
                                         type = "text/plain"
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "Watching ${subject.name} on AnyFilm\nDownload AnyFilm: https://anyfilm.pages.dev/"
+                                            "Watching ${subject.name} on CineFlix\nDownload CineFlix: https://cineflixbd.net/"
                                         )
                                     }
                                     context.startActivity(Intent.createChooser(send, "Share"))

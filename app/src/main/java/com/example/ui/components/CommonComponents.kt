@@ -346,7 +346,7 @@ fun SupportUnlockDialog(
 
                 androidx.compose.foundation.Image(
                     painter = androidx.compose.ui.res.painterResource(id = imageRes),
-                    contentDescription = "Support AnyFilm",
+                    contentDescription = "Support CineFlix",
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp)
@@ -372,9 +372,9 @@ fun SupportUnlockDialog(
 
                 Text(
                     text = when (dialogState) {
-                        SupportDialogState.INITIAL -> "Support AnyFilm by staying on our sponsor's page for at least 13 seconds in your browser to unlock 12 hours of unlimited streaming & downloads!"
+                        SupportDialogState.INITIAL -> "Support CineFlix by staying on our sponsor's page for at least 13 seconds in your browser to unlock 12 hours of unlimited streaming & downloads!"
                         SupportDialogState.TOO_EARLY -> "Please stay on the sponsor page for at least 13 seconds so our sponsor can verify your visit.\n(You only stayed for ${elapsedSeconds}s)"
-                        SupportDialogState.SUCCESS -> "12 Hours of unlimited Castle & AniFam access has been unlocked! Thank you for supporting AnyFilm ❤️"
+                        SupportDialogState.SUCCESS -> "12 Hours of unlimited Castle & AniFam access has been unlocked! Thank you for supporting CineFlix ❤️"
                     },
                     fontSize = 13.sp,
                     color = if (dialogState == SupportDialogState.TOO_EARLY) CinematicRed else TextSecondary,
