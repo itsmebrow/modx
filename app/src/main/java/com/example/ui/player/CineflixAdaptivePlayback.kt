@@ -37,6 +37,24 @@ internal fun cineflixQualityMenu(streams: List<StreamItem>, current: StreamItem?
     return listOfNotNull(option) + fixed
 }
 
+internal data class CineflixQualityEntry(
+    val stream: StreamItem,
+    val label: String,
+    val sourceNumber: Int? = null
+)
+
+internal fun cineflixQualityAndSourceMenu(streams: List<StreamItem>, actualSources: List<StreamItem>, current: StreamItem?): List<CineflixQualityEntry> {
+    val regular = cineflixQualityMenu(streams, current).map { CineflixQualityEntry(it, it.quality) }
+    val real = actualSources.filter { validPlaybackStream(it) }.distinctBy { it.url to it.cookie }
+    return regular + real.mapIndexed { index, stream ->
+        CineflixQualityEntry(stream, "Source ${index + 1} · ${stream.quality.ifBlank { "Original" }}", index + 1)
+    }
+}
+
+internal fun cineflixMenuSelected(viewModel: MovieViewModel, entry: CineflixQualityEntry, pinned: StreamItem?): Boolean =
+    if (pinned != null) entry.sourceNumber != null && entry.stream == pinned
+    else entry.sourceNumber == null && cineflixQualitySelected(viewModel, entry.stream)
+
 internal fun cineflixQualitySelected(viewModel: MovieViewModel, item: StreamItem): Boolean =
     if (viewModel.defaultStreamQuality.equals("Auto", true)) item.quality.equals("Auto", true)
     else !item.quality.equals("Auto", true) && viewModel.selectedStream == item

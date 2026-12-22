@@ -363,8 +363,11 @@ fun PlayerScreen(
             .map { if (it.name.isBlank()) it.copy(name = subject.originalLanguage?.takeIf { name -> name.isNotBlank() } ?: "Original audio") else it }
             .distinctBy { it.resourceId }
     }
-    val availablePlayerStreams = remember(playInfo.streamList, selectedStream) {
-        cineflixQualityMenu(playInfo.streamList, selectedStream)
+    var pinnedTestSource by remember(subject.id, viewModel.currentEpisode?.episodeId, viewModel.selectedResource?.resourceId) {
+        mutableStateOf<StreamItem?>(null)
+    }
+    val availablePlayerStreams = remember(playInfo.streamList, playInfo.sourceList, selectedStream) {
+        cineflixQualityAndSourceMenu(playInfo.streamList, playInfo.sourceList, selectedStream)
     }
 
     // Double-tap Gesture Indicator States
@@ -728,7 +731,7 @@ fun PlayerScreen(
             exoPlayer.clearMediaItems()
         }
         if (streamUrl.isNotEmpty()) {
-            val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality, if (legacyEngine) "Legacy" else "Current")
+            val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality, if (legacyEngine) "Legacy" else "Current", availablePlayerStreams.firstOrNull { it.sourceNumber != null && it.stream == pinnedTestSource }?.sourceNumber)
             val defaultUa = when {
                 viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
                 viewModel.isAniFam -> "okhttp/4.12.0"
@@ -1035,7 +1038,7 @@ fun PlayerScreen(
     }
 
     // Playback error listener: recover ONCE per source (signed stream URLs expire after ~10-15 min)
-    DisposableEffect(exoPlayer, streamRetryKey) {
+    DisposableEffect(exoPlayer, streamRetryKey, pinnedTestSource) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 // Ignore errors for the dummy playlist transition item (placeholder media in
@@ -1053,7 +1056,8 @@ fun PlayerScreen(
                 viewModel.playbackProgressMs = failedPos
 
                 val retryKey = viewModel.currentEpisode?.episodeId ?: streamUrl
-                val allowed = retryKey == streamRetryKey && streamRetryCount < 1
+                // A manually pinned test source must never silently switch to another source.
+                val allowed = pinnedTestSource == null && retryKey == streamRetryKey && streamRetryCount < 1
                 if (allowed) {
                     streamRetryCount += 1
                     isRetryingStream = true
@@ -1102,7 +1106,7 @@ fun PlayerScreen(
         player = exoPlayer, meter = playbackBandwidth, viewModel = viewModel,
         subjectId = subject.id, episodeId = viewModel.currentEpisode?.episodeId,
         resourceId = viewModel.selectedResource?.resourceId,
-        deviceCap = deviceQualityCap, enabled = !legacyEngine && autoQuality && !isCastConnected && !isSeeking && !viewModel.isPlaybackLoading
+        deviceCap = deviceQualityCap, enabled = pinnedTestSource == null && !legacyEngine && autoQuality && !isCastConnected && !isSeeking && !viewModel.isPlaybackLoading
     )
 
     // Dynamic subtitle track sync (including embedded HLS text tracks for MX Player)
@@ -2569,7 +2573,7 @@ fun PlayerScreen(
                                         "language" -> "Select language"
                                         "season" -> "${viewModel.seasonsList.size} seasons"
                                         "subtitle" -> "Select subtitle"
-                                        "quality" -> "Select quality"
+                                        "quality" -> "Quality & video sources"
                                         "speed" -> "Playback speed"
                                         "episodes" -> "All episodes"
                                         else -> ""
@@ -2763,7 +2767,7 @@ fun PlayerScreen(
                                                     "language" -> viewModel.selectedResource?.resourceId == (item as com.example.data.model.ResourceDetector).resourceId
                                                     "season" -> viewModel.selectedSeason == item
                                                     "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
-                                                    "quality" -> cineflixQualitySelected(viewModel, item as StreamItem)
+                                                    "quality" -> cineflixMenuSelected(viewModel, item as CineflixQualityEntry, pinnedTestSource)
                                                     "speed" -> {
                                                         val currentSpeed = exoPlayer.playbackParameters.speed
                                                         val itemSpeed = when (item as String) {
@@ -2796,7 +2800,18 @@ fun PlayerScreen(
                                                                 }
                                                             }
                                                             "quality" -> {
-                                                                cineflixChooseQuality(viewModel, exoPlayer, item as StreamItem)
+                                                                val entry = item as CineflixQualityEntry
+                                                                if (entry.sourceNumber != null) {
+                                                                    pinnedTestSource = entry.stream
+                                                                    viewModel.playbackProgressMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                                                    // Retain native adaptive track selection for a real adaptive source.
+                                                                    viewModel.selectedStream = entry.stream
+                                                                    CineflixPlaybackDiagnostics.resetForSourceTest()
+                                                                    mediaRebuildTick += 1
+                                                                } else {
+                                                                    pinnedTestSource = null
+                                                                    cineflixChooseQuality(viewModel, exoPlayer, entry.stream)
+                                                                }
                                                             }
                                                             "speed" -> {
                                                                 val speedVal = when (item as String) {
@@ -2830,7 +2845,7 @@ fun PlayerScreen(
                                                             "language" -> (item as com.example.data.model.ResourceDetector).name
                                                             "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
                                                             "subtitle" -> if (item == "None") "Off" else item as String
-                                                            "quality" -> (item as com.example.data.model.StreamItem).quality
+                                                            "quality" -> (item as CineflixQualityEntry).label
                                                             "speed" -> item as String
                                                             "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
                                                             else -> ""
@@ -4324,7 +4339,7 @@ fun PlayerScreen(
                                     "language" -> "Select language"
                                     "season" -> "${viewModel.seasonsList.size} seasons"
                                     "subtitle" -> "Select subtitle"
-                                    "quality" -> "Select quality"
+                                    "quality" -> "Quality & video sources"
                                     "speed" -> "Playback speed"
                                     "episodes" -> "All episodes"
                                     else -> ""
@@ -4522,7 +4537,7 @@ fun PlayerScreen(
                                             "language" -> viewModel.selectedResource?.resourceId == (item as com.example.data.model.ResourceDetector).resourceId
                                             "season" -> viewModel.selectedSeason == item
                                             "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
-                                            "quality" -> cineflixQualitySelected(viewModel, item as StreamItem)
+                                            "quality" -> cineflixMenuSelected(viewModel, item as CineflixQualityEntry, pinnedTestSource)
                                             "speed" -> {
                                                 val currentSpeed = exoPlayer.playbackParameters.speed
                                                 val itemSpeed = when (item as String) {
@@ -4555,7 +4570,18 @@ fun PlayerScreen(
                                                         }
                                                     }
                                                     "quality" -> {
-                                                        cineflixChooseQuality(viewModel, exoPlayer, item as StreamItem)
+                                                        val entry = item as CineflixQualityEntry
+                                                                if (entry.sourceNumber != null) {
+                                                                    pinnedTestSource = entry.stream
+                                                                    viewModel.playbackProgressMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                                                    // Retain native adaptive track selection for a real adaptive source.
+                                                                    viewModel.selectedStream = entry.stream
+                                                                    CineflixPlaybackDiagnostics.resetForSourceTest()
+                                                                    mediaRebuildTick += 1
+                                                                } else {
+                                                                    pinnedTestSource = null
+                                                                    cineflixChooseQuality(viewModel, exoPlayer, entry.stream)
+                                                                }
                                                     }
                                                     "speed" -> {
                                                         val speedVal = when (item as String) {
@@ -4589,7 +4615,7 @@ fun PlayerScreen(
                                                     "language" -> (item as com.example.data.model.ResourceDetector).name
                                                     "season" -> "Season ${(item as Int).toString().padStart(2, '0')}"
                                                     "subtitle" -> if (item == "None") "Off" else item as String
-                                                    "quality" -> (item as com.example.data.model.StreamItem).quality
+                                                    "quality" -> (item as CineflixQualityEntry).label
                                                     "speed" -> item as String
                                                     "episodes" -> (item as com.example.data.model.Episode).episodeNumber.toString().padStart(2, '0')
                                                     else -> ""

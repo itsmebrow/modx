@@ -92,6 +92,8 @@ internal fun CineflixDiagnosticsPage(onBack: () -> Unit) {
     val average = if (report.transferMs > 0) (report.transferredBytes.toDouble() * 8000.0 / report.transferMs).toLong() else null
     val rows = listOf(
         "Playback engine" to (report.engine ?: "Not measured"),
+        "Selected source" to (report.sourceNumber?.let { "Source $it" } ?: "Automatic / quality selection"),
+        "Media hostname" to (report.host ?: "Not measured"),
         "Quality" to (report.quality ?: "Not measured"),
         "Actual video height" to (report.actualHeight?.let { "${it}p" } ?: "Not measured"),
         "Media restarts" to report.mediaRestarts.toString(),

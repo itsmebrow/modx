@@ -135,7 +135,9 @@ data class PlayInfo(
     val streamList: List<StreamItem> = emptyList(),
     val subTitleList: List<SubtitleItem> = emptyList(),
     val skipIntroStartSec: Int? = null,
-    val skipIntroEndSec: Int? = null
+    val skipIntroEndSec: Int? = null,
+    // Actual playable source URLs returned by the provider, not synthesized quality variants.
+    val sourceList: List<StreamItem> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)

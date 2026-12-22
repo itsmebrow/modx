@@ -643,6 +643,7 @@ fun rewriteStreamJson(jsonStr: String): String {
     
     val responseMap = mapOf(
         "streamList" to streamList,
+        "sourceList" to ((parsed["sourceList"] as? List<*>) ?: emptyList<Any>()),
         "subTitleList" to subTitleList
     )
     return mapAdapter.toJson(responseMap)

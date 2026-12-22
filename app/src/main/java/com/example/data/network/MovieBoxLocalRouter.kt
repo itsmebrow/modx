@@ -2675,8 +2675,21 @@ class MovieBoxLocalRouter(private val context: Context) {
                             }
                         }
 
+                        // Preserve every distinct allowed stream from the web playback response.
+                        // Do not turn placeholders, restricted resources or guessed resolutions into test sources.
+                        val realSourceList = webPlay?.takeUnless { it.restricted }?.streams.orEmpty()
+                            .distinctBy { it.url }
+                            .map { source ->
+                                mapOf(
+                                    "quality" to source.quality,
+                                    "url" to source.url,
+                                    "size" to source.size,
+                                    "cookie" to MovieBoxWebContract.MEDIA_COOKIE
+                                )
+                            }
                         val responseBody = mapOf(
                             "code" to 0,
+                            "sourceList" to realSourceList,
                             "url" to workingUrl,
                             "quality" to quality,
                             "cookie" to workingCookie,
