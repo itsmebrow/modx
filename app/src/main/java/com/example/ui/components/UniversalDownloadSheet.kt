@@ -567,7 +567,7 @@ private fun DownloadPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(26.dp), color = com.example.ui.theme.CineflixPopupSurface,
             border = BorderStroke(1.dp, com.example.ui.theme.CineflixPopupBorder)) {
-            Column(Modifier.fillMaxWidth().padding(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -577,9 +577,9 @@ private fun DownloadPickerDialog(
                         Icon(Icons.Filled.Close, "Close", tint = Color.White)
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+                Spacer(Modifier.height(8.dp))
                 Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                     Text("Done", fontWeight = FontWeight.Bold)
