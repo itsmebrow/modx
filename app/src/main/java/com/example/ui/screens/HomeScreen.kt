@@ -348,172 +348,146 @@ fun HomeScreen(
                     }
                     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black),
                         contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)) {
-            // Hero Slider/Banner Section (Auto-cycling Carousel)
+            // Cinematic hero: the artwork, title and actions move together.
             if (isHomeTab && bannerMovies.isEmpty()) {
                 item(key = "home_hero") {
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                        Box(Modifier.fillMaxWidth().height((maxWidth * 0.80f).coerceIn(244.dp, 390.dp)).clip(RoundedCornerShape(13.dp)).background(ObsidianCard))
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Box(Modifier.fillMaxWidth().height((maxWidth * 1.12f).coerceIn(300.dp, 460.dp))
+                            .clip(RoundedCornerShape(18.dp)).background(ObsidianCard))
                     }
                 }
             }
             if (isHomeTab && bannerMovies.isNotEmpty()) {
                 item(key = "home_hero") {
                     val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { bannerMovies.size })
-
-                    LaunchedEffect(pagerState, bannerMovies) {
-                        while (bannerMovies.isNotEmpty()) {
+                    val heroContext = LocalContext.current
+                    LaunchedEffect(pagerState, bannerMovies.size) {
+                        while (bannerMovies.size > 1) {
                             kotlinx.coroutines.delay(5000)
-                            if (!pagerState.isScrollInProgress && bannerMovies.size > 1) {
+                            // Do not move the hero while the viewer is swiping or browsing lower shelves.
+                            if (!pagerState.isScrollInProgress && !listState.isScrollInProgress && listState.firstVisibleItemIndex == 0) {
                                 val nextPage = (pagerState.currentPage + 1) % bannerMovies.size
-                                pagerState.animateScrollToPage(nextPage)
+                                if (nextPage == 0) pagerState.scrollToPage(0)
+                                else pagerState.animateScrollToPage(nextPage, animationSpec = tween(500))
                             }
                         }
                     }
-
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                        Box(modifier = Modifier.fillMaxWidth().height((maxWidth * 0.80f).coerceIn(244.dp, 390.dp)).clip(RoundedCornerShape(13.dp))) {
-                        androidx.compose.foundation.pager.HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier.fillMaxSize()
-                        ) { page ->
-                            val heroMovie = bannerMovies[page]
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clickable { viewModel.selectSubject(heroMovie) }
-                            ) {
-                                val optimalHeroUrl = androidx.compose.runtime.remember(heroMovie.backdrop, heroMovie.poster) {
-                                    val sourceUrl = heroMovie.backdrop?.ifBlank { null } ?: heroMovie.poster
-                                    com.example.util.ImageOptimizer.getOptimalUrl(sourceUrl, 1080)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val heroHeight = (maxWidth * 1.12f).coerceIn(300.dp, 460.dp)
+                            androidx.compose.foundation.pager.HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxWidth().height(heroHeight)
+                                    .clip(RoundedCornerShape(18.dp)).background(ObsidianCard)
+                            ) { page ->
+                                val movie = bannerMovies[page]
+                                val shape = RoundedCornerShape(18.dp)
+                                val art = remember(movie.poster, movie.backdrop) {
+                                    com.example.util.ImageOptimizer.getOptimalUrl(
+                                        movie.poster.takeIf { it.isNotBlank() } ?: movie.backdrop.orEmpty(), 1080)
                                 }
-                                val heroAmbient = androidx.compose.runtime.remember(heroMovie.averageHue) {
-                                    com.example.util.ImageOptimizer.parseAverageHue(heroMovie.averageHue)
+                                val ambient = remember(movie.averageHue) {
+                                    com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue)
                                 }
-                                val heroPlaceholder = androidx.compose.runtime.remember(heroMovie.blurHash, heroAmbient) {
-                                    com.example.util.ImageOptimizer.getBlurHashPainter(heroMovie.blurHash, 30, 20)
-                                        ?: androidx.compose.ui.graphics.painter.ColorPainter(heroAmbient)
+                                val placeholder = remember(movie.blurHash, ambient) {
+                                    com.example.util.ImageOptimizer.getBlurHashPainter(movie.blurHash, 30, 20)
+                                        ?: androidx.compose.ui.graphics.painter.ColorPainter(ambient)
                                 }
-
-                                AsyncImage(
-                                    model = coil.request.ImageRequest.Builder(LocalContext.current)
-                                        .data(optimalHeroUrl)
-                                        .precision(coil.size.Precision.EXACT)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = heroMovie.name,
-                                    placeholder = heroPlaceholder,
-                                    error = heroPlaceholder,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-
-                                // Multi-stop gradient: soft top vignette + deep bottom fade
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color.Black.copy(alpha = 0.02f),
-                                                    Color.Black.copy(alpha = 0.10f),
-                                                    Color(0xA0080808),
-                                                    Color(0xFF080808)
-                                                )
-                                            )
-                                        )
-                                )
-
-                                PosterAudioBadges(heroMovie, Modifier.align(Alignment.TopEnd))
-
-                                Column(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomStart)
-                                        .padding(start = 16.dp, end = 16.dp, bottom = 9.dp)
-                                ) {
-                                    Text("FEATURED", color = Color(0xFFD0D0D0), fontSize = 10.sp, letterSpacing = 1.2.sp)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(heroMovie.name, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    val meta = listOfNotNull(
-                                        heroMovie.year?.takeIf { it.isNotBlank() && it != "Not available" },
-                                        if (heroMovie.isTvShow) "Series" else "Movie",
-                                        heroMovie.rating?.takeIf { it.isNotBlank() && it != "Not available" && it != "0" }?.let { "★ $it" }
-                                    ).joinToString("  •  ")
-                                    Text(meta, color = Color(0xFFDDDDDD), fontSize = 12.sp, maxLines = 1)
-                                    Spacer(Modifier.height(12.dp))
-                                    // Dual Action Buttons (Play + Watchlist)
-                                    Row(
+                                val request = remember(art, heroContext) {
+                                    coil.request.ImageRequest.Builder(heroContext).data(art)
+                                        .crossfade(true).build()
+                                }
+                                Box(Modifier.fillMaxSize().clip(shape).background(ObsidianCard)
+                                    .clickable { viewModel.selectSubject(movie) }) {
+                                    AsyncImage(model = request, contentDescription = movie.name,
+                                        placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
+                                        alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.40f),
+                                        0.20f to Color.Transparent,
+                                        0.43f to Color.Transparent,
+                                        0.69f to Color(0xA6000000),
+                                        0.88f to Color(0xF2090909),
+                                        1f to Color(0xFF090909)
+                                    )))
+                                    Row(Modifier.align(Alignment.TopStart).padding(14.dp)
+                                        .clip(RoundedCornerShape(6.dp)).background(Color(0xB0000000))
+                                        .padding(horizontal = 9.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        // Primary Play Button
-                                        Button(
-                                            onClick = {
-                                                viewModel.selectSubject(heroMovie)
-                                            },
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                                            modifier = Modifier.weight(1f).height(44.dp),
-                                            shape = RoundedCornerShape(10.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.PlayArrow,
-                                                contentDescription = "Play",
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Play", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        }
-
-                                        // Secondary Watchlist Button
-                                        val isFav = favorites.any {
-                                            it.id == heroMovie.id || it.id == "moviebox_${heroMovie.id}" ||
-                                            it.id.removePrefix("moviebox_") == heroMovie.id.removePrefix("moviebox_")
-                                        }
-                                        OutlinedButton(
-                                            onClick = { viewModel.toggleFavorite(heroMovie) },
-                                            modifier = Modifier.weight(1f).height(44.dp),
-                                            shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.dp, Color(0xFF494949)),
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                containerColor = Color(0xDD252525),
-                                                contentColor = Color.White
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isFav) Icons.Filled.Check else Icons.Filled.Add,
-                                                contentDescription = if (isFav) "In Watchlist" else "Add to Watchlist",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "My List",
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 14.sp
-                                            )
-                                        }
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(CinematicRed))
+                                        Text("FEATURED", color = Color.White, fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     }
-                                    if (bannerMovies.size > 1) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                                            horizontalArrangement = Arrangement.Center,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            repeat(bannerMovies.size) { index ->
-                                                Box(
-                                                    Modifier.size(width = 23.dp, height = 18.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Box(Modifier.size(width = if (pagerState.currentPage == index) 20.dp else 6.dp, height = 6.dp)
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(if (pagerState.currentPage == index) Color.White else Color.DarkGray))
-                                                }
+                                    PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd).padding(7.dp))
+                                    val isFav = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") }
+                                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                        .padding(start = 16.dp, end = 16.dp, bottom = 17.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(movie.englishTitle?.takeIf { it.isNotBlank() } ?: movie.name,
+                                            color = Color.White, fontSize = 25.sp, lineHeight = 28.sp,
+                                            fontWeight = FontWeight.ExtraBold, maxLines = 2,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                            overflow = TextOverflow.Ellipsis)
+                                        Spacer(Modifier.height(7.dp))
+                                        val rating = movie.rating?.takeIf { it.toDoubleOrNull()?.let { n -> n > 0.0 } == true }
+                                        Row(verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (rating != null) {
+                                                Icon(Icons.Filled.Star, null, tint = Color(0xFFFFCC66), modifier = Modifier.size(14.dp))
+                                                Text(rating, color = Color(0xFFFFCC66), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            val meta = listOfNotNull(
+                                                movie.year?.takeIf { it.isNotBlank() && it != "Not available" },
+                                                if (movie.isTvShow) "Series" else "Movie"
+                                            ).joinToString("  •  ")
+                                            Text(meta, color = Color(0xFFDDDDDD), fontSize = 12.sp, maxLines = 1)
+                                        }
+                                        val genres = movie.genres.map(::englishCatalogLabel).filter { it.isNotBlank() && !it.equals("null", true) }.distinct().take(3)
+                                        if (genres.isNotEmpty()) {
+                                            Spacer(Modifier.height(5.dp))
+                                            Text(genres.joinToString("  •  "), color = Color(0xFFBEBEBE), fontSize = 11.sp,
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        Spacer(Modifier.height(15.dp))
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Button(onClick = { viewModel.selectSubject(movie) },
+                                                modifier = Modifier.weight(1f).height(45.dp),
+                                                shape = RoundedCornerShape(11.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                                contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                                Icon(Icons.Filled.PlayArrow, "Play", modifier = Modifier.size(22.dp))
+                                                Spacer(Modifier.width(5.dp))
+                                                Text("Play", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            OutlinedButton(onClick = { viewModel.toggleFavorite(movie) },
+                                                modifier = Modifier.weight(1f).height(45.dp),
+                                                shape = RoundedCornerShape(11.dp),
+                                                border = BorderStroke(1.dp, Color(0xFF5A5A5A)),
+                                                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xD92A2A2A), contentColor = Color.White),
+                                                contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                                Icon(if (isFav) Icons.Filled.Check else Icons.Filled.Add,
+                                                    if (isFav) "Saved" else "Add to My List", modifier = Modifier.size(20.dp))
+                                                Spacer(Modifier.width(5.dp))
+                                                Text("My List", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                             }
                                         }
                                     }
+                                    Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.12f), shape))
                                 }
                             }
                         }
+                        if (bannerMovies.size > 1) {
+                            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+                                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                repeat(bannerMovies.size) { index ->
+                                    val selected = pagerState.currentPage == index
+                                    Box(Modifier.padding(horizontal = 3.dp).height(5.dp)
+                                        .width(if (selected) 20.dp else 5.dp).clip(RoundedCornerShape(5.dp))
+                                        .background(if (selected) Color.White else Color(0xFF505050)))
+                                }
+                            }
                         }
                     }
                 }
