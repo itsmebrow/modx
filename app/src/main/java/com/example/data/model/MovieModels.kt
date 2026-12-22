@@ -68,6 +68,41 @@ internal fun readOriginalAudioLanguage(map: Map<*, *>): String? {
     return null
 }
 
+/** Only audio metadata is used; never infer language from country or subtitles. */
+internal fun readCatalogAudioLabels(map: Map<*, *>): List<String> {
+    val keys = listOf("dubs", "audioList", "audioLanguages", "audioLanguage", "audio_languages", "audio_language", "audio", "dubLanguages")
+    fun labels(value: Any?): List<String> = when (value) {
+        is String -> value.split(',', '/', ';', '|').map { it.trim() }.filter { it.isNotBlank() }
+        is List<*> -> value.flatMap { labels(it) }
+        is Map<*, *> -> labels(value["lanName"] ?: value["languageName"] ?: value["audioLanguage"] ?: value["language"] ?: value["name"] ?: value["lan"] ?: value["code"])
+        else -> emptyList()
+    }
+    return keys.flatMap { labels(map[it]) }.distinct()
+}
+
+internal fun isAudioLanguageCategory(categoryId: Int): Boolean = categoryId == 15 || categoryId == 22
+
+internal fun MovieSubject.matchesAudioLanguageCategory(categoryId: Int): Boolean {
+    if (!isAudioLanguageCategory(categoryId)) return true
+    if (itemType.uppercase(java.util.Locale.ROOT) in setOf("FILTER", "STAFF", "COLLECTION")) return false
+    val labels = listOfNotNull(originalLanguage) + dubs + resourceDetectors.map { it.name }
+    return labels.any { raw ->
+        val label = raw.lowercase(java.util.Locale.ROOT).trim()
+        if (Regex("""\b(subtitles?|subbed|subs?|captions?|cc)\b""").containsMatchIn(label)) return@any false
+        val code = label.replace('_', '-').substringBefore('-')
+        val localeTag = Regex("""^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*$""").matches(label)
+        when (categoryId) {
+            15 -> Regex("""\bhindi\b""").containsMatchIn(label) ||
+                label.contains("हिन्दी") || label.contains("हिंदी") || label.contains("হিন্দি") ||
+                (localeTag && code in setOf("hi", "hin"))
+            22 -> Regex("""\b(bangla|bengali)\b""").containsMatchIn(label) ||
+                label.contains("বাংলা") ||
+                (localeTag && code in setOf("bn", "ben"))
+            else -> false
+        }
+    }
+}
+
 @JsonClass(generateAdapter = true)
 data class Episode(
     val episodeId: String,
@@ -489,21 +524,7 @@ class MovieSubjectAdapter {
             }
         }
 
-        // Dubs mapping
-        val dubsList = mutableListOf<String>()
-        val dubsRaw = item["dubs"] ?: item["audioList"] ?: item["languages"] ?: item["audio"] ?: map["dubs"]
-        if (dubsRaw is List<*>) {
-            for (d in dubsRaw) {
-                if (d is Map<*, *>) {
-                    val lanName = (d["lanName"] ?: d["name"] ?: d["language"] ?: "").toString().trim()
-                    if (lanName.isNotEmpty()) dubsList.add(lanName)
-                } else if (d != null && d.toString().isNotBlank()) {
-                    dubsList.add(d.toString().trim())
-                }
-            }
-        } else if (dubsRaw is String && dubsRaw.isNotBlank()) {
-            dubsList.addAll(dubsRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() })
-        }
+        val dubsList = (readCatalogAudioLabels(item) + readCatalogAudioLabels(map)).distinct()
 
         val deepLink = (item["deepLink"] ?: map["deepLink"] ?: item["url"] ?: map["url"] ?: "").toString()
         val itemTypeRaw = (item["itemType"] ?: map["itemType"] ?: "").toString().trim()
