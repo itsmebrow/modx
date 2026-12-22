@@ -337,14 +337,18 @@ fun PlayerScreen(
         }
     }
 
-    val effectiveDetectors = remember(subject.resourceDetectors, subject.dubs, viewModel.selectedSubject?.resourceDetectors) {
-        val list = mutableListOf<com.example.data.model.ResourceDetector>()
-        list.addAll(viewModel.selectedSubject?.resourceDetectors ?: emptyList())
-        if (list.isEmpty()) list.addAll(subject.resourceDetectors)
-        if (list.isEmpty() && subject.dubs.isNotEmpty()) {
-            list.addAll(subject.dubs.map { com.example.data.model.ResourceDetector(it, it) })
-        }
-        list.distinctBy { it.name }
+    val originalResources = viewModel.originalSubjectDetail?.resourceDetectors.orEmpty()
+    val effectiveDetectors = remember(subject.resourceDetectors, originalResources, viewModel.selectedResource) {
+        (originalResources + subject.resourceDetectors + listOfNotNull(viewModel.selectedResource))
+            .filter { it.resourceId.isNotBlank() && it.name.isNotBlank() }
+            .distinctBy { it.resourceId }
+    }
+    val availablePlayerStreams = remember(playInfo.streamList, selectedStream, viewModel.isPlaybackLoading) {
+        if (viewModel.isPlaybackLoading) emptyList()
+        else (playInfo.streamList + listOfNotNull(selectedStream))
+            .filter { it.url.isNotBlank() && it.quality.isNotBlank() }
+            .distinctBy { it.url to it.quality }
+            .sortedByDescending { com.example.download.DownloadOptionsHelper.qualityRank(it.quality) }
     }
 
     // Double-tap Gesture Indicator States
@@ -1822,7 +1826,7 @@ fun PlayerScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Column {
                                         Text(
-                                            text = subject.name,
+                                            text = subject.englishTitle?.takeIf { it.isNotBlank() } ?: subject.name,
                                             color = Color.White,
                                             fontSize = 18.sp,
                                             fontWeight = FontWeight.Bold,
@@ -1894,19 +1898,20 @@ fun PlayerScreen(
                                     .align(Alignment.Center)
                                     .clickable(enabled = false) {},
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(48.dp)
+                                horizontalArrangement = Arrangement.spacedBy(34.dp)
                             ) {
                                 IconButton(onClick = {
                                     if (exoPlayer.isCurrentMediaItemSeekable) exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
-                                }, modifier = Modifier.size(64.dp)) {
+                                }, modifier = Modifier.size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.30f))) {
                                     Icon(Icons.Filled.Replay10, contentDescription = "Rewind 10 seconds", tint = Color.White, modifier = Modifier.size(37.dp))
                                 }
                                 // Center Play / Pause (Large)
                                 Box(
                                     modifier = Modifier
-                                        .size(78.dp)
+                                        .size(72.dp)
                                         .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.55f))
+                                        .background(Color.Black.copy(alpha = 0.65f))
+                                        .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
                                         .clickable {
                                             if (exoPlayer.isPlaying) {
                                                 exoPlayer.pause()
@@ -1922,14 +1927,14 @@ fun PlayerScreen(
                                         imageVector = if (viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                         contentDescription = "Play/Pause",
                                         tint = Color.White,
-                                        modifier = Modifier.size(46.dp)
+                                        modifier = Modifier.size(40.dp)
                                     )
                                 }
                                 IconButton(onClick = {
                                     if (exoPlayer.isCurrentMediaItemSeekable && exoPlayer.duration > 0) {
                                         exoPlayer.seekTo((exoPlayer.currentPosition + 10_000L).coerceAtMost(exoPlayer.duration))
                                     }
-                                }, modifier = Modifier.size(64.dp)) {
+                                }, modifier = Modifier.size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.30f))) {
                                     Icon(Icons.Filled.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(37.dp))
                                 }
 
@@ -2063,7 +2068,8 @@ fun PlayerScreen(
                                             seekPositionMs = ms
                                             seekFraction = frac
                                         },
-                                        enabled = true,
+                                        enabled = durationMs > 0L && exoPlayer.isCurrentMediaItemSeekable,
+                                        thumbColor = Color.White,
                                         modifier = Modifier
                                             .weight(1f)
                                             .padding(horizontal = 12.dp)
@@ -2082,7 +2088,7 @@ fun PlayerScreen(
                                         .horizontalScroll(rememberScrollState())
                                         .padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
                                 ) {
                                     FullscreenQuickActionButton(
                                         icon = Icons.Filled.Settings,
@@ -2133,9 +2139,8 @@ fun PlayerScreen(
                                             colors = listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)
                                         )
                                     )
-                                    .statusBarsPadding()
                                     .clickable(enabled = false) {} // block click-through
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    .padding(horizontal = 4.dp, vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -2202,7 +2207,18 @@ fun PlayerScreen(
                                         }
                                     }
 
-                                    if (viewModel.activeW2GRoom == null) {
+                                    if (detailContent != null && viewModel.activeW2GRoom == null) {
+                                        IconButton(onClick = { activeSheet = "quality" }, modifier = Modifier.size(40.dp)) {
+                                            Icon(Icons.Filled.HighQuality, "Quality", tint = Color.White, modifier = Modifier.size(23.dp))
+                                        }
+                                        IconButton(onClick = { activeSheet = "language" }, modifier = Modifier.size(40.dp)) {
+                                            Icon(Icons.Filled.GraphicEq, "Audio language", tint = Color.White, modifier = Modifier.size(23.dp))
+                                        }
+                                        IconButton(onClick = { activeSheet = "subtitle" }, modifier = Modifier.size(40.dp)) {
+                                            Icon(Icons.Filled.Subtitles, "Subtitles", tint = Color.White, modifier = Modifier.size(23.dp))
+                                        }
+                                    }
+                                    if (detailContent == null && viewModel.activeW2GRoom == null) {
                                         IconButton(onClick = {
                                             if (castButtonRef != null) {
                                                 castButtonRef?.performClick()
@@ -2556,13 +2572,10 @@ fun PlayerScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             // Header row
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
+                                        modifier = Modifier.weight(1f),
                                     text = when (activeSheet) {
                                         "player_settings" -> "Playback Settings"
                                         "language" -> "Select language"
@@ -2723,15 +2736,29 @@ fun PlayerScreen(
                                 }
                             } else {
                                 val itemsList = when (activeSheet) {
-                                    "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }.distinctBy { it.resourceId }
+                                    "language" -> effectiveDetectors
                                     "season" -> viewModel.seasonsList
                                     "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }.filter { it.isNotBlank() }.distinct()
-                                    "quality" -> playInfo.streamList.filter { it.url.isNotBlank() }
+                                    "quality" -> availablePlayerStreams
                                     "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
                                     "episodes" -> viewModel.episodesList
                                     else -> emptyList()
                                 }
                                 
+                                if (itemsList.isEmpty() || (activeSheet == "subtitle" && itemsList.size == 1)) {
+                                    Text(
+                                        text = when {
+                                            viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes -> "Loading available options…"
+                                            activeSheet == "language" -> "No additional audio source is available."
+                                            activeSheet == "quality" -> "No playable quality is currently available."
+                                            activeSheet == "subtitle" -> "No external subtitles available."
+                                            activeSheet == "episodes" -> "No episodes available."
+                                            else -> "No options available."
+                                        },
+                                        color = Color(0xFFBDBDBD), fontSize = 13.sp,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                                    )
+                                }
                                 val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle", "quality" -> 1; else -> 2 }
                                 val chunked = itemsList.chunked(cols)
                                 Column(
@@ -2745,7 +2772,7 @@ fun PlayerScreen(
                                         ) {
                                             rowItems.forEach { item ->
                                                 val isSelected = when (activeSheet) {
-                                                    "language" -> viewModel.selectedResource == item
+                                                    "language" -> viewModel.selectedResource?.resourceId == (item as com.example.data.model.ResourceDetector).resourceId
                                                     "season" -> viewModel.selectedSeason == item
                                                     "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
                                                     "quality" -> viewModel.selectedStream == item
@@ -4306,13 +4333,10 @@ fun PlayerScreen(
                             .padding(20.dp)
                     ) {
                         // Header row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
+                                    modifier = Modifier.weight(1f),
                                 text = when (activeSheet) {
                                     "player_settings" -> "Playback Settings"
                                     "language" -> "Select language"
@@ -4476,16 +4500,30 @@ fun PlayerScreen(
                         } else {
                             // Scrollable Option Grid list (2-column or 4-column depending on sheet type)
                             val itemsList = when (activeSheet) {
-                                        "language" -> effectiveDetectors.ifEmpty { subject.resourceDetectors }.distinctBy { it.resourceId }
+                                        "language" -> effectiveDetectors
                                         "season" -> viewModel.seasonsList
                                         "subtitle" -> listOf("None") + playInfo.subTitleList.map { it.language }.filter { it.isNotBlank() }.distinct()
-                                        "quality" -> playInfo.streamList.filter { it.url.isNotBlank() }
+                                        "quality" -> availablePlayerStreams
                                         "speed" -> listOf("0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "2.0x")
                                         "episodes" -> viewModel.episodesList
                                         else -> emptyList()
                                     }
                             
-                            val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle", "quality" -> 1; else -> 2 }
+                            if (itemsList.isEmpty() || (activeSheet == "subtitle" && itemsList.size == 1)) {
+                                    Text(
+                                        text = when {
+                                            viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes -> "Loading available options…"
+                                            activeSheet == "language" -> "No additional audio source is available."
+                                            activeSheet == "quality" -> "No playable quality is currently available."
+                                            activeSheet == "subtitle" -> "No external subtitles available."
+                                            activeSheet == "episodes" -> "No episodes available."
+                                            else -> "No options available."
+                                        },
+                                        color = Color(0xFFBDBDBD), fontSize = 13.sp,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                                    )
+                                }
+                                val cols = when (activeSheet) { "episodes" -> 4; "language", "subtitle", "quality" -> 1; else -> 2 }
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
@@ -4499,7 +4537,7 @@ fun PlayerScreen(
                                 ) {
                                     rowItems.forEach { item ->
                                         val isSelected = when (activeSheet) {
-                                            "language" -> viewModel.selectedResource == item
+                                            "language" -> viewModel.selectedResource?.resourceId == (item as com.example.data.model.ResourceDetector).resourceId
                                             "season" -> viewModel.selectedSeason == item
                                             "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
                                             "quality" -> viewModel.selectedStream == item
