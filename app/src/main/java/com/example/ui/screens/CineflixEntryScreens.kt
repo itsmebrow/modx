@@ -404,12 +404,12 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             OutlinedButton(enabled = !busy && auth != null, onClick = {
-                val a = auth ?: return@Button
+                val a = auth ?: return@OutlinedButton
                 val activity = context.cineflixActivity()
-                if (activity == null) { message = "Google sign-in requires an active screen (ACTIVITY_UNAVAILABLE)."; return@Button }
+                if (activity == null) { message = "Google sign-in requires an active screen (ACTIVITY_UNAVAILABLE)."; return@OutlinedButton }
                 // A direct reference keeps the generated OAuth resource in minified release APKs.
                 val clientId = activity.getString(R.string.default_web_client_id).trim()
-                if (clientId.isBlank()) { message = "Google login is not configured (EMPTY_WEB_CLIENT_ID)."; return@Button }
+                if (clientId.isBlank()) { message = "Google login is not configured (EMPTY_WEB_CLIENT_ID)."; return@OutlinedButton }
                 busy = true
                 message = ""
                 scope.launch {

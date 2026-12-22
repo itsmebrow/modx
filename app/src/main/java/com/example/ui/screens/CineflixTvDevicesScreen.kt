@@ -14,6 +14,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,16 +47,21 @@ internal suspend fun cineflixVerifiedToken(uid: String): String = suspendCancell
 }
 
 private data class CineflixLinkedTv(val id: String, val name: String, val linkedAt: Long)
+private data class CineflixTvApproval(val id: String, val name: String, val uid: String, val selection: String)
 @Composable
 fun CineflixTvDevicesScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
     val user = rememberCineflixUser()
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var devices by remember { mutableStateOf<List<CineflixLinkedTv>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
-    var approval by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var approval by remember(user?.uid) { mutableStateOf<CineflixTvApproval?>(null) }
+    var scanning by remember(user?.uid) { mutableStateOf(false) }
+    var screenActive by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { screenActive = false } }
     var revoke by remember { mutableStateOf<CineflixLinkedTv?>(null) }
     suspend fun refresh(uid: String) {
         val response = TvPairingHttp.post("/v1/mobile/devices", token = cineflixVerifiedToken(uid))
@@ -78,6 +87,38 @@ fun CineflixTvDevicesScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
             finally { busy = false }
         }
     }
+    fun resolve(selection: JSONObject) {
+        if (!loaded || devices.isNotEmpty()) return
+        perform { uid ->
+            val response = TvPairingHttp.post("/v1/pair/resolve", selection, cineflixVerifiedToken(uid))
+            val id = response.data.optString("sessionId")
+            if (CineflixEntryAccount.authOrNull()?.currentUser?.uid != uid) return@perform
+            if (response.status == 200 && TvPairingHttp.validId(id)) {
+                approval = CineflixTvApproval(id, response.data.optString("deviceName").ifBlank { "Android TV" }, uid, selection.toString())
+            } else message = TvPairingHttp.message(response.status)
+        }
+    }
+    fun scanQr() {
+        val uid = user?.uid ?: return
+        if (busy || scanning || !loaded || devices.isNotEmpty()) return
+        scanning = true
+        message = ""
+        try {
+            val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+            GmsBarcodeScanning.getClient(context, options).startScan()
+                .addOnSuccessListener { barcode ->
+                    if (!screenActive || CineflixEntryAccount.authOrNull()?.currentUser?.uid != uid) return@addOnSuccessListener
+                    scanning = false
+                    val raw = barcode.rawValue.orEmpty()
+                    val prefix = "cineflix-tv-pair:"
+                    val id = raw.removePrefix(prefix)
+                    if (raw.startsWith(prefix) && TvPairingHttp.validId(id)) resolve(JSONObject().put("method", "qr").put("sessionId", id))
+                    else message = "Not a CineFlix TV sign-in QR. Scan the TV screen or enter its six-digit code."
+                }
+                .addOnCanceledListener { if (screenActive) { scanning = false; message = "Scan cancelled." } }
+                .addOnFailureListener { if (screenActive) { scanning = false; message = "QR scanner unavailable. Enter the code instead." } }
+        } catch (_: Exception) { scanning = false; message = "QR scanner unavailable. Enter the code instead." }
+    }
     LaunchedEffect(user?.uid) {
         devices = emptyList(); loaded = false
         if (user != null) perform { refresh(it) }
@@ -90,14 +131,16 @@ fun CineflixTvDevicesScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
         }
         return
     }
-    approval?.let { (id, tvName) ->
+    approval?.let { pending ->
+        val id = pending.id
+        val tvName = pending.name
         AlertDialog(onDismissRequest = { approval = null }, title = { Text("Approve TV connection") },
             text = { Text("Device: $tvName\nTV reference: ${id.takeLast(8).uppercase()}\n\nCompare the reference on your TV before approving.") },
             confirmButton = { TextButton(onClick = {
-                val confirmedCode = code
                 approval = null
                 perform { uid ->
-                    val response = TvPairingHttp.post("/v1/pair/approve", JSONObject().put("method", "code").put("code", confirmedCode).put("confirmedSessionId", id).put("confirm", true), cineflixVerifiedToken(uid))
+                    if (uid != pending.uid) return@perform
+                    val response = TvPairingHttp.post("/v1/pair/approve", JSONObject(pending.selection).put("confirmedSessionId", id).put("confirm", true), cineflixVerifiedToken(uid))
                     message = if (response.status == 200 && response.data.optBoolean("approved")) "Approved. Finish sign-in on your TV, then refresh." else TvPairingHttp.message(response.status)
                     code = ""
                     refresh(uid)
@@ -124,16 +167,23 @@ fun CineflixTvDevicesScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
         Column(Modifier.fillMaxWidth().background(Color(0xFF161616), RoundedCornerShape(20.dp)).border(1.dp, Color(0xFF333333), RoundedCornerShape(20.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Filled.Tv, null, tint = Color.White, modifier = Modifier.size(52.dp))
             Text("Link your Android TV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Open CineFlix on your TV and enter its 6-digit sign-in code.", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center, fontSize = 13.sp)
+            Text("Open CineFlix on your TV. Scan its QR code or enter the 6-digit one-time sign-in code.", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center, fontSize = 13.sp)
+            Button(onClick = { scanQr() }, enabled = !busy && !scanning && loaded && devices.isEmpty(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (scanning) "Opening scanner…" else "Scan QR code", fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HorizontalDivider(Modifier.weight(1f), color = Color(0xFF383838))
+                Text("OR", color = Color(0xFFAAAAAA), fontSize = 11.sp)
+                HorizontalDivider(Modifier.weight(1f), color = Color(0xFF383838))
+            }
             OutlinedTextField(value = code, onValueChange = { code = it.filter { ch -> ch in '0'..'9' }.take(6) }, label = { Text("TV pairing code") }, enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-            Button(onClick = { perform { uid ->
-                val response = TvPairingHttp.post("/v1/pair/resolve", JSONObject().put("method", "code").put("code", code), cineflixVerifiedToken(uid))
-                val id = response.data.optString("sessionId")
-                if (response.status == 200 && TvPairingHttp.validId(id)) approval = id to response.data.optString("deviceName").ifBlank { "Android TV" }
-                else message = TvPairingHttp.message(response.status)
-            } }, enabled = !busy && loaded && devices.isEmpty() && code.length == 6,
-                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
-                Text("Link TV", fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = { resolve(JSONObject().put("method", "code").put("code", code)) },
+                enabled = !busy && !scanning && loaded && devices.isEmpty() && code.length == 6,
+                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                Text("Link with code", fontWeight = FontWeight.Bold)
             }
             if (devices.isNotEmpty()) Text("Remove your linked TV before adding another.", color = Color(0xFFBBBBBB), fontSize = 12.sp)
         }

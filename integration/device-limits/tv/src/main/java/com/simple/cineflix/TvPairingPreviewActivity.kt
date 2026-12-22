@@ -85,7 +85,10 @@ class TvPairingPreviewActivity : Activity() {
         }
         header.addView(brand,LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(9)})
         header.addView(View(this),LinearLayout.LayoutParams(0,1,1f))
-        header.addView(label("ANDROID TV",if(compact) 10 else 12,muted,true).apply {
+        val deviceName = listOf(android.os.Build.BRAND, android.os.Build.MODEL).filter { it.isNotBlank() }.distinct().joinToString(" ").take(80).ifBlank { "Android TV" }
+        header.addView(label(deviceName,if(compact) 10 else 12,muted,true).apply {
+            maxLines=1
+            ellipsize=android.text.TextUtils.TruncateAt.END
             letterSpacing=0.12f
         })
         root.addView(header,LinearLayout.LayoutParams(-1,-2))
@@ -112,8 +115,8 @@ class TvPairingPreviewActivity : Activity() {
             intro.addView(line,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(if(compact) 7 else 11)})
         }
         step("1","Open CineFlix on your phone")
-        step("2","Profile → Link TV Device")
-        step("3","Scan QR or enter the code")
+        step("2","Profile → TV devices")
+        step("3","Scan QR or enter the 6-digit code")
         body.addView(intro,LinearLayout.LayoutParams(0,-2,0.9f))
 
         val card=ui.column(this).apply {
@@ -121,7 +124,7 @@ class TvPairingPreviewActivity : Activity() {
             setPadding(dp(if(compact) 10 else 20),dp(if(compact) 11 else 20),dp(if(compact) 10 else 20),dp(if(compact) 11 else 20))
         }
         addLine(card,label("Connect your TV",if(compact) 16 else 21,Color.WHITE,true))
-        addLine(card,label("Scan or enter the one-time code",if(compact) 11 else 13,muted),4)
+        addLine(card,label("Scan QR or enter the 6-digit one-time code",if(compact) 11 else 13,muted),4)
         val pairingRow=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
         val qrSize=if(narrow) 94 else if(compact) 124 else 182
         image=ImageView(this).apply{
