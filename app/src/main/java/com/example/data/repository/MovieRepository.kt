@@ -459,6 +459,34 @@ class MovieRepository(
         }
     }
 
+    // One provider response supplies both the grid and shelves.
+    suspend fun getCategoryFeed(categoryId: Int, page: Int = 1, pageSize: Int = 50): Pair<List<MovieSubject>, List<CategorySection>> = withContext(Dispatchers.IO) {
+        val key = "${providerCacheKey}_$categoryId"
+        val cached = if (page == 1) getCachedCategoryList(categoryId) to getCachedCategorySections(categoryId)
+            else emptyList<MovieSubject>() to emptyList<CategorySection>()
+        try {
+            val (movies, sections) = if (isCastle || isAniFam || isMxPlayer) {
+                val shelves = getCategorySections(categoryId, page, pageSize)
+                shelves.flatMap { it.items }.filter { it.itemType.uppercase() !in setOf("FILTER", "STAFF", "COLLECTION") }.distinctBy { it.id } to shelves
+            } else {
+                val response = retryWithBackoff { api.getList(GetListRequest(categoryId, page, pageSize)) }
+                if (response.code != 200 && response.code != 0) return@withContext cached
+                val shelves = languageSections(categoryId, response.data?.sections.orEmpty())
+                val items = languageMovies(categoryId, response.data?.let { if (it.list.isNotEmpty()) it.list else it.items }.orEmpty())
+                (if (isAudioLanguageCategory(categoryId)) (items + shelves.flatMap { it.items }).distinctBy { it.id } else items) to shelves
+            }
+            if (page == 1 && key == "${providerCacheKey}_$categoryId") {
+                if (movies.isNotEmpty()) { memoryCategoryCache[key] = movies; saveMoviesToDisk(key, movies) }
+                if (sections.isNotEmpty()) { memorySectionsCache[key] = sections; saveSectionsToDisk(key, sections) }
+            }
+            (movies.ifEmpty { cached.first }) to (sections.ifEmpty { cached.second })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            cached
+        }
+    }
+
     suspend fun getCategorySections(categoryId: Int, page: Int = 1, pageSize: Int = 50): List<CategorySection> = withContext(Dispatchers.IO) {
         val providerKey = providerCacheKey
         val cacheKey = "${providerKey}_$categoryId"

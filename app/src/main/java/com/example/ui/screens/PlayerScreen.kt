@@ -359,7 +359,8 @@ fun PlayerScreen(
     val originalResources = viewModel.originalSubjectDetail?.resourceDetectors.orEmpty()
     val effectiveDetectors = remember(subject.resourceDetectors, originalResources, viewModel.selectedResource) {
         (originalResources + subject.resourceDetectors + listOfNotNull(viewModel.selectedResource))
-            .filter { it.resourceId.isNotBlank() && it.name.isNotBlank() }
+            .filter { it.resourceId.isNotBlank() }
+            .map { if (it.name.isBlank()) it.copy(name = subject.originalLanguage?.takeIf { name -> name.isNotBlank() } ?: "Original audio") else it }
             .distinctBy { it.resourceId }
     }
     val availablePlayerStreams = remember(playInfo.streamList, selectedStream, viewModel.isPlaybackLoading) {
@@ -2764,7 +2765,7 @@ fun PlayerScreen(
                                     else -> emptyList()
                                 }
                                 
-                                if (itemsList.isEmpty() || (activeSheet == "subtitle" && itemsList.size == 1)) {
+                                if (itemsList.isEmpty()) {
                                     Text(
                                         text = when {
                                             viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes -> "Loading available options…"
@@ -4528,7 +4529,7 @@ fun PlayerScreen(
                                         else -> emptyList()
                                     }
                             
-                            if (itemsList.isEmpty() || (activeSheet == "subtitle" && itemsList.size == 1)) {
+                            if (itemsList.isEmpty()) {
                                     Text(
                                         text = when {
                                             viewModel.isPlaybackLoading || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes -> "Loading available options…"

@@ -3,6 +3,9 @@ package com.example.ui.screens
 import com.example.ui.components.PosterAudioBadges
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -410,7 +413,7 @@ fun MovieBoxFilterSheet(
         listOf("All", "Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller")
     }
     val countries = remember {
-        listOf("All", "United States", "United Kingdom", "France", "Japan", "China", "Korea", "India", "Other")
+        listOf("All", "United States", "United Kingdom", "France", "Japan", "China", "Korea", "India", "Bangladesh", "Thailand", "Turkey", "Other")
     }
     val years = remember {
         listOf("All", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2010s", "2000s", "1990s", "1980s")
@@ -419,46 +422,45 @@ fun MovieBoxFilterSheet(
     LaunchedEffect(selectedChannel, selectedGenre, selectedCountry, selectedYear, selectedLanguage) {
         isLoading = true
         isLoadingMore = false
-        currentPage = 1
+        currentPage = 0
+        results = emptyList()
         hasMore = true
-        val page1 = viewModel.loadFilterItems(
-            channelId = selectedChannel,
-            genre = selectedGenre,
-            country = selectedCountry,
-            year = selectedYear,
-            page = 1
-        )
-        results = page1.filter(::matches).distinctBy { it.id }
-        hasMore = page1.isNotEmpty()
-        isLoading = false
-        if (results.isNotEmpty()) listState.scrollToItem(0)
-    }
-
-    LaunchedEffect(listState, results.size, hasMore, isLoading, isLoadingMore) {
-        snapshotFlow {
-            val total = listState.layoutInfo.totalItemsCount
-            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            total > 0 && lastVisible >= total - 2
-        }.collect { atBottom ->
-            if (atBottom && hasMore && !isLoading && !isLoadingMore) {
-                isLoadingMore = true
-                val nextPage = currentPage + 1
-                val more = viewModel.loadFilterItems(
-                    channelId = selectedChannel,
-                    genre = selectedGenre,
-                    country = selectedCountry,
-                    year = selectedYear,
-                    page = nextPage
-                )
-                if (more.isNotEmpty()) {
-                    results = (results + more.filter(::matches)).distinctBy { it.id }
-                    currentPage = nextPage
-                    hasMore = more.isNotEmpty()
-                } else {
-                    hasMore = false
+        var emptyMatches = 0
+        val seen = mutableSetOf<String>()
+        try {
+            while (hasMore) {
+                if (results.isNotEmpty()) {
+                    snapshotFlow {
+                        val info = listState.layoutInfo
+                        info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2
+                    }.first { it }
                 }
+                isLoadingMore = results.isNotEmpty()
+                val page = currentPage + 1
+                val channels = if (sourceTab == -103) listOf(1, 2) else listOf(selectedChannel)
+                val apiGenre = when {
+                    sourceTab == -102 && selectedGenre == "All" -> "Drama"
+                    sourceTab == -103 && selectedGenre == "All" -> "Animation"
+                    else -> selectedGenre
+                }
+                val raw = channels.flatMap { channel ->
+                    viewModel.loadFilterItems(channel, apiGenre, selectedCountry, selectedYear, page)
+                }.filter { it.id.isNotBlank() && it.id != "0" }
+                val fresh = raw.filter { seen.add(it.id) }
+                val matched = fresh.filter(::matches)
+                currentPage = page
+                if (matched.isNotEmpty()) {
+                    results = results + matched
+                    emptyMatches = 0
+                    isLoading = false
+                } else emptyMatches++
+                // A filtered-out page is not the end of the API feed; cap consecutive misses.
+                hasMore = fresh.isNotEmpty() && emptyMatches < 8
                 isLoadingMore = false
             }
+        } finally {
+            isLoading = false
+            isLoadingMore = false
         }
     }
 
@@ -525,7 +527,8 @@ fun MovieBoxFilterSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 run {
@@ -614,7 +617,7 @@ fun MovieBoxFilterSheet(
                             val isSel = opt == current
                             Text(
                                 text = opt,
-                                color = if (isSel) Color(0xFF10B981) else Color.White,
+                                color = if (isSel) Color.White else Color(0xFFAAAAAA),
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
                                 fontSize = 15.sp,
                                 modifier = Modifier
