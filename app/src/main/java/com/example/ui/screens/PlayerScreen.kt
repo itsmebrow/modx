@@ -6,6 +6,9 @@ import com.example.data.model.englishUiDescription
 import com.example.data.model.englishUiLanguage
 
 import androidx.activity.compose.BackHandler
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -262,6 +265,15 @@ object VideoCacheManager {
 }
 
 
+// Keep the video edge-to-edge and hide system bars using the current window API.
+private fun setCineflixPlayerImmersive(activity: android.app.Activity?, fullscreen: Boolean) {
+    if (activity == null) return
+    val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    if (fullscreen) controller.hide(WindowInsetsCompat.Type.systemBars())
+    else controller.show(WindowInsetsCompat.Type.systemBars())
+}
+
 // Non-inline layout boundaries keep the large player composable below the JVM
 // method bytecode limit while retaining the original layout scopes and state.
 @Composable
@@ -327,19 +339,17 @@ fun PlayerScreen(
     var selectedDownloadQuality by remember { mutableStateOf(viewModel.defaultDownloadQuality.ifEmpty { "1080p" }) }
     val selectedDownloadEpisodes = remember { androidx.compose.runtime.mutableStateListOf<com.example.data.model.Episode>() }
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val screenWidth = configuration.screenWidthDp.dp
     val isFullscreen = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     var requestedFullscreen by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(isFullscreen, requestedFullscreen) {
         if (requestedFullscreen == isFullscreen) requestedFullscreen = null
         else if (requestedFullscreen != null) { delay(1500); requestedFullscreen = null }
     }
-    val playerHeight = minOf((screenWidth - 24.dp) * (9f / 16f), 260.dp)
     var isControllerVisible by remember { mutableStateOf(true) }
     var isScreenLocked by remember { mutableStateOf(false) }
     var isNightMode by remember { mutableStateOf(false) }
     var isHardwareDecoder by remember { mutableStateOf(true) }
-    var currentResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var currentResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM) }
     var mainPlayerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
 
     var pinchZoom by remember { mutableStateOf(1f) }
@@ -538,11 +548,7 @@ fun PlayerScreen(
         activity.requestedOrientation = if (fullscreen)
             android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        activity.window.decorView.systemUiVisibility = if (fullscreen)
-            android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
-                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-        else android.view.View.SYSTEM_UI_FLAG_VISIBLE
+        setCineflixPlayerImmersive(activity, fullscreen)
     }
 
     BackHandler {
@@ -556,7 +562,7 @@ fun PlayerScreen(
                 viewModel.closeDetails()
                 (context as? android.app.Activity)?.let { activity ->
                     activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                    activity.window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                    setCineflixPlayerImmersive(activity, false)
                 }
             }
         }
@@ -1226,16 +1232,19 @@ fun PlayerScreen(
     DisposableEffect(Unit) {
         val activity = context as? android.app.Activity
         activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+        setCineflixPlayerImmersive(activity, false)
         onDispose {
             exoPlayer.release()
             activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            activity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+            setCineflixPlayerImmersive(activity, false)
         }
     }
 
     val activity = context as? android.app.Activity
     val isInPip = activity?.isInPictureInPictureMode ?: false
+    LaunchedEffect(isFullscreen, requestedFullscreen, isInPip) {
+        if (!isInPip) setCineflixPlayerImmersive(activity, requestedFullscreen ?: isFullscreen)
+    }
 
     PlayerLayoutBox(
         modifier = Modifier
@@ -1328,10 +1337,8 @@ fun PlayerScreen(
             } else {
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .height(playerHeight)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(Color(0xFF101010))
+                    .aspectRatio(16f / 9f)
+                    .background(Color.Black)
             }
         ) {
             AndroidView(
@@ -1359,7 +1366,7 @@ fun PlayerScreen(
                     },
                     update = { view ->
                         mainPlayerViewRef = view
-                        view.resizeMode = currentResizeMode
+                        view.resizeMode = if (isFullscreen && !isInPip) currentResizeMode else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                         view.videoSurfaceView?.apply { scaleX = pinchZoom; scaleY = pinchZoom }
                         val bottomSubPadDp = when {
                             isControllerVisible && isFullscreen -> 88
@@ -2129,7 +2136,7 @@ fun PlayerScreen(
                                         val activity = context as? android.app.Activity
                                         if (activity != null) {
                                             activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                                            activity.window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                                            setCineflixPlayerImmersive(activity, false)
                                         }
                                     }) {
                                         Icon(
@@ -4977,7 +4984,7 @@ fun OfflinePlayerScreen(
     var isOfflineScreenLocked by remember { mutableStateOf(false) }
     var isOfflineNightMode by remember { mutableStateOf(false) }
     var isOfflineHardwareDecoder by remember { mutableStateOf(true) }
-    var offlineResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var offlineResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM) }
     var offlinePlayerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
 
     var pinchZoom by remember { mutableStateOf(1f) }
@@ -4992,7 +4999,7 @@ fun OfflinePlayerScreen(
             activeOfflineSheet = null
         } else {
             offlineActivity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            offlineActivity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+            setCineflixPlayerImmersive(offlineActivity, false)
             onDismiss()
         }
     }
@@ -5091,11 +5098,7 @@ fun OfflinePlayerScreen(
 
     DisposableEffect(fileToPlay) {
         offlineActivity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        offlineActivity?.window?.decorView?.systemUiVisibility = (
-            android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
-            or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-        )
+        setCineflixPlayerImmersive(offlineActivity, true)
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 isOfflineBuffering = (state == androidx.media3.common.Player.STATE_BUFFERING)
@@ -5130,7 +5133,7 @@ fun OfflinePlayerScreen(
             exoPlayer.removeListener(listener)
             exoPlayer.release()
             offlineActivity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            offlineActivity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+            setCineflixPlayerImmersive(offlineActivity, false)
         }
     }
 
@@ -5138,12 +5141,12 @@ fun OfflinePlayerScreen(
     LaunchedEffect(Unit) {
         if (offlineActivity != null) {
             offlineActivity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            offlineActivity.window.decorView.systemUiVisibility = (
-                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
-                or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            )
+            setCineflixPlayerImmersive(offlineActivity, true)
         }
+    }
+
+    LaunchedEffect(isOfflineFullscreen, isOfflineInPip) {
+        if (!isOfflineInPip) setCineflixPlayerImmersive(offlineActivity, true)
     }
 
     // Progress ticker & auto-save playback position
@@ -5195,7 +5198,7 @@ fun OfflinePlayerScreen(
                 view.isHapticFeedbackEnabled = false
                 view.isSoundEffectsEnabled = false
                 view.useController = false
-                view.resizeMode = offlineResizeMode
+                view.resizeMode = if (isOfflineInPip) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT else offlineResizeMode
                 view.apply {
                     subtitleView?.setViewType(androidx.media3.ui.SubtitleView.VIEW_TYPE_CANVAS)
                     val cleanStyle = androidx.media3.ui.CaptionStyleCompat(
@@ -5211,7 +5214,7 @@ fun OfflinePlayerScreen(
                 }
             },
             update = { view ->
-                view.resizeMode = offlineResizeMode
+                view.resizeMode = if (isOfflineInPip) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT else offlineResizeMode
                 view.videoSurfaceView?.apply { scaleX = pinchZoom; scaleY = pinchZoom }
             },
             modifier = Modifier.fillMaxSize()
@@ -5519,7 +5522,7 @@ fun OfflinePlayerScreen(
                         ) {
                             IconButton(onClick = {
                                 offlineActivity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                                offlineActivity?.window?.decorView?.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                                setCineflixPlayerImmersive(offlineActivity, false)
                                 onDismiss()
                             }) {
                                 Icon(Icons.Filled.ArrowBack, contentDescription = "Close Player", tint = Color.White)
