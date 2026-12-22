@@ -2646,13 +2646,11 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         genre: String,
         country: String,
         year: String,
-        page: Int = 1,
-        sort: String = "For You"
+        page: Int = 1
     ): List<MovieSubject> = withContext(Dispatchers.IO) {
         try {
             val qp = buildString {
                 append("channelId=$channelId&page=$page")
-                append("&sort=${java.net.URLEncoder.encode(sort, "UTF-8")}")
                 if (genre.isNotBlank() && !genre.equals("All", ignoreCase = true)) {
                     append("&genre=${java.net.URLEncoder.encode(genre, "UTF-8")}")
                 }

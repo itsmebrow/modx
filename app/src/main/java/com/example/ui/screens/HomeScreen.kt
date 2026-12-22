@@ -185,15 +185,9 @@ fun HomeScreen(
     var selectedCatalogSection by remember { mutableStateOf<CategorySection?>(null) }
     var filterSheetConfig by remember { mutableStateOf<Triple<Int, String, String>?>(null) }
     var filterSourceTab by remember { mutableIntStateOf(0) }
-    var filterInitialYear by remember { mutableStateOf("All") }
-    var filterInitialAudio by remember { mutableStateOf("All") }
-    var filterInitialSort by remember { mutableStateOf("For You") }
     fun openCategoryFilters(tab: Int) {
         filterSourceTab = tab
-        filterInitialYear = "All"
-        filterInitialAudio = when (tab) { 15 -> "Hindi"; 22 -> "Bangla"; else -> "All" }
-        filterInitialSort = "For You"
-        filterSheetConfig = Triple(when (tab) { 8 -> 1006; 5 -> 2; 2, -103, 23 -> 1; else -> 0 },
+        filterSheetConfig = Triple(when (tab) { 8 -> 1006; 5, 18, 19 -> 2; 2, -103, 23 -> 1; else -> 0 },
             if (tab == -103) "Animation" else "All", if (tab == 20) "India" else "All")
     }
     var selectedCollectionItem by remember { mutableStateOf<Pair<CategorySection, MovieSubject>?>(null) }
@@ -446,9 +440,6 @@ fun HomeScreen(
                                                 country = "All"
                                             }
                                         }
-                                        filterInitialYear = "All"
-                                        filterInitialAudio = "All"
-                                        filterInitialSort = "For You"
                                         val dl = clicked.deepLink
                                         if (dl.contains("filterType=")) {
                                             try {
@@ -463,9 +454,6 @@ fun HomeScreen(
                                                     if (ftGenre.isNotBlank() && !ftGenre.equals("All", ignoreCase = true)) {
                                                         genre = ftGenre
                                                     }
-                                                    filterInitialYear = ftJson.optString("year", "All").ifBlank { "All" }
-                                                    filterInitialAudio = ftJson.optString("audio", ftJson.optString("language", "All")).ifBlank { "All" }
-                                                    filterInitialSort = ftJson.optString("sort", "For You").ifBlank { "For You" }
                                                 }
                                             } catch (_: Exception) {}
                                         }
@@ -478,9 +466,6 @@ fun HomeScreen(
                                         }
                                         if (filterSourceTab == 18 || filterSourceTab == 19) chId = 2
                                         val uri = runCatching { android.net.Uri.parse(dl) }.getOrNull()
-                                        uri?.getQueryParameter("year")?.takeIf { it.isNotBlank() }?.let { filterInitialYear = it }
-                                        (uri?.getQueryParameter("audio") ?: uri?.getQueryParameter("language"))?.takeIf { it.isNotBlank() }?.let { filterInitialAudio = it }
-                                        uri?.getQueryParameter("sort")?.takeIf { it.isNotBlank() }?.let { filterInitialSort = it }
                                         filterSheetConfig = Triple(chId, englishCatalogLabel(genre), englishCatalogLabel(country))
                                     }
                                     secShape == "STAR" || iType == "STAFF" -> selectedStaffItem = clicked
@@ -649,9 +634,6 @@ fun HomeScreen(
             sourceTab = filterSourceTab,
             initialGenre = genre,
             initialCountry = country,
-            initialYear = filterInitialYear,
-            initialAudio = filterInitialAudio,
-            initialSort = filterInitialSort,
             viewModel = viewModel,
             onSelectSubject = {
                 filterSheetConfig = null
