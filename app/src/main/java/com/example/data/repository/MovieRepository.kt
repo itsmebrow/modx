@@ -174,11 +174,19 @@ class MovieRepository(
         }
     }
 
+    private fun languageMovies(categoryId: Int, movies: List<MovieSubject>): List<MovieSubject> =
+        if (!isAudioLanguageCategory(categoryId)) movies else movies.filter { it.matchesAudioLanguageCategory(categoryId) && !it.isNigeriaCatalogTitle() }
+
+    private fun languageSections(categoryId: Int, sections: List<CategorySection>): List<CategorySection> =
+        if (!isAudioLanguageCategory(categoryId)) sections else sections.map { section ->
+            section.copy(items = languageMovies(categoryId, section.items))
+        }.filter { it.items.isNotEmpty() }
+
     fun getCachedCategorySections(categoryId: Int): List<CategorySection> {
         val key = "${providerCacheKey}_$categoryId"
-        val mem = memorySectionsCache[key]
+        val mem = memorySectionsCache[key]?.let { languageSections(categoryId, it) }
         if (!mem.isNullOrEmpty() && (!isCastle || mem.size > 1 || categoryId == 0)) return mem
-        val disk = loadSectionsFromDisk(key)
+        val disk = loadSectionsFromDisk(key)?.let { languageSections(categoryId, it) }
         if (!disk.isNullOrEmpty() && (!isCastle || disk.size > 1 || categoryId == 0)) {
             memorySectionsCache[key] = disk
             return disk
@@ -188,9 +196,9 @@ class MovieRepository(
 
     fun getCachedCategoryList(categoryId: Int): List<MovieSubject> {
         val key = "${providerCacheKey}_$categoryId"
-        val mem = memoryCategoryCache[key]
+        val mem = memoryCategoryCache[key]?.let { languageMovies(categoryId, it) }
         if (!mem.isNullOrEmpty()) return mem
-        val disk = loadMoviesFromDisk(key)
+        val disk = loadMoviesFromDisk(key)?.let { languageMovies(categoryId, it) }
         if (!disk.isNullOrEmpty()) {
             memoryCategoryCache[key] = disk
             return disk
@@ -454,7 +462,7 @@ class MovieRepository(
     suspend fun getCategorySections(categoryId: Int, page: Int = 1, pageSize: Int = 50): List<CategorySection> = withContext(Dispatchers.IO) {
         val providerKey = providerCacheKey
         val cacheKey = "${providerKey}_$categoryId"
-        val cached = if (page == 1) getCachedCategorySections(categoryId) else (memorySectionsCache[cacheKey] ?: emptyList())
+        val cached = if (page == 1) getCachedCategorySections(categoryId) else if (isAudioLanguageCategory(categoryId)) emptyList() else (memorySectionsCache[cacheKey] ?: emptyList())
         if (isMxPlayer) {
             try {
                 val sections = MxPlayerNetworkClient.getHomeSections()
@@ -529,7 +537,7 @@ class MovieRepository(
         } else {
             try {
                 val response = retryWithBackoff { api.getList(GetListRequest(categoryId, page, pageSize)) }
-                val sections = response.data?.sections ?: emptyList()
+                val sections = languageSections(categoryId, response.data?.sections.orEmpty())
                 if ((response.code == 200 || response.code == 0) && sections.isNotEmpty()) {
                     if (page == 1) {
                         memorySectionsCache[cacheKey] = sections
@@ -548,7 +556,7 @@ class MovieRepository(
     suspend fun getCategoryList(categoryId: Int, page: Int = 1, pageSize: Int = 50): List<MovieSubject> = withContext(Dispatchers.IO) {
         val providerKey = providerCacheKey
         val cacheKey = "${providerKey}_$categoryId"
-        val cached = if (page == 1) getCachedCategoryList(categoryId) else (memoryCategoryCache[cacheKey] ?: emptyList())
+        val cached = if (page == 1) getCachedCategoryList(categoryId) else if (isAudioLanguageCategory(categoryId)) emptyList() else (memoryCategoryCache[cacheKey] ?: emptyList())
         if (isCastle || isAniFam) {
             val sections = getCategorySections(categoryId, page, pageSize)
             val allItems = sections.flatMap { it.items }
@@ -562,14 +570,16 @@ class MovieRepository(
         } else {
             try {
                 val response = retryWithBackoff { api.getList(GetListRequest(categoryId, page, pageSize)) }
-                val sections = response.data?.sections ?: emptyList()
+                val sections = languageSections(categoryId, response.data?.sections.orEmpty())
                 if (sections.isNotEmpty() && page == 1) {
                     memorySectionsCache[cacheKey] = sections
                     saveSectionsToDisk(cacheKey, sections)
                 }
-                val list = response.data?.let { data ->
+                val list = languageMovies(categoryId, response.data?.let { data ->
                     if (data.list.isNotEmpty()) data.list else data.items
-                } ?: emptyList()
+                }.orEmpty()).let { filtered ->
+                    if (isAudioLanguageCategory(categoryId)) (filtered + sections.flatMap { it.items }).distinctBy { it.id } else filtered
+                }
                 if ((response.code == 200 || response.code == 0) && list.isNotEmpty()) {
                     if (page == 1) {
                         memoryCategoryCache[cacheKey] = list
