@@ -87,14 +87,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val defaultMovieBoxCategories = listOf(
         0 to "Home", 2 to "Movie", 20 to "Indian", 18 to "Asian",
         8 to "Anime", 19 to "Western", 5 to "Series",
-        13 to "Short TV", 23 to "Kids Movies", 9 to "18+"
+        23 to "Kids Movies", 9 to "18+"
     )
 
     private fun orderActiveCategories(list: List<Pair<Int, String>>): List<Pair<Int, String>> {
         val unique = list.distinctBy { it.first }
         return if (!prefs.isMxPlayer && !prefs.isCastle && !prefs.isAniFam) {
             (defaultMovieBoxCategories.filterNot { it.first == 9 } +
-                unique.filterNot { cat -> cat.first in setOf(9, 28, 15, 22, -102) ||
+                unique.filterNot { cat -> cat.first in setOf(9, 13, 28, 15, 22, -102) || cat.second.trim().equals("Short TV", true) ||
                     cat.second.trim().equals("Drama", true) || defaultMovieBoxCategories.any { it.first == cat.first } }) +
                 (9 to "18+")
         } else unique
@@ -328,7 +328,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addCategory(id: Int, name: String) {
-        if (!prefs.isMxPlayer && !prefs.isCastle && !prefs.isAniFam && (id in setOf(15, 22, 28, -102) || name.trim().equals("Drama", true))) return
+        if (!prefs.isMxPlayer && !prefs.isCastle && !prefs.isAniFam && (id in setOf(13, 15, 22, 28, -102) || name.trim().equals("Drama", true) || name.trim().equals("Short TV", true))) return
         val current = _activeCategories.value.toMutableList()
         if (current.none { it.first == id }) {
             current.add(id to name)
@@ -460,6 +460,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadCategoryList(categoryId: Int, forceNetwork: Boolean = false) {
+        if (categoryId == 13 && !prefs.isMxPlayer && !prefs.isCastle && !prefs.isAniFam) { loadCategoryList(0, forceNetwork); return }
         if (categoryId == 9 && (!adultUnlocked || !hasVerifiedAdultAccount())) return
         if (categoryId != 9) adultUnlocked = false
         categoryJob?.cancel()

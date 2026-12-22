@@ -2779,7 +2779,7 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                     }
 
-                    if (categoryId == 28) {
+                    if (categoryId == 28 || categoryId == 13) {
                         Pair(200, toJsonString(mapOf("code" to 0, "data" to mapOf("sections" to emptyList<Any>(), "list" to emptyList<Any>(), "items" to emptyList<Any>()))))
                     } else if (categoryId != null) {
                         try {
@@ -3042,7 +3042,8 @@ class MovieBoxLocalRouter(private val context: Context) {
             if (com.example.data.model.isNigeriaCatalogLabel(titleStr)) continue
             val rowType = (row["type"] ?: row["subjectType"] ?: "").toString()
 
-            if (titleStr.contains("Join Us", ignoreCase = true) ||
+            if (titleStr.contains("Short TV", true) || titleStr.contains("Short Drama", true) ||
+                titleStr.contains("Join Us", ignoreCase = true) ||
                 (categoryId == 0 && rowType != "SPORT_POST_LIST" && titleStr.contains("Short", ignoreCase = true)) ||
                 titleStr.contains("Watch on TV", ignoreCase = true) ||
                 titleStr.contains("Get Free Premium", ignoreCase = true) ||

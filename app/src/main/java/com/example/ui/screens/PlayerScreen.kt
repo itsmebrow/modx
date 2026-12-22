@@ -328,17 +328,13 @@ fun PlayerScreen(
     val selectedDownloadEpisodes = remember { androidx.compose.runtime.mutableStateListOf<com.example.data.model.Episode>() }
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val screenWidth = configuration.screenWidthDp.dp
-    val screenHeight = configuration.screenHeightDp.dp
-    val shortTvMode = viewModel.isMovieBox && viewModel.selectedCategoryTab == 13
-    var shortTvFullscreen by remember(viewModel.detailsSession) { mutableStateOf(false) }
-    val isFullscreen = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE || (shortTvMode && shortTvFullscreen)
+    val isFullscreen = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     var requestedFullscreen by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(isFullscreen, requestedFullscreen) {
         if (requestedFullscreen == isFullscreen) requestedFullscreen = null
         else if (requestedFullscreen != null) { delay(1500); requestedFullscreen = null }
     }
-    val playerHeight = if (shortTvMode) minOf((screenWidth - 24.dp) * 1.15f, screenHeight * 0.60f)
-        else minOf((screenWidth - 24.dp) * (9f / 16f), 260.dp)
+    val playerHeight = minOf((screenWidth - 24.dp) * (9f / 16f), 260.dp)
     var isControllerVisible by remember { mutableStateOf(true) }
     var isScreenLocked by remember { mutableStateOf(false) }
     var isNightMode by remember { mutableStateOf(false) }
@@ -539,8 +535,7 @@ fun PlayerScreen(
         isScreenLocked = false
         isControllerVisible = true
         activeSheet = null
-        if (shortTvMode) shortTvFullscreen = fullscreen
-        activity.requestedOrientation = if (fullscreen && !shortTvMode)
+        activity.requestedOrientation = if (fullscreen)
             android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         activity.window.decorView.systemUiVisibility = if (fullscreen)
@@ -1768,7 +1763,7 @@ fun PlayerScreen(
                                 )
                             }
                         }
-                    } else if (isFullscreen && !shortTvMode) {
+                    } else if (isFullscreen) {
                         // CineFlix fullscreen controls: title, fit, cast, lock, transport and bottom actions
                         Box(modifier = Modifier.fillMaxSize()) {
                             // Top Bar: Back, Title + Episode Subtitle, and player actions
@@ -2108,7 +2103,7 @@ fun PlayerScreen(
                         // Portrait Mode Controller
                         Box(modifier = Modifier.fillMaxSize()) {
                             // Details uses a compact inline player; all advanced controls remain in fullscreen.
-                            if (detailContent == null || viewModel.activeW2GRoom != null || shortTvMode) {
+                            if (detailContent == null || viewModel.activeW2GRoom != null) {
                             // Top Bar: Back button on the left, Settings gear on the right
                             Row(
                                 modifier = Modifier
@@ -2126,10 +2121,6 @@ fun PlayerScreen(
                             ) {
                                 if (viewModel.activeW2GRoom == null) {
                                     IconButton(onClick = {
-                                        if (shortTvMode && isFullscreen) {
-                                            changePlayerFullscreen(false)
-                                            return@IconButton
-                                        }
                                         if (viewModel.activeW2GRoom != null) {
                                             viewModel.leaveActiveW2GRoom()
                                             viewModel.selectedSubject = null

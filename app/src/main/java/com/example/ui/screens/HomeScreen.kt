@@ -127,7 +127,7 @@ fun HomeScreen(
         rawCategoryMovies.filter { !it.isNigeriaCatalogTitle() && (!viewModel.isMovieBox || languageCategory !in setOf(2, 5) || it.matchesCineflixTab(languageCategory)) && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) }
     }
     val categorySections = remember(rawCategorySections, languageCategory, strictLanguageTab) {
-        rawCategorySections.filterNot { isNigeriaCatalogLabel(it.title) }.map { section ->
+        rawCategorySections.filterNot { isNigeriaCatalogLabel(it.title) || (viewModel.isMovieBox && (it.title.contains("Short TV", true) || it.title.contains("Short Drama", true) || it.deepLink.contains("tabId=13") || it.deepLink.contains("/short-tv"))) }.map { section ->
             section.copy(items = section.items.filter { !it.isNigeriaCatalogTitle() && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) && (!viewModel.isMovieBox || languageCategory !in setOf(2, 5) || section.cardShape.equals("CHIP", true) || it.itemType.uppercase() in setOf("FILTER", "STAFF", "COLLECTION") || it.matchesCineflixTab(languageCategory)) }.map { if (section.cardShape.equals("CHIP", true) || it.itemType.equals("FILTER", true)) it.copy(name = englishCatalogLabel(it.name)) else it })
         }.filter { it.items.isNotEmpty() }
     }
@@ -147,10 +147,10 @@ fun HomeScreen(
         val ordered = if (viewModel.isMovieBox) listOf(
             0 to "Home", 2 to "Movie", 20 to "Indian", 18 to "Asian",
             8 to "Anime", 19 to "Western", 5 to "Series",
-            13 to "Short TV", -103 to "Animation", 23 to "Kids Movies"
+            -103 to "Animation", 23 to "Kids Movies"
         ) else emptyList()
         val combined = (ordered + categories).distinctBy { it.first }
-        if (viewModel.isMovieBox) combined.filterNot { it.first in setOf(9, 28, 15, 22, -102) || it.second.trim().equals("Drama", true) } + (9 to "18+")
+        if (viewModel.isMovieBox) combined.filterNot { it.first in setOf(9, 13, 28, 15, 22, -102) || it.second.trim().equals("Drama", true) || it.second.trim().equals("Short TV", true) } + (9 to "18+")
         else combined
     }
     val selectedTab = specialTab ?: viewModel.selectedCategoryTab
@@ -193,7 +193,7 @@ fun HomeScreen(
         filterInitialYear = "All"
         filterInitialAudio = when (tab) { 15 -> "Hindi"; 22 -> "Bangla"; else -> "All" }
         filterInitialSort = "For You"
-        filterSheetConfig = Triple(when (tab) { 8 -> 1006; 5, 13 -> 2; 2, -103, 23 -> 1; else -> 0 },
+        filterSheetConfig = Triple(when (tab) { 8 -> 1006; 5 -> 2; 2, -103, 23 -> 1; else -> 0 },
             if (tab == -103) "Animation" else "All", if (tab == 20) "India" else "All")
     }
     var selectedCollectionItem by remember { mutableStateOf<Pair<CategorySection, MovieSubject>?>(null) }
