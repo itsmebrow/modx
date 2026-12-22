@@ -390,21 +390,26 @@ fun DetailScreen(viewModel: MovieViewModel) {
                 item(key = "for_you_heading") {
                     DetailSectionHeading("For You", Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 }
-                items(recommendations.chunked(3), key = { row -> "for_you:" + row.joinToString("|") { it.id } }) { row ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        row.forEach { movie ->
-                            Column(Modifier.weight(1f).clickable { viewModel.selectSubject(movie) }) {
-                                AsyncImage(model = movie.poster, contentDescription = movie.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(0.68f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF181818)))
-                                Text(movie.englishUiTitle(),
-                                    color = Color.White, fontSize = 12.sp, lineHeight = 15.sp,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 6.dp))
+                item(key = "for_you_horizontal") {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val posterWidth = ((maxWidth - 50.dp) / 3).coerceIn(96.dp, 144.dp)
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            itemsIndexed(recommendations, key = { index, movie -> "${movie.id}:$index" }) { _, movie ->
+                                Column(Modifier.width(posterWidth).clickable { viewModel.selectSubject(movie) }) {
+                                    AsyncImage(model = movie.poster, contentDescription = movie.englishUiTitle(),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxWidth().aspectRatio(0.68f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF181818)))
+                                    Text(movie.englishUiTitle(),
+                                        color = Color.White, fontSize = 12.sp, lineHeight = 15.sp,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(top = 6.dp))
+                                }
                             }
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
