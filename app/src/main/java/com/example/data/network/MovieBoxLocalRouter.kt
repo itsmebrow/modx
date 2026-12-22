@@ -2802,9 +2802,7 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                             var responseMap = parseJsonToMap(rawResponse)
                             var dataMap = responseMap["data"] as? Map<String, Any?>
-                            var list = ((dataMap?.get("sections") as? List<*>)?.takeIf { it.isNotEmpty() } ?: dataMap?.get("list") ?: dataMap?.get("items") ?: dataMap?.get("subjects")) as? List<Map<String, Any?>> 
-                                ?: responseMap["data"] as? List<Map<String, Any?>> 
-                                ?: emptyList()
+                            var list = readTabRows(responseMap)
 
                             var formatted = formatTabSections(list, categoryId)
 
@@ -2821,9 +2819,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                                         )
                                         val altMap = parseJsonToMap(altRaw)
                                         val altData = altMap["data"] as? Map<String, Any?>
-                                        val altList = ((altData?.get("sections") as? List<*>)?.takeIf { it.isNotEmpty() } ?: altData?.get("list") ?: altData?.get("items") ?: altData?.get("subjects")) as? List<Map<String, Any?>>
-                                            ?: altMap["data"] as? List<Map<String, Any?>>
-                                            ?: emptyList()
+                                        val altList = readTabRows(altMap)
                                         val altFormatted = formatTabSections(altList, categoryId)
                                         if (altFormatted.isNotEmpty()) {
                                             formatted = altFormatted
@@ -2919,9 +2915,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                                 )
                                 responseMap = parseJsonToMap(rawResponse)
                                 dataMap = responseMap["data"] as? Map<String, Any?>
-                                list = ((dataMap?.get("sections") as? List<*>)?.takeIf { it.isNotEmpty() } ?: dataMap?.get("list") ?: dataMap?.get("items") ?: dataMap?.get("subjects")) as? List<Map<String, Any?>> 
-                                    ?: responseMap["data"] as? List<Map<String, Any?>> 
-                                    ?: emptyList()
+                                list = readTabRows(responseMap)
                                 formatted = formatTabSections(list, categoryId)
                             }
 
@@ -2996,13 +2990,29 @@ class MovieBoxLocalRouter(private val context: Context) {
 
     }
 
+    // Some tab responses wrap their named shelves in a dedicated operating list.
+    private fun readTabRows(response: Map<String, Any?>): List<Map<String, Any?>> {
+        fun rows(value: Any?, depth: Int): List<Map<String, Any?>> {
+            if (depth > 3) return emptyList()
+            if (value is List<*>) return value.mapNotNull { it as? Map<String, Any?> }
+            val map = value as? Map<*, *> ?: return emptyList()
+            val keys = listOf("sections", "operatingList", "tabOperatingList", "sectionList", "blocks", "modules", "list", "items", "subjects", "subjectList", "data")
+            for (key in keys) {
+                val result = rows(map[key], depth + 1)
+                if (result.isNotEmpty()) return result
+            }
+            return emptyList()
+        }
+        return rows(response["data"], 0)
+    }
+
     private fun formatTabSections(items: List<Map<String, Any?>>, categoryId: Int): List<Map<String, Any?>> {
         val sections = mutableListOf<Map<String, Any?>>()
 
         var isDirectMovies = true
 
         for (row in items) {
-            if (row.containsKey("list") || row.containsKey("items") || row.containsKey("subjects") || row.containsKey("movieList") || row.containsKey("customData") || row.containsKey("banner") || row.containsKey("rankingListData") || row.containsKey("filters") || row.containsKey("postData") || row.containsKey("staffs") || row.containsKey("stars")) {
+            if (row.containsKey("list") || row.containsKey("items") || row.containsKey("subjects") || row.containsKey("movieList") || row.containsKey("customData") || row.containsKey("banner") || row.containsKey("rankingListData") || row.containsKey("filters") || row.containsKey("postData") || row.containsKey("staffs") || row.containsKey("stars") || row.containsKey("subjectList") || row.containsKey("subjectListData") || row.containsKey("subjectsData") || row.containsKey("data")) {
                 isDirectMovies = false
 
                 break
@@ -3012,11 +3022,11 @@ class MovieBoxLocalRouter(private val context: Context) {
         }
 
         if (isDirectMovies && items.isNotEmpty()) {
-            val mapped = items.mapNotNull { mapItem(it) }
+            val mapped = items.filterNot { categoryId != 9 && isAdultOr18PlusItem(it) }.mapNotNull { mapItem(it) }
 
             return listOf(mapOf(
 
-                "title" to "Movies",
+                "title" to (if (categoryId == 8) "Anime" else "Movies"),
 
                 "type" to "SUBJECTS_MOVIE",
 
@@ -3027,8 +3037,8 @@ class MovieBoxLocalRouter(private val context: Context) {
         }
 
         for (row in items) {
-            val title = row["title"] ?: row["name"] ?: "Section"
-            val titleStr = (row["title"] ?: row["name"] ?: "Section").toString()
+            val title = (row["title"] ?: row["name"] ?: row["label"] ?: row["sectionName"] ?: "Section").toString()
+            val titleStr = title
             if (com.example.data.model.isNigeriaCatalogLabel(titleStr)) continue
             val rowType = (row["type"] ?: row["subjectType"] ?: "").toString()
 
@@ -3134,9 +3144,18 @@ class MovieBoxLocalRouter(private val context: Context) {
                     row["movieList"] as List<Map<String, Any?>>
                 }
 
-                else -> emptyList()
+                else -> {
+                    // Preserve named shelves when their subjects are nested in a payload.
+                    val payload = row["subjectListData"] ?: row["subjectsData"] ?: row["data"] ?: row["subjectList"]
+                    if (payload is List<*>) payload.mapNotNull { it as? Map<String, Any?> }
+                    else if (payload is Map<*, *>) {
+                        val entries = payload["subjects"] ?: payload["subjectList"] ?: payload["items"] ?: payload["list"]
+                        (entries as? List<*>)?.mapNotNull { it as? Map<String, Any?> }.orEmpty()
+                    } else emptyList()
+                }
             }
 
+            if (isFilterRow) detectedShape = "CHIP"
             if (isStarRow) detectedShape = "STAR"
             if (rowType.contains("RANKING", ignoreCase = true)) detectedShape = "RANKED"
 
@@ -3148,11 +3167,11 @@ class MovieBoxLocalRouter(private val context: Context) {
             var portraitCount = 0
 
             for ((idx, i) in inner.withIndex()) {
-                if (com.example.data.model.isNigeriaCatalogItem(i)) continue
+                if (com.example.data.model.isNigeriaCatalogItem(i) || (categoryId != 9 && isAdultOr18PlusItem(i))) continue
                 val label = (i["title"] ?: i["name"] ?: i["label"])?.toString().orEmpty()
                 val link = (i["deepLink"] ?: i["url"])?.toString().orEmpty()
                 if (com.example.data.model.isNigeriaCatalogLabel(label) || link.contains("categoryType=28") || link.contains("tabId=28")) continue
-                val subjectMap = i["subject"] as? Map<String, Any?>
+                val subjectMap = (i["subject"] ?: i["subjectInfo"] ?: i["info"]) as? Map<String, Any?>
                 val imgObj = i["image"] ?: i["avatar"] ?: i["cover"] ?: i["poster"]
                 val imgUrl = when (imgObj) {
                     is Map<*, *> -> (imgObj["url"] ?: "").toString()
@@ -3267,7 +3286,7 @@ class MovieBoxLocalRouter(private val context: Context) {
             }
 
             if (mapped.isNotEmpty()) {
-                val dl = (row["deepLink"] ?: "").toString()
+                val dl = (row["deepLink"] ?: row["url"] ?: "").toString()
                 val rId = (row["rankingListId"] ?: "").toString()
                 val sectionData = mapOf(
                     "title" to title,

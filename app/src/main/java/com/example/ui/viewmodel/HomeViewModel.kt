@@ -478,7 +478,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         canFeedLoadMore = paged?.hasMore ?: true
         isCategoryLoading = cachedCat.isEmpty() && cachedSec.isEmpty()
         // A grid-only cache must not prevent fetching provider category sections.
-        if (!forceNetwork && cachedCat.isNotEmpty() && cachedSec.isNotEmpty()) return
+        // Refresh Anime from the native feed instead of freezing an old flattened cache.
+        if (!forceNetwork && categoryId != 8 && cachedCat.isNotEmpty() && cachedSec.isNotEmpty()) return
 
         categoryJob = viewModelScope.launch {
             try {

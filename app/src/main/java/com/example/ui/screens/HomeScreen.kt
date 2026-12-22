@@ -120,11 +120,11 @@ fun HomeScreen(
     val languageCategory = viewModel.selectedCategoryTab
     val strictLanguageTab = viewModel.isMovieBox && isAudioLanguageCategory(languageCategory)
     val categoryMovies = remember(rawCategoryMovies, languageCategory, strictLanguageTab) {
-        rawCategoryMovies.filter { !it.isNigeriaCatalogTitle() && (!viewModel.isMovieBox || languageCategory !in setOf(2, 5, 8) || it.matchesCineflixTab(languageCategory)) && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) }
+        rawCategoryMovies.filter { !it.isNigeriaCatalogTitle() && (!viewModel.isMovieBox || languageCategory !in setOf(2, 5) || it.matchesCineflixTab(languageCategory)) && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) }
     }
     val categorySections = remember(rawCategorySections, languageCategory, strictLanguageTab) {
         rawCategorySections.filterNot { isNigeriaCatalogLabel(it.title) }.map { section ->
-            section.copy(items = section.items.filter { !it.isNigeriaCatalogTitle() && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) && (!viewModel.isMovieBox || languageCategory !in setOf(2, 5, 8) || section.cardShape.equals("CHIP", true) || it.itemType.uppercase() in setOf("FILTER", "STAFF", "COLLECTION") || it.matchesCineflixTab(languageCategory)) }.map { if (section.cardShape.equals("CHIP", true) || it.itemType.equals("FILTER", true)) it.copy(name = englishCatalogLabel(it.name)) else it })
+            section.copy(items = section.items.filter { !it.isNigeriaCatalogTitle() && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) && (!viewModel.isMovieBox || languageCategory !in setOf(2, 5) || section.cardShape.equals("CHIP", true) || it.itemType.uppercase() in setOf("FILTER", "STAFF", "COLLECTION") || it.matchesCineflixTab(languageCategory)) }.map { if (section.cardShape.equals("CHIP", true) || it.itemType.equals("FILTER", true)) it.copy(name = englishCatalogLabel(it.name)) else it })
         }.filter { it.items.isNotEmpty() }
     }
     val favorites by viewModel.favoritesList.collectAsState()
@@ -197,13 +197,13 @@ fun HomeScreen(
     var selectedStaffItem by remember { mutableStateOf<MovieSubject?>(null) }
     var selectedOttPlatform by remember { mutableStateOf<OttPlatform?>(null) }
 
-    val validSections = remember(categorySections, strictLanguageTab, isHomeTab) {
+    val validSections = remember(categorySections, strictLanguageTab, isHomeTab, selectedTab) {
         if (strictLanguageTab) emptyList() else categorySections.filter { sec ->
             sec.items.isNotEmpty() &&
             !sec.type.contains("BANNER", ignoreCase = true) &&
             !sec.title.contains("Banner", ignoreCase = true) &&
-            !sec.type.contains("SPOTLIGHT", ignoreCase = true) &&
-            !sec.title.contains("Spotlight", ignoreCase = true) &&
+            (selectedTab == 8 || !sec.type.contains("SPOTLIGHT", ignoreCase = true)) &&
+            (selectedTab == 8 || !sec.title.contains("Spotlight", ignoreCase = true)) &&
             (!isHomeTab || !sec.title.contains("Short", ignoreCase = true)) &&
             !sec.title.contains("Join Us", ignoreCase = true) &&
             !sec.title.contains("Watch on TV", ignoreCase = true) &&
@@ -512,18 +512,6 @@ fun HomeScreen(
                 }
             }
 
-            if (viewModel.isMovieBox && selectedTab != 9 && selectedTab != 0) {
-                item(key = "category_filters") {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.End) {
-                        Surface(onClick = { openCategoryFilters(selectedTab) }, shape = RoundedCornerShape(20.dp),
-                            color = Color(0xFF191919), border = BorderStroke(1.dp, Color(0xFF303030))) {
-                            Text("Filters  ›", color = Color.White, fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                        }
-                    }
-                }
-            }
             // Category Content & Thematic Sections
             // Every native tab shows its own API sections, not only Home or empty grids.
             if (isHomeTab || validSections.isNotEmpty()) {
@@ -537,7 +525,11 @@ fun HomeScreen(
                         MovieBoxSectionRow(
                             section = section,
                             index = index + 1,
-                            onSeeAll = { selectedCatalogSection = section },
+                            onSeeAll = {
+                                if (viewModel.isMovieBox && selectedTab != 9 && (section.cardShape.equals("CHIP", true) || section.title.equals("Categories", true))) {
+                                    openCategoryFilters(selectedTab)
+                                } else selectedCatalogSection = section
+                            },
                             onItemClick = { clicked ->
                                 val secShape = section.cardShape.uppercase()
                                 val iType = clicked.itemType.uppercase()
@@ -596,7 +588,7 @@ fun HomeScreen(
                                                 }
                                             } catch (_: Exception) {}
                                         }
-                                        filterSourceTab = viewModel.selectedCategoryTab
+                                        filterSourceTab = selectedTab
                                         if (filterSourceTab == 8) chId = 1006
                                         if (filterSourceTab == 5) chId = 2
                                         if (filterSourceTab == 2) chId = 1
