@@ -330,58 +330,77 @@ fun TelegramJoinDialog(
     telegramUrl: String = "https://t.me/CineFlixHG"
 ) {
     val context = LocalContext.current
+    val shape = RoundedCornerShape(28.dp)
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(
             dismissOnBackPress = true, dismissOnClickOutside = true, usePlatformDefaultWidth = false
         )
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(0.88f).widthIn(max = 380.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF151515)),
-            border = BorderStroke(1.dp, Color(0xFF303030))
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Image(painterResource(R.drawable.cineflix_splash_mark), contentDescription = "CineFlix",
-                    contentScale = ContentScale.Fit, modifier = Modifier.size(72.dp))
-                Spacer(Modifier.height(14.dp))
-                Text("OFFICIAL COMMUNITY", color = Color(0xFFAAAAAA), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Text("Stay connected with CineFlix", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(10.dp))
-                Text("Get the latest app releases, important updates and announcements from our official channel.",
-                    color = Color(0xFFAAAAAA), fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(20.dp))
-                Row(Modifier.fillMaxWidth().background(Color(0xFF222222), RoundedCornerShape(12.dp)).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("CineFlix Official", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("@CineFlixHG", color = Color(0xFFAAAAAA), fontSize = 12.sp)
+        Box(Modifier.widthIn(max = 380.dp).fillMaxWidth(0.9f).clip(shape)
+            .background(Color(0xFF111111)).border(1.dp, Color(0xFF353535), shape)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.fillMaxWidth().height(138.dp)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF292929), Color(0xFF111111))))
+                    .drawBehind {
+                        val center = Offset(size.width / 2, size.height * 0.42f)
+                        for (radius in listOf(44.dp, 68.dp, 92.dp, 116.dp)) {
+                            drawCircle(Color.White.copy(alpha = 0.045f), radius.toPx(), center,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+                        }
+                    }, contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(72.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xFF101010))
+                            .border(1.dp, Color(0xFF484848), RoundedCornerShape(21.dp)), contentAlignment = Alignment.Center) {
+                            Image(painterResource(R.drawable.cineflix_splash_mark), contentDescription = "CineFlix",
+                                contentScale = ContentScale.Fit, modifier = Modifier.size(58.dp))
+                        }
+                        Spacer(Modifier.height(9.dp))
+                        Text("CINEFLIX  /  COMMUNITY", color = Color(0xFFCCCCCC), fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(38.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color(0xFFBBBBBB), modifier = Modifier.size(19.dp))
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = {
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(telegramUrl)))
-                        onDismiss()
-                    } catch (_: Exception) {
-                        Toast.makeText(context, "Unable to open Telegram", Toast.LENGTH_SHORT).show()
+                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Never miss an update.", color = Color.White, fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 29.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("New releases, app updates and important news — all in one place.",
+                        color = Color(0xFFAAAAAA), fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(18.dp))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF1D1D1D))
+                        .border(1.dp, Color(0xFF303030), RoundedCornerShape(15.dp)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Send, contentDescription = null, tint = Color.Black, modifier = Modifier.size(21.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("CineFlix Official", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text("@CineFlixHG", color = Color(0xFFAAAAAA), fontSize = 12.sp)
+                        }
+                        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF777777), modifier = Modifier.size(19.dp))
                     }
-                }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
-                    Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Join Telegram", fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("Maybe later", color = Color(0xFFAAAAAA), fontSize = 14.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = {
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(telegramUrl)))
+                            onDismiss()
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "Unable to open Telegram", Toast.LENGTH_SHORT).show()
+                        }
+                    }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                        Text("Join official channel", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                        Text("Not now", color = Color(0xFFAAAAAA), fontSize = 13.sp)
+                    }
                 }
             }
         }
