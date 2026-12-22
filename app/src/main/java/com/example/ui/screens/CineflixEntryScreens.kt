@@ -192,7 +192,6 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    var showEmail by rememberSaveable { mutableStateOf(!firstRun) }
     var passwordVisible by remember { mutableStateOf(false) }
     var registering by rememberSaveable { mutableStateOf(false) }
     var displayName by rememberSaveable { mutableStateOf("") }
@@ -294,7 +293,7 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
             Image(painterResource(R.drawable.cineflix_splash_mark), "CineFlix", Modifier.size(88.dp))
         }
         Spacer(Modifier.height(18.dp))
-        Text(if (account != null) "Your CineFlix account" else if (pendingEmail != null) "Verify your email" else if (registering) "Create your account" else "Welcome to CineFlix", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(if (account != null) "Your CineFlix account" else if (pendingEmail != null) "Verify your email" else if (registering) "Create your account" else "Sign in to CineFlix", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         if (pendingEmail != null && account == null) {
             Text("Verify the email address below with a six-digit code.", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center)
@@ -322,7 +321,7 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
             TextButton(onClick = { auth?.currentUser?.let { busy = true; refreshVerification(it) } }, enabled = !busy) {
                 Text("Check verification", color = Color.White)
             }
-            TextButton(onClick = { auth?.signOut(); pendingEmail = null; otpCode = ""; registering = false; showEmail = true; message = "" }, enabled = !busy) {
+            TextButton(onClick = { auth?.signOut(); pendingEmail = null; otpCode = ""; registering = false; message = "" }, enabled = !busy) {
                 Text("Use another account", color = Color(0xFFBDBDBD))
             }
         } else if (account != null) {
@@ -344,7 +343,67 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(if (registering) "Create a new CineFlix account with your email." else "Sign in to your existing account or continue as a guest.", color = Color(0xFF909090), textAlign = TextAlign.Center, fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
-            Button(enabled = !busy && auth != null, onClick = {
+            Spacer(Modifier.height(16.dp))
+            if (registering) {
+                OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("Full name") }, leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) }, singleLine = true, enabled = !busy, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+            }
+            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email address") }, leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) }, singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) }, singleLine = true, enabled = !busy,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), shape = RoundedCornerShape(12.dp), trailingIcon = { IconButton(onClick = { passwordVisible = !passwordVisible }) { Icon(if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = if (passwordVisible) "Hide password" else "Show password") } }, modifier = Modifier.fillMaxWidth())
+            if (registering) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it }, label = { Text("Confirm password") }, leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) }, singleLine = true, enabled = !busy,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                if (password.isNotEmpty() && (password.length < 6 || confirmPassword.isNotEmpty() && password != confirmPassword)) {
+                    Text("Use at least 6 characters and matching passwords.", color = Color(0xFFAAAAAA), fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(enabled = !busy && auth != null && email.isNotBlank() && password.isNotBlank() && (!registering || (displayName.isNotBlank() && password.length >= 6 && password == confirmPassword)), onClick = {
+                val a = auth ?: return@Button
+                busy = true
+                message = ""
+                val creating = registering
+                val task = if (creating) a.createUserWithEmailAndPassword(email.trim(), password) else a.signInWithEmailAndPassword(email.trim(), password)
+                task.addOnCompleteListener { result ->
+                    val user = if (result.isSuccessful) result.result?.user else null
+                    if (user != null) {
+                        if (CineflixEntryAccount.isVerified(user)) completeLogin()
+                        else if (creating) {
+                            user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(displayName.trim()).build()).addOnCompleteListener {
+                                if (a.currentUser?.uid == user.uid) startVerification(user)
+                                else { busy = false; message = "Sign in again to verify your account." }
+                            }
+                        } else startVerification(user)
+                    } else {
+                        busy = false
+                        message = when ((result.exception as? FirebaseAuthException)?.errorCode) {
+                            "ERROR_EMAIL_ALREADY_IN_USE" -> "Account already exists. Sign in or reset your password."
+                            "ERROR_WEAK_PASSWORD" -> "Choose a stronger password."
+                            "ERROR_INVALID_EMAIL" -> "Enter a valid email address."
+                            else -> if (creating) "Could not create account. Try again." else "Email sign-in failed. Check your credentials."
+                        }
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(if (registering) "Create account" else "Sign in", fontWeight = FontWeight.Bold) }
+            if (!registering) TextButton(enabled = !busy && auth != null && email.contains("@"), onClick = {
+                busy = true
+                auth?.sendPasswordResetEmail(email.trim())?.addOnCompleteListener { task ->
+                    busy = false
+                    message = if (task.isSuccessful) "Check your email for a reset link." else "Could not send reset link."
+                }
+            }) { Text("Forgot password?", color = Color.White) }
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HorizontalDivider(Modifier.weight(1f), color = Color(0xFF383838))
+                Text("OR", color = Color(0xFFAAAAAA), fontSize = 12.sp)
+                HorizontalDivider(Modifier.weight(1f), color = Color(0xFF383838))
+            }
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(enabled = !busy && auth != null, onClick = {
                 val a = auth ?: return@Button
                 val activity = context.cineflixActivity()
                 if (activity == null) { message = "Google sign-in requires an active screen (ACTIVITY_UNAVAILABLE)."; return@Button }
@@ -384,74 +443,13 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                     catch (e: GetCredentialException) { busy = false; message = "Google account selection failed (${e.type}). Check Google Play services and retry." }
                     catch (e: Exception) { busy = false; message = "Google sign-in unavailable (${e.javaClass.simpleName}). Try again." }
                 }
-            }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF454545)),
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(54.dp)) {
                 Text("G", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4285F4))
                 Spacer(Modifier.width(12.dp))
                 Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = { showEmail = !showEmail }, enabled = !busy, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.Filled.Email, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(if (showEmail) "Hide email sign-in" else "Continue with email", color = Color.White)
-            }
-            if (showEmail) {
-            Spacer(Modifier.height(16.dp))
-            if (registering) {
-                OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("Full name") }, singleLine = true, enabled = !busy, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-            }
-            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email address") }, singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, singleLine = true, enabled = !busy,
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), shape = RoundedCornerShape(12.dp), trailingIcon = { IconButton(onClick = { passwordVisible = !passwordVisible }) { Icon(if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = if (passwordVisible) "Hide password" else "Show password") } }, modifier = Modifier.fillMaxWidth())
-            if (registering) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it }, label = { Text("Confirm password") }, singleLine = true, enabled = !busy,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                if (password.isNotEmpty() && (password.length < 6 || confirmPassword.isNotEmpty() && password != confirmPassword)) {
-                    Text("Use at least 6 characters and matching passwords.", color = Color(0xFFAAAAAA), fontSize = 12.sp)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(enabled = !busy && auth != null && email.isNotBlank() && password.isNotBlank() && (!registering || (displayName.isNotBlank() && password.length >= 6 && password == confirmPassword)), onClick = {
-                val a = auth ?: return@Button
-                busy = true
-                message = ""
-                val creating = registering
-                val task = if (creating) a.createUserWithEmailAndPassword(email.trim(), password) else a.signInWithEmailAndPassword(email.trim(), password)
-                task.addOnCompleteListener { result ->
-                    val user = if (result.isSuccessful) result.result?.user else null
-                    if (user != null) {
-                        if (CineflixEntryAccount.isVerified(user)) completeLogin()
-                        else if (creating) {
-                            user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(displayName.trim()).build()).addOnCompleteListener {
-                                if (a.currentUser?.uid == user.uid) startVerification(user)
-                                else { busy = false; message = "Sign in again to verify your account." }
-                            }
-                        } else startVerification(user)
-                    } else {
-                        busy = false
-                        message = when ((result.exception as? FirebaseAuthException)?.errorCode) {
-                            "ERROR_EMAIL_ALREADY_IN_USE" -> "Account already exists. Sign in or reset your password."
-                            "ERROR_WEAK_PASSWORD" -> "Choose a stronger password."
-                            "ERROR_INVALID_EMAIL" -> "Enter a valid email address."
-                            else -> if (creating) "Could not create account. Try again." else "Email sign-in failed. Check your credentials."
-                        }
-                    }
-                }
-            }, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White)) { Text(if (registering) "Create account" else "Sign in") }
-            if (!registering) TextButton(enabled = !busy && auth != null && email.contains("@"), onClick = {
-                busy = true
-                auth?.sendPasswordResetEmail(email.trim())?.addOnCompleteListener { task ->
-                    busy = false
-                    message = if (task.isSuccessful) "Check your email for a reset link." else "Could not send reset link."
-                }
-            }) { Text("Forgot password?", color = Color.White) }
-            }
-            TextButton(onClick = { registering = !registering; showEmail = true; password = ""; confirmPassword = ""; message = "" }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = { registering = !registering; password = ""; confirmPassword = ""; message = "" }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (registering) "Already have an account? Sign in" else "New to CineFlix? Sign up", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
             if (firstRun) {
