@@ -21,9 +21,8 @@ import java.util.concurrent.TimeUnit
 
 object AppNotificationHelper {
 
-    // Preserve existing channel IDs so Android notification preferences survive updates.
-    const val CHANNEL_UPDATES = "anyfilm_updates"
-    const val CHANNEL_RECOMMENDATIONS = "anyfilm_recommendations"
+    const val CHANNEL_UPDATES = "cineflix_updates"
+    const val CHANNEL_RECOMMENDATIONS = "cineflix_recommendations"
 
     const val EXTRA_OPEN_UPDATE = "extra_open_update"
     const val EXTRA_SUBJECT_ID = "extra_subject_id"

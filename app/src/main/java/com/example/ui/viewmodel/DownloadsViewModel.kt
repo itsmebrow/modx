@@ -322,27 +322,6 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
     fun getAllDownloadCandidateDirs(context: Context): List<File> =
         com.example.download.DownloadStorageAccess.candidateDirectories(context)
 
-    fun getSdCardAnyFilmDir(context: Context): File? {
-        return try {
-            val extDirs = context.getExternalFilesDirs(android.os.Environment.DIRECTORY_MOVIES)
-            if (extDirs != null && extDirs.size > 1) {
-                for (i in 1 until extDirs.size) {
-                    val sdRoot = extDirs[i] ?: continue
-                    val state = android.os.Environment.getExternalStorageState(sdRoot)
-                    if (state == android.os.Environment.MEDIA_MOUNTED) {
-                        val sdDir = File(sdRoot, com.example.download.DownloadStorageAccess.APP_FOLDER)
-                        if (sdDir.exists() || sdDir.mkdirs()) {
-                            return sdDir
-                        }
-                    }
-                }
-            }
-            null
-        } catch (_: Throwable) {
-            null
-        }
-    }
-
     fun getDownloadStorageDir(context: Context): File =
         com.example.download.DownloadStorageAccess.directory(context, prefs.downloadStorageMode)
 

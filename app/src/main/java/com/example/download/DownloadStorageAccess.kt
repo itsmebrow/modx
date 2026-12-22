@@ -23,7 +23,6 @@ import java.io.File
  */
 object DownloadStorageAccess {
     const val APP_FOLDER = "CineFlix"
-    private const val LEGACY_FOLDER = "AnyFilm" // Read-only discovery for existing downloads.
     const val REQUEST_WRITE_STORAGE = 102
 
     /** Public Movies/CineFlix folder only when writable; otherwise app-specific, then internal. */
@@ -63,15 +62,13 @@ object DownloadStorageAccess {
         return internalDir
     }
 
-    /** Discover both new and existing files without moving or deleting user data. */
+    /** Discover only CineFlix downloads, on internal and removable storage. */
     fun candidateDirectories(context: Context): List<File> {
         val roots = mutableListOf<File>()
         runCatching { roots.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)) }
         runCatching { context.getExternalFilesDirs(Environment.DIRECTORY_MOVIES)?.filterNotNull()?.let(roots::addAll) }
         roots.add(context.filesDir)
-        val dirs = roots.flatMap { root -> listOf(File(root, APP_FOLDER), File(root, LEGACY_FOLDER)) }.toMutableList()
-        runCatching { dirs.add(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Genga World")) }
-        return dirs.distinctBy { it.absolutePath }
+        return roots.map { File(it, APP_FOLDER) }.distinctBy { it.absolutePath }
     }
 
     fun hasPublicStorageAccess(): Boolean =

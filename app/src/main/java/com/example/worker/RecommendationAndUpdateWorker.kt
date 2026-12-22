@@ -39,7 +39,6 @@ class RecommendationAndUpdateWorker(
 
     companion object {
         private const val TAG = "RecUpdateWorker"
-        private const val LEGACY_UNIQUE_WORK_NAME = "anyfilm_periodic_notif_check"
         private const val UNIQUE_WORK_NAME = "cineflix_periodic_notif_check_v1"
         private const val IMMEDIATE_WORK_NAME = "cineflix_immediate_notif_check"
         private const val REC_COOLDOWN_MS = 2L * 60 * 60 * 1000 // every 2 hours (like MovieBox pushGap)
@@ -47,10 +46,6 @@ class RecommendationAndUpdateWorker(
 
         fun schedule(context: Context, @Suppress("UNUSED_PARAMETER") history: List<HistoryEntity> = emptyList()) {
             val wm = WorkManager.getInstance(context)
-            wm.cancelUniqueWork(LEGACY_UNIQUE_WORK_NAME)
-            wm.cancelUniqueWork("anyfilm_periodic_notif_check_v2")
-            wm.cancelUniqueWork("anyfilm_periodic_notif_check_v3")
-            wm.cancelUniqueWork("anyfilm_immediate_notif_check")
 
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
