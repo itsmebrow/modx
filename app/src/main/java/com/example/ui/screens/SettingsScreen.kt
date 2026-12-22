@@ -2311,7 +2311,6 @@ fun SettingsScreen(
     var showPremium by remember { mutableStateOf(false) }
     var showAccount by rememberSaveable { mutableStateOf(false) }
     var showTvDevices by rememberSaveable { mutableStateOf(false) }
-    var showAppSettings by rememberSaveable { mutableStateOf(false) }
     var showPin by remember { mutableStateOf(false) }
     var pinCreated by remember { mutableStateOf(com.example.util.AdultPinStore(context).hasPin) }
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -2338,11 +2337,6 @@ fun SettingsScreen(
     }
     if (showTvDevices) {
         CineflixTvDevicesScreen(onBack = { showTvDevices = false }, onSignIn = { showTvDevices = false; showAccount = true })
-        return
-    }
-    if (showAppSettings) {
-        BackHandler { showAppSettings = false }
-        CineflixAppSettings(viewModel, onNavigateToHistory, onNavigateToWatchlist, onNavigateToManageCategories, onNavigateToDownloads, onBack = { showAppSettings = false })
         return
     }
     if (showPin) AdultPinDialog(manage = true, onDismiss = { showPin = false }, onSuccess = {
@@ -2442,20 +2436,6 @@ fun SettingsScreen(
             CineflixProfileRow(Icons.Filled.Favorite, "My List", "${favorites.size} saved titles") { onNavigateToWatchlist() }
             HorizontalDivider(color = Color(0xFF282828))
             CineflixProfileRow(Icons.Filled.Download, "Downloads", "Watch offline") { onNavigateToDownloads() }
-        }
-        Spacer(Modifier.height(12.dp))
-        CineflixProfileGroup("Preferences") {
-            CineflixProfileRow(Icons.Filled.Settings, "App Settings", "Playback, notifications, storage and updates") { showAppSettings = true }
-            HorizontalDivider(color = Color(0xFF282828))
-            CineflixProfileRow(Icons.Filled.List, "Manage Categories", "Customize your home feed") { onNavigateToManageCategories() }
-            HorizontalDivider(color = Color(0xFF282828))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Filled.Info, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Usage statistics", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    Text("Anonymous installation and foreground activity timestamps are used for aggregate app counts. Account email and viewing history are not sent by this counter.", color = Color(0xFFAAAAAA), fontSize = 12.sp)
-                }
-            }
         }
         Spacer(Modifier.height(12.dp))
         CineflixProfileGroup("Community") {
