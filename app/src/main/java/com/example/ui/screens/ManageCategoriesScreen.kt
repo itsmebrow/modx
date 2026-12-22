@@ -38,10 +38,10 @@ val availableMovieBoxCategories = listOf(
     38 to "Cooking",
     40 to "Courses",
     14 to "Tagalog",
-    15 to "Hindi",
+
     20 to "Indian",
     21 to "Turkish",
-    22 to "Bangla",
+
     26 to "Arabic",
     29 to "Indonesia",
     34 to "French"

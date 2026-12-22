@@ -542,7 +542,7 @@ class MovieSubjectAdapter {
             description = description,
             rating = rating,
             year = year,
-            genres = genresList,
+            genres = genresList.map(::englishCatalogLabel).distinct(),
             isTvShow = isTvShow,
             totalSeasons = totalSeasons,
             duration = duration,
@@ -717,3 +717,56 @@ internal fun isNigeriaCatalogItem(source: Map<*, *>): Boolean {
 internal fun MovieSubject.isNigeriaCatalogTitle(): Boolean =
     productionCountries.any(::isNigeriaCatalogLabel) || genres.any(::isNigeriaCatalogLabel) ||
         (itemType != "SUBJECT" && isNigeriaCatalogLabel(name))
+
+
+// Shared catalog label normalization for localized API metadata.
+internal fun englishCatalogLabel(raw: String): String {
+    val label = raw.trim()
+    return when (label.lowercase(java.util.Locale.ROOT)) {
+        "অ্যানিমেশন", "এনিমেশন", "animation", "animated" -> "Animation"
+        "অ্যানিমে", "এনিমে", "anime" -> "Anime"
+        "কমেডি", "হাস্যরস", "comedy" -> "Comedy"
+        "ক্রীড়া", "ক্রীড়া", "খেলাধুলা", "sports", "sport" -> "Sports"
+        "অ্যাডভেঞ্চার", "অভিযান", "adventure" -> "Adventure"
+        "অ্যাকশন", "একশন", "action" -> "Action"
+        "ড্রামা", "নাটক", "drama" -> "Drama"
+        "রোমান্স", "প্রেম", "romance" -> "Romance"
+        "থ্রিলার", "thriller" -> "Thriller"
+        "হরর", "ভৌতিক", "horror" -> "Horror"
+        "রহস্য", "mystery" -> "Mystery"
+        "অপরাধ", "ক্রাইম", "crime" -> "Crime"
+        "ফ্যান্টাসি", "fantasy" -> "Fantasy"
+        "বিজ্ঞান কল্পকাহিনী", "বিজ্ঞান কল্পকাহিনি", "সাই-ফাই", "science fiction", "sci-fi" -> "Sci-Fi"
+        "পরিবার", "পারিবারিক", "family" -> "Family"
+        "ইতিহাস", "ঐতিহাসিক", "history" -> "History"
+        "সঙ্গীত", "সংগীত", "music" -> "Music"
+        "যুদ্ধ", "war" -> "War"
+        "ডকুমেন্টারি", "প্রামাণ্যচিত্র", "documentary" -> "Documentary"
+        "সব", "সকল", "all" -> "All"
+        "বাংলা", "বাঙালি", "bengali" -> "Bengali"
+        "জাপান", "japan" -> "Japan"
+        "চীন", "china" -> "China"
+        "কোরিয়া", "কোরিয়া", "korea" -> "Korea"
+        "ভারত", "india" -> "India"
+        "বাংলাদেশ", "bangladesh" -> "Bangladesh"
+        "যুক্তরাষ্ট্র", "united states" -> "United States"
+        "যুক্তরাজ্য", "united kingdom" -> "United Kingdom"
+        else -> label
+    }
+}
+internal fun MovieSubject.matchesCineflixTab(tab: Int): Boolean {
+    if (itemType.uppercase(java.util.Locale.ROOT) in setOf("FILTER", "STAFF", "COLLECTION")) return false
+    val labels = genres.map { englishCatalogLabel(it) }
+    val anime = labels.any { it.equals("Anime", true) }
+    val animated = anime || labels.any { it.equals("Animation", true) }
+    val japan = productionCountries.any { englishCatalogLabel(it).equals("Japan", true) || it.equals("JP", true) || it.equals("JPN", true) }
+    val japanese = originalLanguage?.lowercase(java.util.Locale.ROOT)?.let { it == "ja" || it == "jpn" || it == "japanese" || it.startsWith("ja-") } == true
+    return when (tab) {
+        2 -> !isTvShow && !animated
+        5 -> isTvShow && !animated
+        8 -> animated && (anime || japan || japanese)
+        -102 -> isTvShow && !animated && labels.any { it.equals("Drama", true) }
+        -103 -> animated
+        else -> true
+    }
+}

@@ -39,6 +39,9 @@ import coil.request.ImageRequest
 import com.example.data.model.CategorySection
 import com.example.data.model.CollectionDetail
 import com.example.data.model.MovieSubject
+import com.example.data.model.englishCatalogLabel
+import com.example.data.model.matchesCineflixTab
+import com.example.data.model.isNigeriaCatalogTitle
 import com.example.data.model.StaffProfile
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.MovieViewModel
@@ -376,6 +379,7 @@ private fun OptimizedSectionImage(
 @Composable
 fun MovieBoxFilterSheet(
     initialChannelId: Int,
+    sourceTab: Int = 0,
     initialGenre: String,
     initialCountry: String,
     viewModel: MovieViewModel,
@@ -386,6 +390,14 @@ fun MovieBoxFilterSheet(
     var selectedGenre by remember { mutableStateOf(initialGenre.ifBlank { "All" }) }
     var selectedCountry by remember { mutableStateOf(initialCountry.ifBlank { "All" }) }
     var selectedYear by remember { mutableStateOf("All") }
+    var selectedLanguage by remember { mutableStateOf("All") }
+    val languages = listOf("All", "Hindi", "English", "Japanese", "Bangla", "Korean", "Chinese")
+    fun matches(movie: MovieSubject): Boolean {
+        val tab = if (sourceTab != 0) sourceTab else when (selectedChannel) { 1 -> 2; 2 -> 5; 1006 -> 8; else -> 0 }
+        val audio = listOfNotNull(movie.originalLanguage) + movie.dubs + movie.resourceDetectors.map { it.name }
+        val langCodes = when (selectedLanguage) { "Hindi" -> setOf("hi", "hin"); "English" -> setOf("en", "eng"); "Japanese" -> setOf("ja", "jpn"); "Bangla" -> setOf("bn", "ben", "bengali"); "Korean" -> setOf("ko", "kor"); "Chinese" -> setOf("zh", "zho", "chi", "mandarin"); else -> emptySet() }
+        return !movie.isNigeriaCatalogTitle() && movie.matchesCineflixTab(tab) && (selectedGenre == "All" || movie.genres.any { englishCatalogLabel(it).equals(selectedGenre, true) }) && (selectedLanguage == "All" || audio.any { label -> label.contains(selectedLanguage, true) || label.lowercase(java.util.Locale.ROOT).substringBefore('-') in langCodes })
+    }
     var results by remember { mutableStateOf<List<MovieSubject>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isLoadingMore by remember { mutableStateOf(false) }
@@ -404,7 +416,7 @@ fun MovieBoxFilterSheet(
         listOf("All", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2010s", "2000s", "1990s", "1980s")
     }
 
-    LaunchedEffect(selectedChannel, selectedGenre, selectedCountry, selectedYear) {
+    LaunchedEffect(selectedChannel, selectedGenre, selectedCountry, selectedYear, selectedLanguage) {
         isLoading = true
         isLoadingMore = false
         currentPage = 1
@@ -416,7 +428,7 @@ fun MovieBoxFilterSheet(
             year = selectedYear,
             page = 1
         )
-        results = page1.distinctBy { it.id }
+        results = page1.filter(::matches).distinctBy { it.id }
         hasMore = page1.isNotEmpty()
         isLoading = false
         if (results.isNotEmpty()) listState.scrollToItem(0)
@@ -439,7 +451,7 @@ fun MovieBoxFilterSheet(
                     page = nextPage
                 )
                 if (more.isNotEmpty()) {
-                    results = (results + more).distinctBy { it.id }
+                    results = (results + more.filter(::matches)).distinctBy { it.id }
                     currentPage = nextPage
                     hasMore = more.isNotEmpty()
                 } else {
@@ -470,7 +482,7 @@ fun MovieBoxFilterSheet(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                 }
                 Text(
-                    text = "Filter",
+                    text = when (sourceTab) { 2 -> "Movie"; 5 -> "Series"; 8 -> "Anime"; -102 -> "Drama"; -103 -> "Animation"; else -> "Filter" },
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -484,7 +496,7 @@ fun MovieBoxFilterSheet(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                listOf(1 to "Movie", 1006 to "Anime", 2 to "TV").forEach { (chId, label) ->
+                (if (sourceTab == 0) listOf(1 to "Movie", 1006 to "Anime", 2 to "TV") else emptyList()).forEach { (chId, label) ->
                     val isSel = selectedChannel == chId
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -516,7 +528,7 @@ fun MovieBoxFilterSheet(
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (selectedChannel != 1006) {
+                run {
                     FilterDropdownChip(
                         label = if (selectedGenre == "All") "Genre" else selectedGenre,
                         active = selectedGenre != "All",
@@ -533,6 +545,7 @@ fun MovieBoxFilterSheet(
                     active = selectedYear != "All",
                     onClick = { activeDropdown = "year" }
                 )
+                FilterDropdownChip(label = if (selectedLanguage == "All") "Language" else selectedLanguage, active = selectedLanguage != "All", onClick = { activeDropdown = "language" })
             }
 
             if (isLoading) {
@@ -588,6 +601,7 @@ fun MovieBoxFilterSheet(
             val (title, opts, current) = when (activeDropdown) {
                 "genre" -> Triple("Genre", genres, selectedGenre)
                 "country" -> Triple("Country", countries, selectedCountry)
+                "language" -> Triple("Language", languages, selectedLanguage)
                 else -> Triple("Year", years, selectedYear)
             }
             AlertDialog(
@@ -609,6 +623,7 @@ fun MovieBoxFilterSheet(
                                         when (activeDropdown) {
                                             "genre" -> selectedGenre = opt
                                             "country" -> selectedCountry = opt
+                                            "language" -> selectedLanguage = opt
                                             "year" -> selectedYear = opt
                                         }
                                         activeDropdown = null

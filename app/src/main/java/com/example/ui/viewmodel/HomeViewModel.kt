@@ -85,14 +85,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val defaultMovieBoxCategories = listOf(
         0 to "Home", 2 to "Movie", 5 to "Series", 8 to "Anime",
-        15 to "Hindi", 22 to "Bangla", 18 to "Asian", 19 to "Western TV Series",
+        18 to "Asian", 19 to "Western TV Series",
         13 to "Short TV", 23 to "Kids Movies", 9 to "18+"
     )
 
     private fun orderActiveCategories(list: List<Pair<Int, String>>): List<Pair<Int, String>> {
         val unique = list.distinctBy { it.first }
         return if (!prefs.isMxPlayer && !prefs.isCastle && !prefs.isAniFam) {
-            unique.filterNot { it.first == 9 || it.first == 28 } + (9 to "18+")
+            unique.filterNot { it.first in setOf(9, 28, 15, 22) } + (9 to "18+")
         } else unique
     }
     private val defaultAniFamCategories = listOf(0 to "Home")
@@ -294,6 +294,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addCategory(id: Int, name: String) {
+        if (!prefs.isMxPlayer && !prefs.isCastle && !prefs.isAniFam && id in setOf(15, 22)) return
         val current = _activeCategories.value.toMutableList()
         if (current.none { it.first == id }) {
             current.add(id to name)
@@ -407,7 +408,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
                 val app = getApplication<Application>()
                 val imgLoader = coil.Coil.imageLoader(app)
-                (trending.take(15) + categories.take(20)).forEach { item ->
+                (trending.take(5) + categories.take(5)).distinctBy { it.id }.forEach { item ->
                     if (item.poster.isNotEmpty()) {
                         val optimalUrl = com.example.util.ImageOptimizer.getOptimalUrl(item.poster, 360)
                         val req = coil.request.ImageRequest.Builder(app)
@@ -421,32 +422,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
-                launch {
-                    delay(3000)
-                    _activeCategories.value.filter { it.first != selectedCategoryTab && it.first != 9 }.forEach { cat ->
-                        try {
-                            val catData = repository.getCategoryList(cat.first, 1, 30)
-                            categoryCache["${currentProviderKey}_${cat.first}"] = catData
-                            val secData = repository.getCategorySections(cat.first, 1, 50)
-                            if (secData.isNotEmpty()) {
-                                categorySectionsCache["${currentProviderKey}_${cat.first}"] = secData
-                                secData.take(5).flatMap { it.items.take(4) }.forEach { item ->
-                                    if (item.poster.isNotBlank()) {
-                                        val optimalUrl = com.example.util.ImageOptimizer.getOptimalUrl(item.poster, 360)
-                                        val req = coil.request.ImageRequest.Builder(app)
-                                            .data(optimalUrl)
-                                            .memoryCacheKey(optimalUrl)
-                                            .diskCacheKey(optimalUrl)
-                                            .size(width = 330, height = 480)
-                                            .precision(coil.size.Precision.INEXACT)
-                                            .build()
-                                        imgLoader.enqueue(req)
-                                    }
-                                }
-                            }
-                        } catch (_: Exception) {}
-                    }
-                }
             } catch (e: Exception) {
                 android.util.Log.e("HomeViewModel", "Failed to load dashboard content", e)
             } finally {

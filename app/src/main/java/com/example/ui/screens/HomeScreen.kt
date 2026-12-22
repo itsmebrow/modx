@@ -77,6 +77,8 @@ import com.example.data.network.OttPlatform
 import com.example.data.network.TmdbOttService
 import com.example.data.model.CategorySection
 import com.example.data.model.MovieSubject
+import com.example.data.model.englishCatalogLabel
+import com.example.data.model.matchesCineflixTab
 import com.example.data.model.isNigeriaCatalogTitle
 import com.example.data.model.isAudioLanguageCategory
 import com.example.data.model.matchesAudioLanguageCategory
@@ -117,11 +119,11 @@ fun HomeScreen(
     val languageCategory = viewModel.selectedCategoryTab
     val strictLanguageTab = viewModel.isMovieBox && isAudioLanguageCategory(languageCategory)
     val categoryMovies = remember(rawCategoryMovies, languageCategory, strictLanguageTab) {
-        rawCategoryMovies.filter { !it.isNigeriaCatalogTitle() && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) }
+        rawCategoryMovies.filter { !it.isNigeriaCatalogTitle() && (!viewModel.isMovieBox || languageCategory !in setOf(2, 5, 8) || it.matchesCineflixTab(languageCategory)) && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) }
     }
     val categorySections = remember(rawCategorySections, languageCategory, strictLanguageTab) {
         rawCategorySections.filterNot { isNigeriaCatalogLabel(it.title) }.map { section ->
-            section.copy(items = section.items.filter { !it.isNigeriaCatalogTitle() && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) })
+            section.copy(items = section.items.filter { !it.isNigeriaCatalogTitle() && (!strictLanguageTab || it.matchesAudioLanguageCategory(languageCategory)) && (!viewModel.isMovieBox || languageCategory !in setOf(2, 5, 8) || section.cardShape.equals("CHIP", true) || it.itemType.uppercase() in setOf("FILTER", "STAFF", "COLLECTION") || it.matchesCineflixTab(languageCategory)) }.map { if (section.cardShape.equals("CHIP", true) || it.itemType.equals("FILTER", true)) it.copy(name = englishCatalogLabel(it.name)) else it })
         }.filter { it.items.isNotEmpty() }
     }
     val favorites by viewModel.favoritesList.collectAsState()
@@ -140,12 +142,12 @@ fun HomeScreen(
     val displayCategories = remember(categories, viewModel.isMovieBox) {
         val ordered = if (viewModel.isMovieBox) listOf(
             0 to "Home", 2 to "Movie", 5 to "Series", 8 to "Anime",
-            -102 to "Drama", 15 to "Hindi", 22 to "Bangla",
+            -102 to "Drama",
             18 to "Asian", 19 to "Western TV Series", 13 to "Short TV",
             -103 to "Animation", 23 to "Kids Movies"
         ) else emptyList()
         val combined = (ordered + categories).distinctBy { it.first }
-        if (viewModel.isMovieBox) combined.filterNot { it.first == 9 || it.first == 28 } + (9 to "18+")
+        if (viewModel.isMovieBox) combined.filterNot { it.first in setOf(9, 28, 15, 22) } + (9 to "18+")
         else combined
     }
     val selectedTab = specialTab ?: viewModel.selectedCategoryTab
@@ -179,6 +181,7 @@ fun HomeScreen(
 
     var selectedCatalogSection by remember { mutableStateOf<CategorySection?>(null) }
     var filterSheetConfig by remember { mutableStateOf<Triple<Int, String, String>?>(null) }
+    var filterSourceTab by remember { mutableIntStateOf(0) }
     var selectedCollectionItem by remember { mutableStateOf<Pair<CategorySection, MovieSubject>?>(null) }
     var selectedStaffItem by remember { mutableStateOf<MovieSubject?>(null) }
     var selectedOttPlatform by remember { mutableStateOf<OttPlatform?>(null) }
@@ -310,6 +313,7 @@ fun HomeScreen(
                         CineflixFilteredCategory(
                             tab = tab, viewModel = viewModel,
                             cached = specialCache[tab],
+                            onOpenFilter = { genre -> filterSourceTab = tab; filterSheetConfig = Triple(if (tab == -102) 2 else 1, genre, "All") },
                             onCache = { specialCache[tab] = it },
                             onChromeHidden = setChromeHidden,
                             contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)
@@ -615,7 +619,11 @@ fun HomeScreen(
                                                 }
                                             } catch (_: Exception) {}
                                         }
-                                        filterSheetConfig = Triple(chId, genre, country)
+                                        filterSourceTab = viewModel.selectedCategoryTab
+                                        if (filterSourceTab == 8) chId = 1006
+                                        if (filterSourceTab == 5) chId = 2
+                                        if (filterSourceTab == 2) chId = 1
+                                        filterSheetConfig = Triple(chId, englishCatalogLabel(genre), englishCatalogLabel(country))
                                     }
                                     secShape == "STAR" || iType == "STAFF" -> selectedStaffItem = clicked
                                     isCategoryCollection || iType == "COLLECTION" ||
@@ -780,6 +788,7 @@ fun HomeScreen(
     filterSheetConfig?.let { (chId, genre, country) ->
         MovieBoxFilterSheet(
             initialChannelId = chId,
+            sourceTab = filterSourceTab,
             initialGenre = genre,
             initialCountry = country,
             viewModel = viewModel,
@@ -928,6 +937,7 @@ private fun CineflixFilteredCategory(
     tab: Int,
     viewModel: MovieViewModel,
     cached: CineflixCategoryPage?,
+    onOpenFilter: (String) -> Unit,
     onCache: (CineflixCategoryPage) -> Unit,
     onChromeHidden: (Boolean) -> Unit,
     contentPadding: PaddingValues = PaddingValues(0.dp)
@@ -938,12 +948,12 @@ private fun CineflixFilteredCategory(
     var loading by remember(tab) { mutableStateOf(false) }
     var selectedGenre by rememberSaveable(tab) { mutableStateOf<String?>(null) }
     val availableGenres = remember(state.movies) {
-        state.movies.flatMap { it.genres }.map { it.trim() }.filter { it.isNotBlank() && !it.equals("All", true) && !it.equals("null", true) }
+        state.movies.flatMap { it.genres }.map(::englishCatalogLabel).filter { it.isNotBlank() && !it.equals("All", true) && !it.equals("null", true) }
             .distinctBy { it.lowercase(java.util.Locale.ROOT) }
     }
     val shownMovies = remember(state.movies, selectedGenre) {
         val genre = selectedGenre
-        if (genre == null) state.movies else state.movies.filter { movie -> movie.genres.any { it.trim().equals(genre, true) } }
+        if (genre == null) state.movies else state.movies.filter { movie -> movie.genres.any { englishCatalogLabel(it).equals(genre, true) } }
     }
     val scope = rememberCoroutineScope()
     fun loadPage() {
@@ -958,8 +968,8 @@ private fun CineflixFilteredCategory(
                     viewModel.loadFilterItems(channelId = channel, genre = genre, country = "All", year = "All", page = page)
                 }.filter { it.id.isNotBlank() && it.id != "0" && !it.isNigeriaCatalogTitle() }
                 val existing = state.movies.map { it.id }.toHashSet()
-                val fresh = incoming.distinctBy { it.id }.filter { it.id !in existing }
-                state = CineflixCategoryPage(state.movies + fresh, page + 1, fresh.isNotEmpty())
+                val fresh = incoming.distinctBy { it.id }.filter { it.id !in existing && it.matchesCineflixTab(tab) }
+                state = CineflixCategoryPage(state.movies + fresh, page + 1, incoming.isNotEmpty() && (fresh.isNotEmpty() || page < 5))
                 onCache(state)
             } finally {
                 loading = false
@@ -979,10 +989,10 @@ private fun CineflixFilteredCategory(
                 Text("Categories", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "all_genres") {
-                        FilterChip(selected = selectedGenre == null, onClick = { selectedGenre = null }, label = { Text("All") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
+                        FilterChip(selected = selectedGenre == null, onClick = { onOpenFilter("All") }, label = { Text("All") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
                     }
                     items(availableGenres, key = { it.lowercase(java.util.Locale.ROOT) }) { genre ->
-                        FilterChip(selected = selectedGenre == genre, onClick = { selectedGenre = genre }, label = { Text(genre) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
+                        FilterChip(selected = selectedGenre == genre, onClick = { onOpenFilter(genre) }, label = { Text(genre) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
                     }
                 }
             }
