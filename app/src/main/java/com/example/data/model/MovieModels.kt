@@ -58,10 +58,19 @@ data class MovieSubject(
 internal fun readCatalogIsTvShow(item: Map<*, *>): Boolean {
     val type = (item["subjectType"] ?: item["subject_type"] ?: item["type"])
         ?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)
+    val resource = item["resource"] as? Map<*, *>
+    val sources = listOfNotNull(item, resource)
+    val hasEpisodes = sources.any { source ->
+        listOf("episodeCount", "totalEpisodes", "totalEpisode", "epNum", "maxEp").any { key ->
+            (source[key]?.toString()?.toDoubleOrNull() ?: 0.0) > 1.0
+        } || listOf("seasonList", "seasons", "episodeList", "episodes").any { key ->
+            (source[key] as? List<*>)?.isNotEmpty() == true
+        }
+    }
     return when {
-        type?.toDoubleOrNull() == 2.0 || type in setOf("tv", "series", "tv series", "tv_show", "tvshow", "drama") -> true
-        type?.toDoubleOrNull() == 1.0 || type in setOf("movie", "film") -> false
-        else -> item["isTvShow"] == true
+        type?.toDoubleOrNull() == 2.0 || type in setOf("tv", "series", "tv series", "tv_show", "tvshow", "drama", "short tv", "short_tv", "short drama", "short_drama", "short series", "short_series", "minidrama", "mini drama") -> true
+        item["isTvShow"] == true || hasEpisodes -> true
+        else -> false
     }
 }
 
@@ -380,13 +389,7 @@ class MovieSubjectAdapter {
             else -> releaseDateRaw
         }
 
-        val subjectTypeVal = (item["subjectType"] ?: item["type"] ?: item["subject_type"])
-        val subjectType = when (subjectTypeVal) {
-            is Number -> subjectTypeVal.toInt()
-            is String -> subjectTypeVal.toIntOrNull() ?: 1
-            else -> 1
-        }
-        val isTvShow = (subjectType == 2) || (item["episodeCount"] != null) || (item["seasonCount"] != null)
+        val isTvShow = readCatalogIsTvShow(item) || readCatalogIsTvShow(map)
 
         val resource = (item["resource"] ?: map["resource"]) as? Map<*, *>
         val seasonListRaw = resource?.get("seasons") ?: resource?.get("seasonList")

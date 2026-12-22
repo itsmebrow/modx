@@ -729,8 +729,7 @@ fun rewriteDetailJson(
     }
     
     // Check if it's a TV show and we need to fetch episodes
-    val subjectTypeVal = mutableData["subjectType"] ?: mutableData["type"]
-    val isTvShow = (subjectTypeVal?.toString()?.toDoubleOrNull()?.toInt() == 2)
+    val isTvShow = com.example.data.model.readCatalogIsTvShow(mutableData)
     
     if (isTvShow) {
         try {
@@ -800,7 +799,10 @@ fun rewriteDetailJson(
                                 ))
                             }
                         }
-                        mutableData["seasonList"] = seasonList
+                        if (seasonList.isNotEmpty() && seasonList.any { (it["episodeList"] as? List<*>)?.isNotEmpty() == true }) {
+                            mutableData["seasonList"] = seasonList
+                            mutableData["isTvShow"] = true
+                        }
                     }
                 }
         } catch (e: Exception) {

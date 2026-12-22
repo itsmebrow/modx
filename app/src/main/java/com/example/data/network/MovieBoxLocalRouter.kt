@@ -1251,6 +1251,11 @@ class MovieBoxLocalRouter(private val context: Context) {
                         val mapped = mapItem(data) ?: data
 
                         val mutableMapped = mapped.toMutableMap()
+                        // Preserve episode metadata rather than dropping it during catalog normalization.
+                        listOf("episodeCount", "seasonCount", "totalEpisode", "totalEpisodes", "epNum", "maxEp", "seNum", "seasonList", "seasons", "resource").forEach { key ->
+                            data[key]?.let { mutableMapped[key] = it }
+                        }
+                        mutableMapped["isTvShow"] = com.example.data.model.readCatalogIsTvShow(data)
                         mutableMapped["productionCountries"] = (com.example.data.model.readProductionCountries(data) + com.example.data.model.readProductionCountries(mapped)).distinct()
 
                         // Cast mapping
@@ -1379,7 +1384,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                             } else if (pool is List<*>) {
                                 for (item in pool) {
                                     if (item is Map<*, *>) {
-                                        val en = item["ep"] ?: item["episodeNumber"] ?: item["episode_number"]
+                                        val en = item["ep"] ?: item["episodeNumber"] ?: item["episode_number"] ?: item["episode"] ?: item["number"] ?: item["epNo"]
 
                                         if (en != null) {
                                             eps.add(mapOf("episodeNumber" to en.toString(), "title" to (item["title"] ?: "Episode $en"), "id" to "${seriesId}_${num}_${en}"))
@@ -1396,9 +1401,13 @@ class MovieBoxLocalRouter(private val context: Context) {
                             }
 
                             if (eps.isEmpty()) {
-                                val maxEpVal = sRaw["maxEp"] ?: sRaw["max_ep"] ?: 0
-
-                                val maxEp = maxEpVal.toString().toDoubleOrNull()?.toInt() ?: 0
+                                val declared = listOf("maxEp", "max_ep", "episodeCount", "epNum", "totalEpisodes", "totalEpisode", "allEp").mapNotNull { key ->
+                                    sRaw[key]?.toString()?.toDoubleOrNull()?.toInt()
+                                }.maxOrNull() ?: 0
+                                val available = (sRaw["resolutions"] as? List<*>)?.mapNotNull { resolution ->
+                                    (resolution as? Map<*, *>)?.get("epNum")?.toString()?.toDoubleOrNull()?.toInt()
+                                }?.maxOrNull() ?: 0
+                                val maxEp = maxOf(declared, available).coerceIn(0, 10000)
 
                                 if (maxEp > 0) {
                                     for (i in 1..maxEp) {
@@ -1504,7 +1513,7 @@ class MovieBoxLocalRouter(private val context: Context) {
                                 detailData?.get("seasonCount") != null ||
                                 (detailData?.get("seasons") as? List<*>)?.isNotEmpty() == true
 
-                            isMovie = (typeNum == 1) && !hasTvIndicators
+                            isMovie = (typeNum == 1) && !hasTvIndicators && !com.example.data.model.readCatalogIsTvShow(detailData.orEmpty())
 
                             val detectors = detailData?.get("resourceDetectors") as? List<Map<String, Any?>> ?: emptyList()
 
@@ -3527,6 +3536,7 @@ class MovieBoxLocalRouter(private val context: Context) {
             "releaseTime" to year,
 
             "subjectType" to (itemData["subjectType"] ?: itemData["type"] ?: 1),
+            "isTvShow" to com.example.data.model.readCatalogIsTvShow(itemData),
 
             "runtime" to runtime,
 
