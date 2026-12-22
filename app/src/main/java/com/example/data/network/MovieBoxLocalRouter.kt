@@ -139,7 +139,12 @@ class MovieBoxLocalRouter(private val context: Context) {
                     val body = mutableMapOf<String, Any>(
                         "page" to page,
                         "perPage" to 18,
-                        "sort" to "ForYou"
+                        "sort" to when (qParams["sort"]?.replace(" ", "")?.lowercase(java.util.Locale.ROOT)) {
+                            "latest" -> "Latest"
+                            "hottest" -> "Hottest"
+                            "rating" -> "Rating"
+                            else -> "ForYou"
+                        }
                     )
                     val chInt = channelId.toIntOrNull() ?: 0
                     val apiChannelId = when (chInt) {

@@ -181,6 +181,17 @@ fun HomeScreen(
     var selectedCatalogSection by remember { mutableStateOf<CategorySection?>(null) }
     var filterSheetConfig by remember { mutableStateOf<Triple<Int, String, String>?>(null) }
     var filterSourceTab by remember { mutableIntStateOf(0) }
+    var filterInitialYear by remember { mutableStateOf("All") }
+    var filterInitialAudio by remember { mutableStateOf("All") }
+    var filterInitialSort by remember { mutableStateOf("For You") }
+    fun openCategoryFilters(tab: Int) {
+        filterSourceTab = tab
+        filterInitialYear = "All"
+        filterInitialAudio = when (tab) { 15 -> "Hindi"; 22 -> "Bangla"; else -> "All" }
+        filterInitialSort = "For You"
+        filterSheetConfig = Triple(when (tab) { 8 -> 1006; 5, 13 -> 2; 2, -103, 23 -> 1; else -> 0 },
+            if (tab == -103) "Animation" else "All", if (tab == 20) "India" else "All")
+    }
     var selectedCollectionItem by remember { mutableStateOf<Pair<CategorySection, MovieSubject>?>(null) }
     var selectedStaffItem by remember { mutableStateOf<MovieSubject?>(null) }
     var selectedOttPlatform by remember { mutableStateOf<OttPlatform?>(null) }
@@ -312,7 +323,7 @@ fun HomeScreen(
                         CineflixFilteredCategory(
                             tab = tab, viewModel = viewModel,
                             cached = specialCache[tab],
-                            onOpenFilter = { genre -> filterSourceTab = tab; filterSheetConfig = Triple(1, genre, "All") },
+                            onOpenFilter = { genre -> openCategoryFilters(tab); filterSheetConfig = Triple(1, if (genre == "All") "Animation" else genre, "All") },
                             onCache = { specialCache[tab] = it },
                             onChromeHidden = setChromeHidden,
                             contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)
@@ -553,6 +564,18 @@ fun HomeScreen(
                 }
             }
 
+            if (viewModel.isMovieBox && selectedTab != 9 && selectedTab != 0) {
+                item(key = "category_filters") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.End) {
+                        Surface(onClick = { openCategoryFilters(selectedTab) }, shape = RoundedCornerShape(20.dp),
+                            color = Color(0xFF191919), border = BorderStroke(1.dp, Color(0xFF303030))) {
+                            Text("Filters  ›", color = Color.White, fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        }
+                    }
+                }
+            }
             // Category Content & Thematic Sections
             // Every native tab shows its own API sections, not only Home or empty grids.
             if (isHomeTab || validSections.isNotEmpty()) {
@@ -602,6 +625,9 @@ fun HomeScreen(
                                                 country = "All"
                                             }
                                         }
+                                        filterInitialYear = "All"
+                                        filterInitialAudio = "All"
+                                        filterInitialSort = "For You"
                                         val dl = clicked.deepLink
                                         if (dl.contains("filterType=")) {
                                             try {
@@ -613,9 +639,12 @@ fun HomeScreen(
                                                     if (ftCountry.isNotBlank() && !ftCountry.equals("All", ignoreCase = true)) {
                                                         country = ftCountry
                                                     }
-                                                    if (ftGenre.isNotBlank() && !ftGenre.equals("All", ignoreCase = true) && chId != 1006) {
+                                                    if (ftGenre.isNotBlank() && !ftGenre.equals("All", ignoreCase = true)) {
                                                         genre = ftGenre
                                                     }
+                                                    filterInitialYear = ftJson.optString("year", "All").ifBlank { "All" }
+                                                    filterInitialAudio = ftJson.optString("audio", ftJson.optString("language", "All")).ifBlank { "All" }
+                                                    filterInitialSort = ftJson.optString("sort", "For You").ifBlank { "For You" }
                                                 }
                                             } catch (_: Exception) {}
                                         }
@@ -627,6 +656,10 @@ fun HomeScreen(
                                             country = "India"
                                         }
                                         if (filterSourceTab == 18 || filterSourceTab == 19) chId = 2
+                                        val uri = runCatching { android.net.Uri.parse(dl) }.getOrNull()
+                                        uri?.getQueryParameter("year")?.takeIf { it.isNotBlank() }?.let { filterInitialYear = it }
+                                        (uri?.getQueryParameter("audio") ?: uri?.getQueryParameter("language"))?.takeIf { it.isNotBlank() }?.let { filterInitialAudio = it }
+                                        uri?.getQueryParameter("sort")?.takeIf { it.isNotBlank() }?.let { filterInitialSort = it }
                                         filterSheetConfig = Triple(chId, englishCatalogLabel(genre), englishCatalogLabel(country))
                                     }
                                     secShape == "STAR" || iType == "STAFF" -> selectedStaffItem = clicked
@@ -795,6 +828,9 @@ fun HomeScreen(
             sourceTab = filterSourceTab,
             initialGenre = genre,
             initialCountry = country,
+            initialYear = filterInitialYear,
+            initialAudio = filterInitialAudio,
+            initialSort = filterInitialSort,
             viewModel = viewModel,
             onSelectSubject = {
                 filterSheetConfig = null

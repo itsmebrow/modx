@@ -387,278 +387,163 @@ fun MovieBoxFilterSheet(
     initialCountry: String,
     viewModel: MovieViewModel,
     onSelectSubject: (MovieSubject) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialYear: String = "All",
+    initialAudio: String = "All",
+    initialSort: String = "For You"
 ) {
     var selectedChannel by remember { mutableIntStateOf(initialChannelId) }
     var selectedGenre by remember { mutableStateOf(initialGenre.ifBlank { "All" }) }
     var selectedCountry by remember { mutableStateOf(if (sourceTab == 20) "India" else initialCountry.ifBlank { "All" }) }
-    var selectedYear by remember { mutableStateOf("All") }
-    var selectedLanguage by remember { mutableStateOf("All") }
-    val languages = listOf("All", "Hindi", "English", "Japanese", "Bangla", "Korean", "Chinese")
-    fun matches(movie: MovieSubject): Boolean {
-        val tab = if (sourceTab != 0) sourceTab else when (selectedChannel) { 1 -> 2; 2 -> 5; 1006 -> 8; else -> 0 }
-        val audio = listOfNotNull(movie.originalLanguage) + movie.dubs + movie.resourceDetectors.map { it.name }
-        val langCodes = when (selectedLanguage) { "Hindi" -> setOf("hi", "hin"); "English" -> setOf("en", "eng"); "Japanese" -> setOf("ja", "jpn"); "Bangla" -> setOf("bn", "ben", "bengali"); "Korean" -> setOf("ko", "kor"); "Chinese" -> setOf("zh", "zho", "chi", "mandarin"); else -> emptySet() }
-        return !movie.isNigeriaCatalogTitle() && movie.matchesCineflixTab(tab) && (selectedGenre == "All" || movie.genres.any { englishCatalogLabel(it).equals(selectedGenre, true) }) && (selectedLanguage == "All" || audio.any { label -> label.contains(selectedLanguage, true) || label.lowercase(java.util.Locale.ROOT).substringBefore('-') in langCodes })
-    }
+    var selectedYear by remember { mutableStateOf(initialYear.ifBlank { "All" }) }
+    var selectedAudio by remember { mutableStateOf(initialAudio.ifBlank { "All" }) }
+    var selectedSort by remember { mutableStateOf(if (initialSort.equals("ForYou", true)) "For You" else initialSort) }
+    val effectiveTab = if (sourceTab != 0) sourceTab else when (selectedChannel) { 1 -> 2; 2 -> 5; 1006 -> 8; else -> 0 }
+    val nativeOnly = sourceTab !in setOf(0, 2, 5, 8, 20, -103)
     var results by remember { mutableStateOf<List<MovieSubject>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-    var isLoadingMore by remember { mutableStateOf(false) }
-    var currentPage by remember { mutableIntStateOf(1) }
-    var hasMore by remember { mutableStateOf(true) }
-    var activeDropdown by remember { mutableStateOf<String?>(null) }
+    var observed by remember { mutableStateOf<List<MovieSubject>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadingMore by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-
-    val genres = remember {
-        listOf("All", "Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller")
+    fun options(defaults: List<String>, selected: String, discovered: List<String> = emptyList()): List<String> =
+        (defaults + selected + discovered).filter { it.isNotBlank() && !it.equals("null", true) }.distinctBy { it.lowercase(java.util.Locale.ROOT) }
+    val genres = options(listOf("All", "Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller"), selectedGenre, observed.flatMap { it.genres }.map(::englishCatalogLabel))
+    val countries = options(listOf("All", "India", "United States", "United Kingdom", "Japan", "China", "Korea", "France", "Bangladesh", "Thailand", "Turkey"), selectedCountry, observed.flatMap { it.productionCountries }.map(::englishCatalogLabel))
+        .filterNot { it.equals("Nigeria", true) }
+    val years = options(listOf("All") + (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) downTo 1980).map { it.toString() }, selectedYear)
+    val audioOptions = options(listOf("All", "Hindi Dubbed", "English Dubbed", "Bengali Dubbed", "Hindi", "English", "Bangla", "Japanese", "Korean", "Chinese"), selectedAudio)
+    fun matches(movie: MovieSubject): Boolean {
+        if (movie.isNigeriaCatalogTitle() || !movie.matchesCineflixTab(effectiveTab)) return false
+        if (movie.itemType.uppercase() in setOf("FILTER", "STAFF", "COLLECTION")) return false
+        if (selectedGenre != "All" && movie.genres.none { englishCatalogLabel(it).equals(selectedGenre, true) }) return false
+        if (selectedCountry != "All" && (nativeOnly || movie.productionCountries.isNotEmpty()) &&
+            movie.productionCountries.none { englishCatalogLabel(it).equals(selectedCountry, true) }) return false
+        if (selectedYear != "All" && (nativeOnly || !movie.year.isNullOrBlank()) && movie.year != selectedYear) return false
+        if (selectedAudio == "All") return true
+        val dubbed = selectedAudio.endsWith(" Dubbed", true)
+        val language = selectedAudio.substringBefore(" Dubbed").let { if (it.equals("Bengali", true)) "Bangla" else it }
+        val labels = if (dubbed) movie.dubs + movie.resourceDetectors.map { it.name }.filter { it.contains("dub", true) }
+            else listOfNotNull(movie.originalLanguage) + movie.dubs + movie.resourceDetectors.map { it.name }
+        val codes = when (language) {
+            "Hindi" -> setOf("hi", "hin"); "English" -> setOf("en", "eng"); "Bangla" -> setOf("bn", "ben", "bengali")
+            "Japanese" -> setOf("ja", "jpn"); "Korean" -> setOf("ko", "kor"); "Chinese" -> setOf("zh", "zho", "chi", "mandarin")
+            else -> emptySet()
+        }
+        return labels.any { it.contains(language, true) || it.lowercase(java.util.Locale.ROOT).substringBefore('-') in codes }
     }
-    val countries = remember {
-        listOf("All", "United States", "United Kingdom", "France", "Japan", "China", "Korea", "India", "Bangladesh", "Thailand", "Turkey", "Other")
-    }
-    val years = remember {
-        listOf("All", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2010s", "2000s", "1990s", "1980s")
-    }
-
-    LaunchedEffect(selectedChannel, selectedGenre, selectedCountry, selectedYear, selectedLanguage) {
-        isLoading = true
-        isLoadingMore = false
-        currentPage = 0
+    LaunchedEffect(selectedChannel, selectedGenre, selectedCountry, selectedYear, selectedAudio, selectedSort) {
+        loading = true
+        loadingMore = false
         results = emptyList()
-        hasMore = true
-        var emptyMatches = 0
+        listState.scrollToItem(0)
+        var page = 1
+        var misses = 0
         val seen = mutableSetOf<String>()
         try {
-            while (hasMore) {
-                if (results.isNotEmpty()) {
-                    snapshotFlow {
-                        val info = listState.layoutInfo
-                        info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2
-                    }.first { it }
+            while (misses < 8) {
+                if (results.isNotEmpty()) snapshotFlow {
+                    val info = listState.layoutInfo
+                    info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 3
+                }.first { it }
+                loadingMore = results.isNotEmpty()
+                val raw = if (nativeOnly) {
+                    val (items, sections) = viewModel.repository.getCategoryFeed(sourceTab, page, 50)
+                    (items + sections.flatMap { it.items }).distinctBy { it.id }
+                } else {
+                    val channels = if (sourceTab == -103) listOf(1, 2) else listOf(selectedChannel)
+                    val apiGenre = if (sourceTab == -103) "Animation" else selectedGenre
+                    channels.flatMap { channel ->
+                        viewModel.loadFilterItems(channel, apiGenre, selectedCountry, selectedYear, page, selectedSort)
+                    }
                 }
-                isLoadingMore = results.isNotEmpty()
-                val page = currentPage + 1
-                val channels = if (sourceTab == -103) listOf(1, 2) else listOf(selectedChannel)
-                val apiGenre = when {
-                    sourceTab == -103 && selectedGenre == "All" -> "Animation"
-                    else -> selectedGenre
-                }
-                val raw = channels.flatMap { channel ->
-                    viewModel.loadFilterItems(channel, apiGenre, selectedCountry, selectedYear, page)
-                }.filter { it.id.isNotBlank() && it.id != "0" }
-                val fresh = raw.filter { seen.add(it.id) }
+                val fresh = raw.filter { it.id.isNotBlank() && it.id != "0" && seen.add(it.id) }
+                if (fresh.isEmpty()) break
+                observed = (observed + fresh).distinctBy { it.id }.takeLast(500)
                 val matched = fresh.filter(::matches)
-                currentPage = page
                 if (matched.isNotEmpty()) {
-                    results = results + matched
-                    emptyMatches = 0
-                    isLoading = false
-                } else emptyMatches++
-                // A filtered-out page is not the end of the API feed; cap consecutive misses.
-                hasMore = fresh.isNotEmpty() && emptyMatches < 8
-                isLoadingMore = false
+                    val merged = results + matched
+                    results = when (selectedSort) {
+                        "Latest" -> merged.sortedByDescending { it.year?.toIntOrNull() ?: 0 }
+                        "Rating" -> merged.sortedByDescending { it.rating?.toDoubleOrNull() ?: 0.0 }
+                        else -> merged
+                    }
+                    misses = 0
+                    loading = false
+                } else misses++
+                page++
+                loadingMore = false
             }
         } finally {
-            isLoading = false
-            isLoadingMore = false
+            loading = false
+            loadingMore = false
         }
     }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(ObsidianDark)
-                .statusBarsPadding()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                }
-                Text(
-                    text = when (sourceTab) { 2 -> "Movie"; 5 -> "Series"; 8 -> "Anime"; 20 -> "Indian"; 18 -> "Asian"; 19 -> "Western"; -103 -> "Animation"; else -> "Filter" },
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                Text("CineFlix", color = CinematicRed, fontSize = 23.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                (if (sourceTab == 0) listOf(1 to "Movie", 1006 to "Anime", 2 to "TV") else emptyList()).forEach { (chId, label) ->
-                    val isSel = selectedChannel == chId
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable {
-                            selectedChannel = chId
-                            if (chId == 1006) selectedGenre = "All"
+            val categoryOptions = if (sourceTab == 0) listOf(1 to "Movies", 2 to "Series", 1006 to "Anime") else listOf(selectedChannel to when (sourceTab) {
+                2 -> "Movies"; 5 -> "Series"; 8 -> "Anime"; 20 -> "Indian"; 18 -> "Asian"; 19 -> "Western"; 13 -> "Short TV"; 23 -> "Kids Movies"; -103 -> "Animation"; 15 -> "Hindi"; 22 -> "Bangla"; else -> "Category"
+            })
+            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(categoryOptions) { (channel, label) ->
+                    CatalogFilterPill(label, selectedChannel == channel) { selectedChannel = channel; selectedGenre = "All" }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            CatalogFilterRow("Genre", genres, selectedGenre) { selectedGenre = it }
+            CatalogFilterRow("Country", if (sourceTab == 20) listOf("India") else countries, selectedCountry) { selectedCountry = it }
+            CatalogFilterRow("Year", years, selectedYear) { selectedYear = it }
+            CatalogFilterRow("Audio", audioOptions, selectedAudio) { selectedAudio = it }
+            CatalogFilterRow("Sort", options(listOf("For You", "Hottest", "Latest", "Rating"), selectedSort), selectedSort) { selectedSort = it }
+            if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = CinematicRed)
+            } else if (results.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No results found", color = TextSecondary, fontSize = 14.sp)
+            } else LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(results.chunked(3), key = { row -> row.joinToString("|") { it.id } }) { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { movie ->
+                            Box(Modifier.weight(1f)) { MovieGridItem(movie, modifier = Modifier.fillMaxWidth()) { onSelectSubject(movie) } }
                         }
-                    ) {
-                        Text(
-                            text = label,
-                            color = if (isSel) Color.White else TextSecondary,
-                            fontSize = 16.sp,
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(32.dp)
-                                .height(3.dp)
-                                .background(if (isSel) Color(0xFF10B981) else Color.Transparent, RoundedCornerShape(2.dp))
-                        )
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                if (loadingMore) item {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = CinematicRed, modifier = Modifier.size(24.dp))
                     }
                 }
             }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                run {
-                    FilterDropdownChip(
-                        label = if (selectedGenre == "All") "Genre" else selectedGenre,
-                        active = selectedGenre != "All",
-                        onClick = { activeDropdown = "genre" }
-                    )
-                }
-                if (sourceTab != 20) FilterDropdownChip(
-                    label = if (selectedCountry == "All") "Country" else selectedCountry,
-                    active = selectedCountry != "All",
-                    onClick = { activeDropdown = "country" }
-                )
-                FilterDropdownChip(
-                    label = if (selectedYear == "All") "Year" else selectedYear,
-                    active = selectedYear != "All",
-                    onClick = { activeDropdown = "year" }
-                )
-                FilterDropdownChip(label = if (selectedLanguage == "All") "Language" else selectedLanguage, active = selectedLanguage != "All", onClick = { activeDropdown = "language" })
-            }
-
-            if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = CinematicRed)
-                }
-            } else if (results.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No results found", color = TextSecondary, fontSize = 14.sp)
-                }
-            } else {
-                val chunked = results.chunked(3)
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(chunked) { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowItems.forEach { movie ->
-                                Box(modifier = Modifier.weight(1f)) {
-                                    MovieGridItem(movie, modifier = Modifier.fillMaxWidth()) {
-                                        onSelectSubject(movie)
-                                    }
-                                }
-                            }
-                            repeat(3 - rowItems.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                    if (isLoadingMore) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = CinematicRed, modifier = Modifier.size(28.dp))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (activeDropdown != null) {
-            val (title, opts, current) = when (activeDropdown) {
-                "genre" -> Triple("Genre", genres, selectedGenre)
-                "country" -> Triple("Country", countries, selectedCountry)
-                "language" -> Triple("Language", languages, selectedLanguage)
-                else -> Triple("Year", years, selectedYear)
-            }
-            AlertDialog(
-                onDismissRequest = { activeDropdown = null },
-                containerColor = ObsidianCard,
-                title = { Text(title, color = Color.White, fontWeight = FontWeight.Bold) },
-                text = {
-                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                        items(opts) { opt ->
-                            val isSel = opt == current
-                            Text(
-                                text = opt,
-                                color = if (isSel) Color.White else Color(0xFFAAAAAA),
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                fontSize = 15.sp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        when (activeDropdown) {
-                                            "genre" -> selectedGenre = opt
-                                            "country" -> selectedCountry = opt
-                                            "language" -> selectedLanguage = opt
-                                            "year" -> selectedYear = opt
-                                        }
-                                        activeDropdown = null
-                                    }
-                                    .padding(vertical = 10.dp)
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { activeDropdown = null }) {
-                        Text("Close", color = TextSecondary)
-                    }
-                }
-            )
         }
     }
 }
 
 @Composable
-private fun FilterDropdownChip(label: String, active: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(ObsidianCard)
-            .border(1.dp, if (active) Color(0xFF10B981) else Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = label, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(modifier = Modifier.width(2.dp))
-        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+private fun CatalogFilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(24.dp), color = if (selected) Color.White else Color(0xFF1A1A1A)) {
+        Box(Modifier.height(34.dp).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
+            Text(label, color = if (selected) Color.Black else Color(0xFFCCCCCC), fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun CatalogFilterRow(label: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(selected, options) {
+        val index = options.indexOfFirst { it.equals(selected, true) }
+        if (index >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == index }) rowState.scrollToItem(index)
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.width(76.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        LazyRow(state = rowState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(options) { option -> CatalogFilterPill(option, option.equals(selected, true)) { onSelect(option) } }
+        }
     }
 }
 
