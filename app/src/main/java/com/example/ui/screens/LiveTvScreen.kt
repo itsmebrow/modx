@@ -1403,15 +1403,16 @@ fun SelectCountryDialog(
     ) {
         Card(
             modifier = Modifier
+                .widthIn(max = 420.dp)
                 .fillMaxWidth(0.9f)
-                .fillMaxHeight(0.85f),
+                .wrapContentHeight(),
             colors = CardDefaults.cardColors(containerColor = com.example.ui.theme.CineflixPopupSurface),
             shape = RoundedCornerShape(26.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp)
+                    .fillMaxWidth()
+                    .padding(14.dp)
             ) {
                 Text(
                     text = "Select Country",
@@ -1442,14 +1443,14 @@ fun SelectCountryDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (isLoading) {
-                    Box(modifier = Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = CinematicRed, modifier = Modifier.size(32.dp))
                     }
                 } else {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .weight(1f, fill = false),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         itemsIndexed(filtered, key = { index, country -> "${country.code}_${country.name}_$index" }) { _, country ->
