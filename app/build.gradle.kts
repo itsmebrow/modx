@@ -30,12 +30,16 @@ android {
 
   signingConfigs {
     create("release") {
-      val keyStorePath = keystoreProperties.getProperty("storeFile") ?: "release-key.jks"
+      val ciKeyPath = System.getenv("CINEFLIX_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+      val keyStorePath = ciKeyPath ?: keystoreProperties.getProperty("storeFile") ?: "release-key.jks"
       val resolvedFile = File(keyStorePath)
       storeFile = if (resolvedFile.isAbsolute) resolvedFile else file(keyStorePath)
-      storePassword = keystoreProperties.getProperty("storePassword")
-      keyAlias = keystoreProperties.getProperty("keyAlias")
-      keyPassword = keystoreProperties.getProperty("keyPassword")
+      storePassword = System.getenv("CINEFLIX_KEYSTORE_PASSWORD") ?: keystoreProperties.getProperty("storePassword")
+      keyAlias = System.getenv("CINEFLIX_KEY_ALIAS") ?: keystoreProperties.getProperty("keyAlias")
+      keyPassword = System.getenv("CINEFLIX_KEY_PASSWORD") ?: keystoreProperties.getProperty("keyPassword")
+      if (ciKeyPath != null || keyStorePath.endsWith(".p12", ignoreCase = true)) {
+        storeType = "PKCS12"
+      }
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
