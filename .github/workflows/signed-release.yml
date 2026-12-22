@@ -1,0 +1,83 @@
+name: Build CineFlix Signed Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-36.1" "build-tools;36.0.0"
+
+      - name: Build with original CineFlix signing key
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CINEFLIX_KEYSTORE_BASE64 }}
+          CINEFLIX_KEYSTORE_PASSWORD: ${{ secrets.CINEFLIX_KEYSTORE_PASSWORD }}
+          CINEFLIX_KEY_ALIAS: ${{ secrets.CINEFLIX_KEY_ALIAS }}
+          CINEFLIX_KEY_PASSWORD: ${{ secrets.CINEFLIX_KEY_PASSWORD }}
+          EXPECTED_CERT_SHA1: a42611439f5e33a498b0aa83e6ce0e166ad26162
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Missing CINEFLIX_KEYSTORE_BASE64}"
+          : "${CINEFLIX_KEYSTORE_PASSWORD:?Missing keystore password}"
+          : "${CINEFLIX_KEY_ALIAS:?Missing key alias}"
+          : "${CINEFLIX_KEY_PASSWORD:?Missing key password}"
+          umask 077
+          export CINEFLIX_KEYSTORE_PATH="$RUNNER_TEMP/cineflix-release.p12"
+          CERT_PATH="$RUNNER_TEMP/cineflix-release-cert.der"
+          trap 'rm -f "$CINEFLIX_KEYSTORE_PATH" "$CERT_PATH"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$CINEFLIX_KEYSTORE_PATH"
+          unset KEYSTORE_BASE64
+
+          keytool -exportcert -storetype PKCS12 -keystore "$CINEFLIX_KEYSTORE_PATH" \
+            -storepass:env CINEFLIX_KEYSTORE_PASSWORD -alias "$CINEFLIX_KEY_ALIAS" \
+            -file "$CERT_PATH"
+          actual_sha1="$(sha1sum "$CERT_PATH" | cut -d ' ' -f 1)"
+          if [[ "$actual_sha1" != "$EXPECTED_CERT_SHA1" ]]; then
+            echo "::error::Signing certificate differs from the original CineFlix Firebase Android OAuth certificate."
+            exit 1
+          fi
+
+          bash ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk')
+          if [[ "${#apks[@]}" != 1 ]]; then
+            echo "::error::Expected exactly one release APK."
+            exit 1
+          fi
+
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          report="$("$apksigner" verify --verbose --print-certs "${apks[0]}")"
+          printf '%s\n' "$report"
+          apk_sha1="$(printf '%s\n' "$report" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | tr '[:upper:]' '[:lower:]' | tr -d ':\r')"
+          if [[ "$apk_sha1" != "$EXPECTED_CERT_SHA1" ]]; then
+            echo "::error::APK signature does not match the expected original certificate."
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/cineflix-output"
+          cp "${apks[0]}" "$RUNNER_TEMP/cineflix-output/CineFlix-release.apk"
+
+      - name: Upload verified signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CineFlix-signed-release
+          path: ${{ runner.temp }}/cineflix-output/CineFlix-release.apk
+          if-no-files-found: error
+          retention-days: 7
