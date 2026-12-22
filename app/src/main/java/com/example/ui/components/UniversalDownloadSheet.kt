@@ -76,12 +76,10 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.model.PlayInfo
 import com.example.data.model.ResourceDetector
-import com.example.data.preferences.PreferencesManager
 import com.example.download.DownloadChoice
 import com.example.download.DownloadEpisode
 import com.example.download.DownloadOptions
 import com.example.download.DownloadOptionsHelper
-import com.example.download.DownloadStorageAccess
 import com.example.download.QualityFallback
 import com.example.ui.theme.CinematicRed
 import com.example.ui.theme.ObsidianCard
@@ -194,9 +192,6 @@ fun UniversalDownloadSheet(
         loadingVariant = false
     }
 
-    val storageMode = remember { PreferencesManager(context).downloadStorageMode }
-    val directory = remember(storageMode) { DownloadStorageAccess.directory(context, storageMode) }
-    val availableSpace = remember(directory) { DownloadOptionsHelper.availableBytes(directory) }
     val reportedSizeBytes = parseReportedSize(streamSizes[quality.lowercase(Locale.ROOT)])
     val estimatedBytes = reportedSizeBytes ?: options.durationMinutes
         ?.takeIf { !options.isSeries && quality.isNotBlank() }
@@ -266,8 +261,8 @@ fun UniversalDownloadSheet(
                 add(DownloadSelectorSpec("quality", "Quality", qualityLabel, Icons.Filled.HighQuality, !loadingVariant && qualities.isNotEmpty()))
             }
             val tabColumns = if (options.isSeries) 2 else 3
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 tabs.chunked(tabColumns).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { tab ->
@@ -284,7 +279,7 @@ fun UniversalDownloadSheet(
             LazyColumn(
                 modifier = Modifier.weight(1f, fill = false),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Series season & episode selector
                 if (options.isSeries && options.episodes.isNotEmpty()) {
@@ -367,26 +362,6 @@ fun UniversalDownloadSheet(
                     }
                 }
 
-                // Summary
-                item {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        color = Color.White.copy(alpha = 0.06f)
-                    )
-                    SheetSummaryRow(
-                        "Items",
-                        if (options.isSeries) "${selectedEpisodes.size} episode${if (selectedEpisodes.size == 1) "" else "s"}" else "1 movie"
-                    )
-                    SheetSummaryRow(
-                        if (options.isSeries) "Size · sample episode" else "Download size",
-                        if (estimatedBytes > 0L) (if (reportedSizeBytes != null) DownloadOptionsHelper.formatBytes(estimatedBytes) else "≈ ${DownloadOptionsHelper.formatBytes(estimatedBytes)}") else "Unknown"
-                    )
-                    if (options.isSeries && selectedEpisodes.size > 1) {
-                        Text("Total size varies by episode and is not yet known.", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 4.dp))
-                    }
-                    SheetSummaryRow("Storage free", if (availableSpace == 0L) "0 B or unavailable" else DownloadOptionsHelper.formatBytes(availableSpace))
-                    SheetSummaryRow("Destination", directory.absolutePath, small = true)
-                }
             }
 
             // Persistent download action and selected options.
@@ -396,6 +371,30 @@ fun UniversalDownloadSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF1A1A1A))
+                        .border(1.dp, Color(0xFF303030), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DownloadSummaryMetric(
+                        label = "Items",
+                        value = if (options.isSeries) "${selectedEpisodes.size} episode${if (selectedEpisodes.size == 1) "" else "s"}" else "1 movie",
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFF383838)))
+                    DownloadSummaryMetric(
+                        label = if (options.isSeries) "Size · sample episode" else "Download size",
+                        value = if (estimatedBytes > 0L) (if (reportedSizeBytes != null) DownloadOptionsHelper.formatBytes(estimatedBytes) else "≈ ${DownloadOptionsHelper.formatBytes(estimatedBytes)}") else "Unknown",
+                        modifier = Modifier.weight(1f).padding(start = 12.dp)
+                    )
+                }
+                if (options.isSeries && selectedEpisodes.size > 1) {
+                    Text("Total size varies by episode.", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+                Spacer(Modifier.height(8.dp))
                 val canConfirm = !loadingVariant &&
                     quality.isNotBlank() &&
                     qualities.any { it.equals(quality, ignoreCase = true) } &&
@@ -537,19 +536,19 @@ private fun rankedDownloadQualities(values: List<String>): List<String> =
 @Composable
 private fun DownloadSelectorTab(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier,
     enabled: Boolean = true, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = modifier,
-        color = Color(0xFF1D1D1D), shape = RoundedCornerShape(13.dp),
-        border = BorderStroke(1.dp, Color(0xFF383838))) {
-        Column(Modifier.padding(horizontal = 9.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(icon, null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(14.dp))
-                Text(label, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
+        color = Color(0xFF1A1A1A), shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, Color(0xFF303030))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(15.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(label, color = TextSecondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(value, color = if (enabled) Color.White else TextSecondary, fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (enabled) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Choose $label", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (enabled) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Choose $label", tint = TextSecondary, modifier = Modifier.size(15.dp))
         }
     }
 }
@@ -598,23 +597,11 @@ private fun SheetSectionTitle(text: String) {
 }
 
 @Composable
-private fun SheetSummaryRow(label: String, value: String, small: Boolean = false) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, color = TextSecondary, fontSize = 11.sp)
-        Text(
-            text = value,
-            color = if (small) TextSecondary else TextPrimary,
-            fontSize = if (small) 10.sp else 12.sp,
-            fontWeight = if (small) FontWeight.Normal else FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 12.dp)
-        )
+private fun DownloadSummaryMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
