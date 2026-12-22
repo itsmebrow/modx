@@ -8,6 +8,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.zIndex
@@ -413,6 +418,16 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
     var selectedCategory by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
     var showCountryDialog by remember { mutableStateOf(false) }
+    var refreshVersion by remember { mutableIntStateOf(0) }
+    var favoriteKeys by remember {
+        mutableStateOf(prefs.getStringSet("favorite_channels", emptySet<String>())?.toSet().orEmpty())
+    }
+    fun favoriteKey(ch: UnifiedChannel) = "$selectedCountryCode|${ch.id}|${ch.name}"
+    fun toggleFavorite(ch: UnifiedChannel) {
+        val key = favoriteKey(ch)
+        favoriteKeys = if (key in favoriteKeys) favoriteKeys - key else favoriteKeys + key
+        prefs.edit().putStringSet("favorite_channels", favoriteKeys).apply()
+    }
 
     // Active streaming channel state
     var activePlayingChannel by remember { mutableStateOf<UnifiedChannel?>(null) }
@@ -434,9 +449,9 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
     }
 
     // Load channels whenever selected country changes
-    LaunchedEffect(selectedCountryCode) {
+    LaunchedEffect(selectedCountryCode) { selectedCategory = "All"; searchQuery = "" }
+    LaunchedEffect(selectedCountryCode, refreshVersion) {
         errorMessage = null
-        selectedCategory = "All"
 
         // 1. Instant display from disk cache if memory was empty
         if (channels.isEmpty()) {
@@ -783,10 +798,11 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
 
     // Dynamic Categories extracted from the current channel list
     val categories = remember(channels) {
-        val list = mutableListOf("All")
+        val list = mutableListOf("All", "Favorites")
         val parsedCategories = channels.map { it.category }
             .filter { it.isNotBlank() && !it.equals("general", ignoreCase = true) }
-            .distinct()
+            .distinctBy { it.lowercase(java.util.Locale.ROOT) }
+            .filterNot { it.equals("All", true) || it.equals("Favorites", true) }
             .toMutableList()
         if (channels.any { it.category.equals("Kids", ignoreCase = true) } && !parsedCategories.contains("Kids")) {
             parsedCategories.add("Kids")
@@ -797,10 +813,11 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
     }
 
     // Filter channels by Category and Search query
-    val filteredChannels = remember(channels, selectedCategory, searchQuery) {
+    val filteredChannels = remember(channels, selectedCountryCode, selectedCategory, searchQuery, favoriteKeys) {
         channels.filter { ch ->
             val matchesCategory = when (selectedCategory) {
                 "All" -> true
+                "Favorites" -> favoriteKey(ch) in favoriteKeys
                 "Kids" -> ch.category.equals("Kids", ignoreCase = true) ||
                         ch.name.contains("cartoon", ignoreCase = true) ||
                         ch.name.contains("pogo", ignoreCase = true) ||
@@ -813,7 +830,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                         ch.name.contains("gubbare", ignoreCase = true)
                 else -> ch.category.equals(selectedCategory, ignoreCase = true)
             }
-            val matchesSearch = searchQuery.isBlank() || ch.name.contains(searchQuery, ignoreCase = true)
+            val matchesSearch = searchQuery.trim().let { query -> query.isBlank() || ch.name.contains(query, true) || englishUiText(ch.name, "").contains(query, true) || ch.category.contains(query, true) }
             matchesCategory && matchesSearch
         }
     }
@@ -828,134 +845,67 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                 .fillMaxSize()
                 .padding(top = 10.dp)
         ) {
-            // Header: Live TV + Channel Count + Country Selector Pill
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .height(20.dp)
-                            .background(CinematicRed, RoundedCornerShape(2.dp))
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Live TV",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "${channels.size} channels",
-                        fontSize = 13.sp,
-                        color = TextSecondary
-                    )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Box(Modifier.size(7.dp).background(CinematicRed, CircleShape))
+                        Text("Live TV", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("${channels.size} channels", color = TextSecondary, fontSize = 12.sp)
                 }
-
-                // Country Selector Pill (Flag + ISO Code)
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(ObsidianCard)
-                        .clickable { showCountryDialog = true }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (selectedCountryCode == "AF") {
-                        AsyncImage(
-                            model = appIcon ?: com.example.R.mipmap.ic_launcher_fg,
-                            contentDescription = "CineFlix Live TV",
-                            modifier = Modifier.size(16.dp).clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "AF",
-                            color = TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Public,
-                            contentDescription = "Country",
-                            tint = TextSecondary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = selectedCountryFlag, fontSize = 14.sp)
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = if (selectedCountryCode == "IN_GEO") "IN (GEO)" else selectedCountryCode,
-                            color = TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                Surface(onClick = { showCountryDialog = true }, color = Color(0xFF202024),
+                    shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(selectedCountryFlag, fontSize = 14.sp)
+                        Text(if (selectedCountryCode == "IN_GEO") "IN (GEO)" else selectedCountryCode,
+                            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Icon(Icons.Filled.ExpandMore, "Select country", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                    }
+                }
+                IconButton(onClick = { refreshVersion++ }, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Filled.Refresh, "Refresh channels", tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
+                .height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF202024))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Search, "Search", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                BasicTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.weight(1f),
+                    singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                    cursorBrush = SolidColor(Color.White),
+                    decorationBox = { inner ->
+                        Box { if (searchQuery.isEmpty()) Text("Search channels", color = TextSecondary, fontSize = 13.sp); inner() }
+                    })
+                if (searchQuery.isNotEmpty()) IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Filled.Close, "Clear search", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                }
+            }
+            LazyRow(modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(categories) { cat ->
+                    val selected = selectedCategory == cat
+                    Surface(onClick = { selectedCategory = cat }, shape = RoundedCornerShape(18.dp),
+                        color = if (selected) Color.White else Color(0xFF202024),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.08f))) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            if (cat == "Favorites") Icon(Icons.Filled.Star, null, tint = if (selected) Color.Black else TextSecondary, modifier = Modifier.size(13.dp))
+                            Text(englishUiText(cat, "Category"), fontSize = 12.sp, color = if (selected) Color.Black else Color.White,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                        }
                     }
                 }
             }
-
-            // Search Box
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                placeholder = { Text("Search channel...", color = TextSecondary, fontSize = 13.sp) },
-                leadingIcon = {
-                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = TextSecondary, modifier = Modifier.size(20.dp))
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear", tint = TextSecondary)
-                        }
-                    }
-                },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = CinematicRed,
-                    unfocusedBorderColor = ObsidianCard,
-                    focusedContainerColor = ObsidianCard,
-                    unfocusedContainerColor = ObsidianCard,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary
-                ),
-                shape = RoundedCornerShape(12.dp)
-            )
-
-            // Category Tabs Bar
-            if (categories.size > 1) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(categories) { cat ->
-                        val isSelected = selectedCategory == cat
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(if (isSelected) CinematicRed else ObsidianCard)
-                                .clickable { selectedCategory = cat }
-                                .padding(horizontal = 16.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = cat,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else TextSecondary
-                            )
-                        }
-                    }
-                }
+            if (channels.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("${filteredChannels.size} channels", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(englishUiText(selectedCategory, "Category"), color = TextSecondary, fontSize = 12.sp)
             }
 
             // Main Channel List / Grid
@@ -977,7 +927,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = {
-                                selectedCountryCode = selectedCountryCode // Re-trigger LaunchedEffect
+                                refreshVersion++
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
                             shape = RoundedCornerShape(8.dp)
@@ -991,21 +941,24 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Filled.TvOff, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(46.dp))
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("No channels found", color = TextSecondary, fontSize = 15.sp)
+                        Text(if (selectedCategory == "Favorites") "No favorite channels yet" else "No channels found", color = TextSecondary, fontSize = 15.sp)
+                        if (selectedCategory == "Favorites") Text("Tap the star on a channel to save it.", color = TextSecondary, fontSize = 12.sp)
                     }
                 }
             } else {
                 // Unified 3-column Grid for all channels (no category headers)
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Adaptive(minSize = 104.dp),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 80.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     itemsIndexed(filteredChannels, key = { index, channel -> "${channel.id}_${channel.name}_$index" }) { _, channel ->
                         ChannelItemCard(
                             channel = channel,
+                            isFavorite = favoriteKey(channel) in favoriteKeys,
+                            onToggleFavorite = { toggleFavorite(channel) },
                             onClick = {
                                 viewModel?.isLiveTvPlaying = true
                                 activePlayingChannel = channel
@@ -1271,15 +1224,18 @@ private fun getSonyChannelLogo(name: String): String {
 @Composable
 fun ChannelItemCard(
     channel: UnifiedChannel,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(125.dp)
+            .height(112.dp)
             .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-        shape = RoundedCornerShape(12.dp)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF18181C)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        shape = RoundedCornerShape(14.dp)
     ) {
         Column(
             modifier = Modifier
@@ -1294,7 +1250,7 @@ fun ChannelItemCard(
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color.Black.copy(alpha = 0.2f)),
+                    .background(Color(0xFF242428)),
                 contentAlignment = Alignment.Center
             ) {
                 if (!channel.logo.isNullOrBlank()) {
@@ -1303,7 +1259,7 @@ fun ChannelItemCard(
                         contentDescription = channel.name,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(4.dp),
+                            .padding(12.dp),
                         contentScale = ContentScale.Fit
                     )
                 } else {
@@ -1313,6 +1269,13 @@ fun ChannelItemCard(
                         tint = TextSecondary,
                         modifier = Modifier.size(28.dp)
                     )
+                }
+                if (onToggleFavorite != null) {
+                    IconButton(onClick = onToggleFavorite, modifier = Modifier.align(Alignment.TopEnd).size(28.dp)) {
+                        Icon(if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            if (isFavorite) "Remove favorite" else "Add favorite",
+                            tint = if (isFavorite) Color(0xFFFFC66D) else Color(0xFFBDBDBD), modifier = Modifier.size(17.dp))
+                    }
                 }
             }
 
@@ -1632,7 +1595,7 @@ fun UnifiedLiveTvPlayerDialog(
     // System bars immersive mode handling
     fun updateSystemBars(immersive: Boolean) {
         activity?.window?.let { window ->
-            WindowCompat.setDecorFitsSystemWindows(window, !immersive)
+            WindowCompat.setDecorFitsSystemWindows(window, false)
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             if (immersive) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -2531,8 +2494,12 @@ fun UnifiedLiveTvPlayerDialog(
                                         modifier = Modifier.padding(bottom = 8.dp)
                                     )
 
-                                    // Channels Horizontal Row
+                                    val quickChannelState = rememberLazyListState()
+                                    LaunchedEffect(currentIndex, channels.size) {
+                                        if (currentIndex in channels.indices) quickChannelState.scrollToItem(currentIndex)
+                                    }
                                     LazyRow(
+                                        state = quickChannelState,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         contentPadding = PaddingValues(horizontal = 2.dp)
                                     ) {
