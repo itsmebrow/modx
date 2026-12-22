@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "660131925943",
+    "project_id": "cineflix-c8515",
+    "storage_bucket": "cineflix-c8515.firebasestorage.app",
+    "firebase_url": "https://cineflix-c8515-default-rtdb.asia-southeast1.firebasedatabase.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:660131925943:android:a46cde38cec882dc7ca232",
+        "android_client_info": {
+          "package_name": "com.simple.cineflix"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "660131925943-unk4a8o7aa82ssn6kles25k7iuvkda6g.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.simple.cineflix",
+            "certificate_hash": "a42611439f5e33a498b0aa83e6ce0e166ad26162"
+          }
+        },
+        {
+          "client_id": "660131925943-qbb1jds0jhv0sd5ulviqungcheohtjsb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAD-_jTcBnhV9PUDmAi53tieaMqGE9-JI8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "660131925943-qbb1jds0jhv0sd5ulviqungcheohtjsb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
