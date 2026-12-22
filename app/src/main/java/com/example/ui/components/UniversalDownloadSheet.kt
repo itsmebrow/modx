@@ -134,10 +134,14 @@ fun UniversalDownloadSheet(
     val seasonEpisodes = remember(options, season) {
         options.episodes.filter { it.season == season }.sortedBy { it.number }
     }
-    var episodePage by remember(options, season) { mutableStateOf(0) }
-    val pageCount = ((seasonEpisodes.size + 49) / 50).coerceAtLeast(1)
+    val episodesPerPage = 40
+    var episodePage by remember(options, season) {
+        val selectedIndex = seasonEpisodes.indexOfFirst { it.season == options.preselectedSeason && it.number == options.preselectedEpisode }
+        mutableStateOf(selectedIndex.coerceAtLeast(0) / episodesPerPage)
+    }
+    val pageCount = ((seasonEpisodes.size + episodesPerPage - 1) / episodesPerPage).coerceAtLeast(1)
     val safePage = episodePage.coerceIn(0, pageCount - 1)
-    val pageEpisodes = seasonEpisodes.drop(safePage * 50).take(50)
+    val pageEpisodes = seasonEpisodes.drop(safePage * episodesPerPage).take(episodesPerPage)
     val probe = selectedEpisodes.lastOrNull { it.season == season } ?: seasonEpisodes.firstOrNull()
     val initialProbe = remember(options) {
         options.episodes.firstOrNull {
@@ -227,9 +231,9 @@ fun UniversalDownloadSheet(
                     Text(
                         text = options.subjectTitle,
                         color = TextPrimary,
-                        fontSize = 19.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
@@ -314,8 +318,8 @@ fun UniversalDownloadSheet(
                         item {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(pageCount) { page ->
-                                    val first = seasonEpisodes[page * 50].number
-                                    val last = seasonEpisodes[minOf((page + 1) * 50, seasonEpisodes.size) - 1].number
+                                    val first = seasonEpisodes[page * episodesPerPage].number
+                                    val last = seasonEpisodes[minOf((page + 1) * episodesPerPage, seasonEpisodes.size) - 1].number
                                     FilterChip(selected = safePage == page, onClick = { episodePage = page },
                                         label = { Text("$first–$last") }, colors = sheetChipColors())
                                 }
