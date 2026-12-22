@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,6 +30,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -116,7 +124,9 @@ fun UniversalDownloadSheet(
         }.take(1).toSet()
         mutableStateOf(defaultEnglish)
     }
-    var season by remember(options) { mutableStateOf(options.preselectedSeason) }
+    val availableSeasons = remember(options) { (options.seasons + options.episodes.map { it.season }).distinct().sorted() }
+    var season by remember(options) { mutableStateOf(options.preselectedSeason.takeIf { it in availableSeasons } ?: availableSeasons.firstOrNull() ?: options.preselectedSeason) }
+    var activePicker by remember(options) { mutableStateOf<String?>(null) }
     val selectedEpisodes = remember(options) {
         mutableStateListOf<DownloadEpisode>().apply {
             options.episodes.firstOrNull {
@@ -132,7 +142,7 @@ fun UniversalDownloadSheet(
     val pageCount = ((seasonEpisodes.size + 49) / 50).coerceAtLeast(1)
     val safePage = episodePage.coerceIn(0, pageCount - 1)
     val pageEpisodes = seasonEpisodes.drop(safePage * 50).take(50)
-    val probe = selectedEpisodes.lastOrNull() ?: seasonEpisodes.firstOrNull()
+    val probe = selectedEpisodes.lastOrNull { it.season == season } ?: seasonEpisodes.firstOrNull()
     val initialProbe = remember(options) {
         options.episodes.firstOrNull {
             it.season == options.preselectedSeason &&
@@ -197,7 +207,7 @@ fun UniversalDownloadSheet(
         ?: 0L
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (activePicker != null) activePicker = null else onDismiss() },
         sheetState = sheetState,
         containerColor = Color(0xFF101010),
         contentColor = Color.White,
@@ -241,10 +251,26 @@ fun UniversalDownloadSheet(
                 }
             }
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 8.dp),
-                color = Color.White.copy(alpha = 0.08f)
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (options.isSeries) {
+                    DownloadSelectorTab("Season", "Season $season", Icons.Filled.CalendarToday,
+                        Modifier.weight(1f), enabled = availableSeasons.isNotEmpty()) { activePicker = "season" }
+                }
+                DownloadSelectorTab("Language", audio?.name?.takeIf { it.isNotBlank() } ?: "Original", Icons.Filled.GraphicEq,
+                    Modifier.weight(1f), enabled = options.audios.isNotEmpty()) { activePicker = "language" }
+                val subtitleLabel = when {
+                    loadingVariant -> "Checking…"
+                    selectedSubtitles.isEmpty() -> "Off"
+                    selectedSubtitles.size == 1 -> selectedSubtitles.first()
+                    else -> "${selectedSubtitles.size} selected"
+                }
+                DownloadSelectorTab("Subtitle", subtitleLabel, Icons.Filled.Subtitles,
+                    Modifier.weight(1f), enabled = !loadingVariant) { activePicker = "subtitle" }
+            }
+            HorizontalDivider(color = Color(0xFF292929))
 
             LazyColumn(
                 modifier = Modifier.weight(1f, fill = false),
@@ -254,25 +280,14 @@ fun UniversalDownloadSheet(
                 // Series season & episode selector
                 if (options.isSeries && options.episodes.isNotEmpty()) {
                     item {
-                        SheetSectionTitle("01  ·  Select season")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            options.seasons.sorted().forEach { s ->
-                                FilterChip(
-                                    selected = season == s,
-                                    onClick = { season = s },
-                                    label = { Text("Season $s", fontSize = 12.sp) },
-                                    colors = sheetChipColors()
-                                )
-                            }
-                        }
-                    }
-                    item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text("Episodes", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                             TextButton(
+                                enabled = seasonEpisodes.isNotEmpty(),
                                 onClick = {
                                     val allSelected = seasonEpisodes.isNotEmpty() &&
                                         seasonEpisodes.all { ep -> selectedEpisodes.any { it.id == ep.id } }
@@ -281,11 +296,11 @@ fun UniversalDownloadSheet(
                                 },
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
-                                Text(if (seasonEpisodes.all { ep -> selectedEpisodes.any { it.id == ep.id } }) "Deselect All" else "Select All", color = Color.White, fontSize = 12.sp)
+                                Text(if (seasonEpisodes.isNotEmpty() && seasonEpisodes.all { ep -> selectedEpisodes.any { it.id == ep.id } }) "Deselect all" else "Select all", color = Color.White, fontSize = 12.sp)
                             }
                             Text(
-                                text = "${selectedEpisodes.size} selected",
-                                color = Color.White,
+                                text = "${selectedEpisodes.count { it.season == season }} / ${seasonEpisodes.size}",
+                                color = TextSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -326,24 +341,6 @@ fun UniversalDownloadSheet(
                                 }
                             }
                             repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                }
-
-                // Audio / Language selector
-                if (options.audios.isNotEmpty()) {
-                    item {
-                        SheetSectionTitle("Audio language")
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            options.audios.forEach { value ->
-                                DownloadOptionRow(
-                                    title = value.name.ifBlank { "Source" },
-                                    subtitle = null,
-                                    trailing = null,
-                                    selected = audio?.resourceId == value.resourceId,
-                                    onSelect = { audio = value }
-                                )
-                            }
                         }
                     }
                 }
@@ -421,51 +418,6 @@ fun UniversalDownloadSheet(
                     }
                 }
 
-                // Subtitle selector
-                item {
-                    SheetSectionTitle("Subtitles")
-                    if (subtitleLanguages.isEmpty()) {
-                        Text(
-                            text = if (loadingVariant) "Loading subtitles…" else "No external subtitles reported for this source.",
-                            color = TextSecondary,
-                            fontSize = 12.sp
-                        )
-                    } else {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            FilterChip(
-                                selected = selectedSubtitles.isEmpty(),
-                                onClick = { selectedSubtitles = emptySet() },
-                                label = { Text("Off", fontSize = 12.sp) },
-                                colors = sheetChipColors()
-                            )
-                            subtitleLanguages.forEach { lang ->
-                                val isChecked = selectedSubtitles.any { it.equals(lang, ignoreCase = true) }
-                                FilterChip(
-                                    selected = isChecked,
-                                    onClick = {
-                                        selectedSubtitles = if (isChecked) {
-                                            selectedSubtitles.filterNot { it.equals(lang, ignoreCase = true) }.toSet()
-                                        } else {
-                                            selectedSubtitles + lang
-                                        }
-                                    },
-                                    label = { Text(lang, fontSize = 12.sp) },
-                                    colors = sheetChipColors()
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Selected subtitle files are saved next to the video.",
-                            color = TextSecondary,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-
                 // Summary
                 item {
                     HorizontalDivider(
@@ -477,7 +429,7 @@ fun UniversalDownloadSheet(
                         if (options.isSeries) "${selectedEpisodes.size} episode${if (selectedEpisodes.size == 1) "" else "s"}" else "1 movie"
                     )
                     SheetSummaryRow(
-                        if (options.isSeries && selectedEpisodes.size > 1) "Size · sample episode" else "Download size",
+                        if (options.isSeries) "Size · sample episode" else "Download size",
                         if (estimatedBytes > 0L) (if (reportedSizeBytes != null) DownloadOptionsHelper.formatBytes(estimatedBytes) else "≈ ${DownloadOptionsHelper.formatBytes(estimatedBytes)}") else "Unknown"
                     )
                     if (options.isSeries && selectedEpisodes.size > 1) {
@@ -550,6 +502,96 @@ fun UniversalDownloadSheet(
                 }
             }
         }
+
+        when (activePicker) {
+            "season" -> DownloadPickerDialog("Select season", "Choose a season to browse its episodes", onDismiss = { activePicker = null }) {
+                items(availableSeasons, key = { it }) { value ->
+                    DownloadOptionRow(title = "Season $value",
+                        subtitle = "${options.episodes.count { it.season == value }} episodes",
+                        trailing = selectedEpisodes.count { it.season == value }.takeIf { it > 0 }?.let { "$it selected" },
+                        selected = season == value,
+                        onSelect = { season = value; activePicker = null })
+                }
+            }
+            "language" -> DownloadPickerDialog("Audio language", "Choose an available audio source", onDismiss = { activePicker = null }) {
+                items(options.audios.distinctBy { it.resourceId }, key = { it.resourceId }) { value ->
+                    DownloadOptionRow(title = value.name.ifBlank { "Audio source" }, subtitle = null,
+                        trailing = null, selected = audio?.resourceId == value.resourceId,
+                        onSelect = { audio = value; activePicker = null })
+                }
+            }
+            "subtitle" -> DownloadPickerDialog("Subtitles", "Choose one or more subtitle files", onDismiss = { activePicker = null }) {
+                item(key = "subtitle_off") {
+                    DownloadOptionRow(title = "Off", subtitle = "Video only", trailing = null,
+                        selected = selectedSubtitles.isEmpty(), onSelect = { selectedSubtitles = emptySet() })
+                }
+                if (subtitleLanguages.isEmpty()) {
+                    item { Text("No external subtitles reported for this source.", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(8.dp)) }
+                } else {
+                    items(subtitleLanguages.distinctBy { it.lowercase(Locale.ROOT) }, key = { "subtitle:" + it.lowercase(Locale.ROOT) }) { lang ->
+                        val checked = selectedSubtitles.any { it.equals(lang, ignoreCase = true) }
+                        DownloadOptionRow(title = lang, subtitle = null, trailing = null, selected = checked,
+                            selectionRole = Role.Checkbox,
+                            onSelect = {
+                                selectedSubtitles = if (checked) selectedSubtitles.filterNot { it.equals(lang, ignoreCase = true) }.toSet()
+                                else selectedSubtitles + lang
+                            })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadSelectorTab(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier,
+    enabled: Boolean = true, onClick: () -> Unit) {
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier,
+        color = Color(0xFF1D1D1D), shape = RoundedCornerShape(13.dp),
+        border = BorderStroke(1.dp, Color(0xFF383838))) {
+        Column(Modifier.padding(horizontal = 9.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(icon, null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(14.dp))
+                Text(label, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(value, color = if (enabled) Color.White else TextSecondary, fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (enabled) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Choose $label", tint = TextSecondary, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadPickerDialog(
+    title: String,
+    subtitle: String,
+    onDismiss: () -> Unit,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF151515),
+            border = BorderStroke(1.dp, Color(0xFF343434))) {
+            Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(subtitle, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, "Close", tint = Color.White)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+                Spacer(Modifier.height(14.dp))
+                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                    Text("Done", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }
 
@@ -599,6 +641,7 @@ private fun DownloadOptionRow(
     subtitle: String?,
     trailing: String?,
     selected: Boolean,
+    selectionRole: Role = Role.RadioButton,
     onSelect: () -> Unit
 ) {
     val foreground = if (selected) Color.Black else Color.White
@@ -608,7 +651,7 @@ private fun DownloadOptionRow(
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) Color.White else Color(0xFF222222))
             .border(1.dp, if (selected) Color.White else Color(0xFF333333), RoundedCornerShape(12.dp))
-            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .selectable(selected = selected, onClick = onSelect, role = selectionRole)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
