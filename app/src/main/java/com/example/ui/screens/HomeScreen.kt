@@ -414,58 +414,37 @@ fun HomeScreen(
                                         0.60f to Color.Transparent,
                                         1f to Color(0xD9000000)
                                     )))
-                                    PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd).padding(7.dp))
                                     val isFav = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") }
                                     Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f)
                                         .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                                         horizontalAlignment = Alignment.Start) {
                                         Text(movie.englishTitle?.takeIf { it.isNotBlank() } ?: movie.name,
-                                            color = Color.White, fontSize = 24.sp, lineHeight = 26.sp,
-                                            fontWeight = FontWeight.ExtraBold, maxLines = 2,
+                                            color = Color.White, fontSize = 17.sp, lineHeight = 20.sp,
+                                            fontWeight = FontWeight.Bold, maxLines = 2,
                                             textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                                             overflow = TextOverflow.Ellipsis)
-                                        Spacer(Modifier.height(7.dp))
-                                        val rating = movie.rating?.takeIf { it.toDoubleOrNull()?.let { n -> n > 0.0 } == true }
-                                        Row(verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            if (rating != null) {
-                                                Icon(Icons.Filled.Star, null, tint = Color(0xFFFFCC66), modifier = Modifier.size(14.dp))
-                                                Text(rating, color = Color(0xFFFFCC66), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                            val meta = listOfNotNull(
-                                                movie.year?.takeIf { it.isNotBlank() && it != "Not available" },
-                                                if (movie.isTvShow) "Series" else "Movie"
-                                            ).joinToString("  •  ")
-                                            Text(meta, color = Color(0xFFDDDDDD), fontSize = 12.sp, maxLines = 1)
-                                        }
-                                        val genres = movie.genres.map(::englishCatalogLabel).filter { it.isNotBlank() && !it.equals("null", true) }.distinct().take(3)
-                                        if (genres.isNotEmpty()) {
-                                            Spacer(Modifier.height(5.dp))
-                                            Text(genres.joinToString("  •  "), color = Color(0xFFBEBEBE), fontSize = 11.sp,
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                        Spacer(Modifier.height(15.dp))
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(Modifier.wrapContentWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
                                             Button(onClick = { viewModel.selectSubject(movie) },
-                                                modifier = Modifier.weight(1f).height(45.dp),
-                                                shape = RoundedCornerShape(11.dp),
+                                                modifier = Modifier.height(34.dp),
+                                                shape = RoundedCornerShape(8.dp),
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                                                contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                                Icon(Icons.Filled.PlayArrow, "Play", modifier = Modifier.size(22.dp))
-                                                Spacer(Modifier.width(5.dp))
-                                                Text("Play", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
+                                                Icon(Icons.Filled.PlayArrow, "Play", modifier = Modifier.size(15.dp))
+                                                Spacer(Modifier.width(3.dp))
+                                                Text("Play", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                             }
                                             OutlinedButton(onClick = { viewModel.toggleFavorite(movie) },
-                                                modifier = Modifier.weight(1f).height(45.dp),
-                                                shape = RoundedCornerShape(11.dp),
+                                                modifier = Modifier.height(34.dp),
+                                                shape = RoundedCornerShape(8.dp),
                                                 border = BorderStroke(1.dp, Color(0xFF5A5A5A)),
                                                 colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xD92A2A2A), contentColor = Color.White),
-                                                contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
                                                 Icon(if (isFav) Icons.Filled.Check else Icons.Filled.Add,
-                                                    if (isFav) "Saved" else "Add to My List", modifier = Modifier.size(20.dp))
-                                                Spacer(Modifier.width(5.dp))
-                                                Text("My List", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                                    if (isFav) "Saved" else "Add to My List", modifier = Modifier.size(15.dp))
+                                                Spacer(Modifier.width(3.dp))
+                                                Text("My List", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                             }
                                         }
                                     }
