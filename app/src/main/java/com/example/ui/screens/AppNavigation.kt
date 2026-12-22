@@ -132,6 +132,19 @@ fun MovieBoxApp(viewModel: MovieViewModel) {
     val verifiedAccount = rememberCineflixUser()
     LaunchedEffect(verifiedAccount?.uid) { viewModel.lockAdultCategory() }
 
+    val requiredUpdate = viewModel.availableUpdateInfo?.takeIf { it.isForceUpdate }
+    if (route != "splash" && requiredUpdate != null) {
+        BackHandler { }
+        ForceUpdateFullScreen(
+            updateInfo = requiredUpdate,
+            isDownloading = viewModel.isDownloadingUpdate,
+            progress = viewModel.updateDownloadProgress,
+            statusText = viewModel.updateStatusMessage,
+            onUpdateClick = { viewModel.downloadAndInstallUpdate(context, requiredUpdate.downloadUrl) },
+            onGoToDownloads = { (context as? android.app.Activity)?.finishAffinity() }
+        )
+        return
+    }
     Surface(Modifier.fillMaxSize(), color = Color.Black) {
         AnimatedContent(
             targetState = route,
@@ -314,7 +327,7 @@ fun LockoutScreen(viewModel: MovieViewModel) {
 @Composable
 fun TelegramJoinDialog(
     onDismiss: () -> Unit,
-    telegramUrl: String = "https://t.me/AnyFilmOfficial"
+    telegramUrl: String = "https://t.me/CineFlixHG"
 ) {
     val context = LocalContext.current
 
@@ -467,7 +480,7 @@ fun ForceUpdateFullScreen(
             // Standalone App Logo sitting cleanly on dark background
             Image(
                 painter = painterResource(id = R.drawable.cineflix_splash_mark),
-                contentDescription = "AnyFilm",
+                contentDescription = "CineFlix",
                 modifier = Modifier.size(100.dp)
             )
 
@@ -569,7 +582,7 @@ fun ForceUpdateFullScreen(
                         try {
                             val intent = android.content.Intent(
                                 android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse("https://anyfilm.pages.dev/")
+                                android.net.Uri.parse("https://cineflixbd.net/")
                             ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
                             updateSiteContext.startActivity(intent)
                         } catch (_: Exception) {}
@@ -607,13 +620,13 @@ fun ForceUpdateFullScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.DownloadDone,
-                        contentDescription = "Offline Downloads",
+                        contentDescription = "Exit",
                         tint = TextSecondary,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Watch Offline Downloads",
+                        text = "Exit",
                         color = TextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
@@ -772,7 +785,7 @@ fun AppUpdateDialog(
                             try {
                                 val intent = android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://anyfilm.pages.dev/")
+                                    android.net.Uri.parse("https://cineflixbd.net/")
                                 ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
                                 updateSiteContext.startActivity(intent)
                             } catch (_: Exception) {}
@@ -999,52 +1012,27 @@ fun MainContent(viewModel: MovieViewModel) {
             )
         }
 
-        // In-App Smart/Force Update Screen
+        // Required updates are handled at the root, including login and onboarding.
         val updateInfo = viewModel.availableUpdateInfo
-        if (updateInfo != null && viewModel.playInfo == null) {
-            if (updateInfo.isForceUpdate) {
-                if (activeTab != "download") {
-                    ForceUpdateFullScreen(
-                        updateInfo = updateInfo,
-                        isDownloading = viewModel.isDownloadingUpdate,
-                        progress = viewModel.updateDownloadProgress,
-                        statusText = viewModel.updateStatusMessage,
-                        onUpdateClick = {
-                            viewModel.downloadAndInstallUpdate(context, updateInfo.downloadUrl)
-                        },
-                        onGoToDownloads = {
-                            activeTab = "download"
-                        }
-                    )
-                }
-            } else {
-                AppUpdateDialog(
-                    updateInfo = updateInfo,
-                    isDownloading = viewModel.isDownloadingUpdate,
-                    progress = viewModel.updateDownloadProgress,
-                    statusText = viewModel.updateStatusMessage,
-                    onUpdateClick = {
-                        viewModel.downloadAndInstallUpdate(context, updateInfo.downloadUrl)
-                    },
-                    onDismiss = {
-                        android.preference.PreferenceManager.getDefaultSharedPreferences(context)
-                            .edit()
-                            .putLong("last_update_dismissed_timestamp", System.currentTimeMillis())
-                            .apply()
-                        viewModel.availableUpdateInfo = null
-                    }
-                )
-            }
+        if (updateInfo != null && !updateInfo.isForceUpdate && viewModel.playInfo == null) {
+            AppUpdateDialog(updateInfo, viewModel.isDownloadingUpdate, viewModel.updateDownloadProgress,
+                viewModel.updateStatusMessage,
+                onUpdateClick = { viewModel.downloadAndInstallUpdate(context, updateInfo.downloadUrl) },
+                onDismiss = { viewModel.availableUpdateInfo = null })
         }
+        val announcementVisible = CineflixAnnouncement(
+            canShow = activeTab == "home" && updateInfo == null && viewModel.playInfo == null &&
+                viewModel.selectedSubject == null && !viewModel.isPlaybackLoading && !viewModel.showSupportDialog
+        )
 
         // Telegram Channel Welcome Popup on App Open (168-hour cooldown)
-        if (showTelegramDialog && viewModel.playInfo == null && updateInfo == null) {
+        if (showTelegramDialog && activeTab == "home" && viewModel.selectedSubject == null && !viewModel.isPlaybackLoading && !viewModel.showSupportDialog && viewModel.playInfo == null && updateInfo == null && !announcementVisible) {
             TelegramJoinDialog(
                 onDismiss = {
                     prefs.edit().putLong("last_telegram_prompt_timestamp", System.currentTimeMillis()).apply()
                     showTelegramDialog = false
                 },
-                telegramUrl = "https://t.me/AnyFilmOfficial"
+                telegramUrl = "https://t.me/CineFlixHG"
             )
         }
     }

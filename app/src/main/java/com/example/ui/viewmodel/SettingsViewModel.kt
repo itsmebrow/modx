@@ -198,122 +198,111 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         mockHost = host
     }
 
+    private val updatePrefs = application.getSharedPreferences("cineflix_required_update", Context.MODE_PRIVATE)
+    private var automaticUpdateChecked = false
+    private var cachedPolicyInitialized = false
+
+    private fun currentVersion(): Long {
+        val app = getApplication<Application>()
+        val info = app.packageManager.getPackageInfo(app.packageName, 0)
+        @Suppress("DEPRECATION")
+        return if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+    }
+
+    private fun parseCineflixUpdate(raw: String): AppUpdateInfo? {
+        val json = JSONObject(raw)
+        fun version(key: String): Long {
+            val value = json.get(key) as? Number ?: error("Invalid version")
+            val n = value.toDouble()
+            require(n.isFinite() && n >= 1 && n <= Int.MAX_VALUE && n == n.toLong().toDouble())
+            return n.toLong()
+        }
+        val min = version("minimumVersionCode")
+        val latest = version("latestVersionCode")
+        require(latest >= min)
+        val name = json.getString("versionName").trim()
+        val url = json.getString("downloadUrl")
+        require(name.isNotBlank() && name.length <= 40 && isCineflixReleaseUrl(url))
+        val installed = currentVersion()
+        if (installed >= latest) return null
+        return AppUpdateInfo(name, latest.toInt(), json.optString("notes").take(600), url, installed < min)
+    }
+
+    private fun isCineflixReleaseUrl(value: String): Boolean = runCatching {
+        val uri = java.net.URI(value)
+        val roots = listOf("/itsmebrow/CineFlix-Releases/releases", "/itsmebrow/Cineflix/releases")
+        uri.scheme == "https" && uri.host == "github.com" && uri.rawUserInfo == null &&
+            (uri.port == -1 || uri.port == 443) && uri.normalize() == uri &&
+            roots.any { uri.path == it || uri.path.startsWith("$it/") }
+    }.getOrDefault(false)
+
     fun checkForUpdates(isManualCheck: Boolean = false, onComplete: ((Boolean, String) -> Unit)? = null) {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (isManualCheck) isCheckingUpdate = true
+        if (!cachedPolicyInitialized) {
+            cachedPolicyInitialized = true
+            val cached = runCatching {
+                updatePrefs.getString("policy", null)?.let { parseCineflixUpdate(it) }
+            }.getOrNull()?.takeIf { it.isForceUpdate }
+            availableUpdateInfo = cached
+            if (cached == null) updatePrefs.edit().remove("policy").apply()
+        }
+        if (isCheckingUpdate || (!isManualCheck && automaticUpdateChecked)) return
+        automaticUpdateChecked = true
+        isCheckingUpdate = true
+        viewModelScope.launch {
             try {
-                val endpoints = listOf(
-                    String(Base64.decode("aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L2doL3NvbG8xMjM0NTY4OS9BbnlGaWxtQG1haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim(),
-                    String(Base64.decode("aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL3NvbG8xMjM0NTY4OS9BbnlGaWxtL21haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim()
-                )
-
-                val client = OkHttpClient.Builder()
-                    .connectTimeout(10, TimeUnit.SECONDS)
-                    .readTimeout(10, TimeUnit.SECONDS)
-                    .build()
-
-                var bodyString: String? = null
-                for (targetUrl in endpoints) {
-                    try {
-                        val finalUrl = if (targetUrl.contains("jsdelivr")) "$targetUrl?t=${System.currentTimeMillis()}" else targetUrl
-                        val request = Request.Builder()
-                            .url(finalUrl)
-                            .header("User-Agent", "AnyFilmApp")
-                            .header("Cache-Control", "no-cache")
-                            .build()
-
-                        val response = client.newCall(request).execute()
-                        if (response.isSuccessful) {
-                            bodyString = response.body?.string()
-                            if (!bodyString.isNullOrBlank()) break
-                        }
-                    } catch (_: Exception) {}
-                }
-
-                if (!bodyString.isNullOrBlank()) {
-                    val json = JSONObject(bodyString)
-                    val remoteVersionName = json.optString("versionName", "").trim()
-                    val remoteVersionCode = json.optInt("versionCode", 0)
-                    val forceUpdate = json.optBoolean("forceUpdate", false)
-                    val changelog = json.optString("changelog", "").trim()
-                    val downloadUrl = json.optString("downloadUrl", "").trim()
-
-                    val currentVersionCode = try {
-                        val pInfo = getApplication<Application>().packageManager.getPackageInfo(getApplication<Application>().packageName, 0)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pInfo.longVersionCode.toInt() else pInfo.versionCode
-                    } catch (_: Exception) { 2 }
-
-                    val currentVersionName = try {
-                        getApplication<Application>().packageManager.getPackageInfo(getApplication<Application>().packageName, 0).versionName ?: "2.0"
-                    } catch (_: Exception) { "2.0" }
-
-                    val hasNewerVersion = (remoteVersionCode > currentVersionCode) || isVersionGreater(remoteVersionName, currentVersionName)
-
-                    if (hasNewerVersion && downloadUrl.isNotEmpty()) {
-                        @Suppress("DEPRECATION")
-                        val prefsManager = android.preference.PreferenceManager.getDefaultSharedPreferences(getApplication<Application>())
-                        val lastDismissedMillis = prefsManager.getLong("last_update_dismissed_timestamp", 0L)
-                        val fiveDaysMillis = 5L * 24 * 60 * 60 * 1000
-                        val isCooldownPassed = (System.currentTimeMillis() - lastDismissedMillis) >= fiveDaysMillis
-
-                        if (forceUpdate || isManualCheck || isCooldownPassed) {
-                            withContext(Dispatchers.Main) {
-                                availableUpdateInfo = AppUpdateInfo(
-                                    latestVersionName = remoteVersionName.ifEmpty { "v$remoteVersionCode" },
-                                    latestVersionCode = remoteVersionCode,
-                                    changelog = changelog,
-                                    downloadUrl = downloadUrl,
-                                    isForceUpdate = forceUpdate
-                                )
-                                onComplete?.invoke(true, "New update v$remoteVersionName available!")
-                            }
-                        } else {
-                            withContext(Dispatchers.Main) {
-                                if (isManualCheck) {
-                                    onComplete?.invoke(true, "New update v$remoteVersionName available!")
-                                }
-                            }
-                        }
-                    } else {
-                        withContext(Dispatchers.Main) {
-                            if (isManualCheck) {
-                                onComplete?.invoke(false, "You are using the latest version ($currentVersionName)")
-                            }
-                        }
-                    }
-                } else {
-                    withContext(Dispatchers.Main) {
-                        if (isManualCheck) onComplete?.invoke(false, "Unable to reach update server. Check your internet connection.")
+                val raw = withContext(Dispatchers.IO) {
+                    val http = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS)
+                        .readTimeout(8, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS)
+                        .followRedirects(false).followSslRedirects(false).build()
+                    val request = Request.Builder()
+                        .url("https://cineflix-c8515-default-rtdb.asia-southeast1.firebasedatabase.app/appUpdate.json")
+                        .header("Cache-Control", "no-cache, no-store").build()
+                    http.newCall(request).execute().use { response ->
+                        require(response.isSuccessful)
+                        val source = response.body?.source() ?: error("Empty policy")
+                        require(!source.request(16385L))
+                        source.readUtf8()
                     }
                 }
-            } catch (_: Exception) {
-                withContext(Dispatchers.Main) {
-                    if (isManualCheck) onComplete?.invoke(false, "Unable to reach update server. Check your internet connection.")
-                }
-            } finally {
-                withContext(Dispatchers.Main) {
-                    isCheckingUpdate = false
-                }
-            }
+                val policy = parseCineflixUpdate(raw)
+                availableUpdateInfo = policy
+                if (policy?.isForceUpdate == true) updatePrefs.edit().putString("policy", raw).apply()
+                else updatePrefs.edit().remove("policy").apply()
+                if (isManualCheck) onComplete?.invoke(policy != null, if (policy != null) "New update available" else "You are up to date")
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) {
+                if (isManualCheck) onComplete?.invoke(false, "Unable to check CineFlix update policy. Try again.")
+            } finally { isCheckingUpdate = false }
         }
     }
 
-    private fun isVersionGreater(remote: String, local: String): Boolean {
-        if (remote.isEmpty() || local.isEmpty()) return false
-        val rParts = remote.split(".").mapNotNull { it.filter { char -> char.isDigit() }.toIntOrNull() }
-        val lParts = local.split(".").mapNotNull { it.filter { char -> char.isDigit() }.toIntOrNull() }
-        val maxLen = maxOf(rParts.size, lParts.size)
-        for (i in 0 until maxLen) {
-            val rVal = rParts.getOrElse(i) { 0 }
-            val lVal = lParts.getOrElse(i) { 0 }
-            if (rVal > lVal) return true
-            if (rVal < lVal) return false
+    private fun validateUpdateApk(context: Context, file: File, expected: Int): Boolean = runCatching {
+        val pm = context.packageManager
+        @Suppress("DEPRECATION")
+        val flag = if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else android.content.pm.PackageManager.GET_SIGNATURES
+        val archive = pm.getPackageArchiveInfo(file.absolutePath, flag) ?: return false
+        val installed = pm.getPackageInfo(context.packageName, flag)
+        @Suppress("DEPRECATION")
+        fun certs(info: android.content.pm.PackageInfo): Set<String> {
+            val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
+            return signatures.orEmpty().map { Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP) }.toSet()
         }
-        return false
-    }
+        @Suppress("DEPRECATION")
+        val version = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else archive.versionCode.toLong()
+        val installedCerts = certs(installed)
+        archive.packageName == context.packageName && version == expected.toLong() && version > currentVersion() &&
+            installedCerts.isNotEmpty() && certs(archive) == installedCerts
+    }.getOrDefault(false)
 
     fun downloadAndInstallUpdate(context: Context, downloadUrl: String) {
         if (isDownloadingUpdate) return
+        val policy = availableUpdateInfo ?: return
+        if (policy.downloadUrl != downloadUrl || !isCineflixReleaseUrl(downloadUrl)) return
+        if (!java.net.URI(downloadUrl).path.endsWith(".apk", ignoreCase = true)) {
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (_: Exception) { Toast.makeText(context, "Unable to open releases", Toast.LENGTH_SHORT).show() }
+            return
+        }
         isDownloadingUpdate = true
         updateDownloadProgress = 0
         updateStatusMessage = "Connecting..."
@@ -322,12 +311,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             try {
                 val client = OkHttpClient.Builder()
                     .followRedirects(true)
-                    .followSslRedirects(true)
+                    .followSslRedirects(false)
                     .build()
 
                 val request = Request.Builder()
                     .url(downloadUrl)
-                    .header("User-Agent", "AnyFilmApp")
+                    .header("User-Agent", "CineFlix")
                     .build()
 
                 val response = client.newCall(request).execute()
@@ -341,7 +330,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
                 val body = response.body ?: throw Exception("Empty response body")
                 val contentLength = body.contentLength()
-                val cacheDir = context.externalCacheDir ?: context.cacheDir
+                val cacheDir = context.cacheDir
                 val apkFile = File(cacheDir, "update.apk")
                 if (apkFile.exists()) apkFile.delete()
 
@@ -369,7 +358,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 withContext(Dispatchers.Main) {
                     isDownloadingUpdate = false
                     updateStatusMessage = "Ready to install"
-                    installApk(context, apkFile)
+                    if (availableUpdateInfo?.downloadUrl == policy.downloadUrl && validateUpdateApk(context, apkFile, policy.latestVersionCode)) installApk(context, apkFile)
+                    else { apkFile.delete(); updateStatusMessage = "Invalid update APK"; Toast.makeText(context, "Update package, version or signature does not match", Toast.LENGTH_LONG).show() }
                 }
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) {

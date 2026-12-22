@@ -109,9 +109,7 @@ class RecommendationAndUpdateWorker(
 
         val prefs = PreferencesManager(applicationContext)
 
-        if (prefs.notificationsUpdateEnabled) {
-            checkAndNotifyAppUpdate(prefs)
-        }
+        // App updates are checked on launch or explicit manual request only.
 
         if (prefs.notificationsRecommendationsEnabled) {
             val now = System.currentTimeMillis()
@@ -122,66 +120,6 @@ class RecommendationAndUpdateWorker(
 
         NotificationAlarmReceiver.scheduleNextAlarm(applicationContext)
         Result.success()
-    }
-
-    private fun checkAndNotifyAppUpdate(prefs: PreferencesManager) {
-        try {
-            val endpoints = listOf(
-                String(Base64.decode("aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L2doL3NvbG8xMjM0NTY4OS9BbnlGaWxtQG1haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim(),
-                String(Base64.decode("aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL3NvbG8xMjM0NTY4OS9BbnlGaWxtL21haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim()
-            )
-            val client = OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
-                .build()
-
-            var bodyString: String? = null
-            for (url in endpoints) {
-                try {
-                    val finalUrl = if (url.contains("jsdelivr")) "$url?t=${System.currentTimeMillis()}" else url
-                    val req = Request.Builder()
-                        .url(finalUrl)
-                        .header("User-Agent", "AnyFilmApp")
-                        .header("Cache-Control", "no-cache")
-                        .build()
-                    client.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful) {
-                            bodyString = resp.body?.string()
-                        }
-                    }
-                    if (!bodyString.isNullOrBlank()) break
-                } catch (_: Exception) {}
-            }
-
-            if (bodyString.isNullOrBlank()) return
-            val json = JSONObject(bodyString!!)
-            val remoteVersionName = json.optString("versionName", "").trim()
-            val remoteVersionCode = json.optInt("versionCode", 0)
-            val changelog = json.optString("changelog", "").trim()
-            val downloadUrl = json.optString("downloadUrl", "").trim()
-
-            val pInfo = applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0)
-            val currentVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pInfo.longVersionCode.toInt()
-            } else {
-                @Suppress("DEPRECATION")
-                pInfo.versionCode
-            }
-
-            if (remoteVersionCode > currentVersionCode &&
-                downloadUrl.isNotEmpty() &&
-                remoteVersionCode > prefs.lastNotifiedUpdateVersionCode
-            ) {
-                AppNotificationHelper.showAppUpdateNotification(
-                    context = applicationContext,
-                    versionName = remoteVersionName.ifBlank { remoteVersionCode.toString() },
-                    changelog = changelog
-                )
-                prefs.lastNotifiedUpdateVersionCode = remoteVersionCode
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Background update check failed: ${e.message}")
-        }
     }
 
     private suspend fun checkAndNotifyNewRelease(prefs: PreferencesManager) {
