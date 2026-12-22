@@ -2,8 +2,6 @@ name: Build Original Debug APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
