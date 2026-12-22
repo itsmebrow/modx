@@ -361,11 +361,8 @@ fun PlayerScreen(
             .map { if (it.name.isBlank()) it.copy(name = subject.originalLanguage?.takeIf { name -> name.isNotBlank() } ?: "Original audio") else it }
             .distinctBy { it.resourceId }
     }
-    val availablePlayerStreams = remember(playInfo.streamList, selectedStream, viewModel.isPlaybackLoading) {
-        (playInfo.streamList + listOfNotNull(selectedStream))
-            .filter { it.url.isNotBlank() && it.quality.isNotBlank() && !it.url.contains("dummy.mp4", true) }
-            .distinctBy { it.url to it.quality }
-            .sortedByDescending { com.example.download.DownloadOptionsHelper.qualityRank(it.quality) }
+    val availablePlayerStreams = remember(playInfo.streamList, selectedStream) {
+        cineflixQualityMenu(playInfo.streamList, selectedStream)
     }
 
     // Double-tap Gesture Indicator States
@@ -441,6 +438,11 @@ fun PlayerScreen(
         }
     }
 
+    // Meter observes the main player's actual media transfers.
+    val playbackBandwidth = remember(context) { androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context).build() }
+    val autoQuality = viewModel.defaultStreamQuality.equals("Auto", true)
+    val deviceQualityCap = remember(context) { cineflixAutoDeviceQualityCap(context) }
+
     // Initialize Media3 ExoPlayer
     val exoPlayer = remember {
         val audioAttributes = androidx.media3.common.AudioAttributes.Builder()
@@ -495,6 +497,7 @@ fun PlayerScreen(
             .build()
 
         ExoPlayer.Builder(context)
+            .setBandwidthMeter(playbackBandwidth)
             .setRenderersFactory(renderersFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, false)
@@ -927,7 +930,13 @@ fun PlayerScreen(
             if (langCode != null) {
                 builder.setPreferredAudioLanguage(langCode)
             }
-            if (qualityLabel.equals("Auto", ignoreCase = true) || targetHeight == Int.MAX_VALUE) {
+            if (viewModel.defaultStreamQuality.equals("Auto", true) || qualityLabel.equals("Auto", ignoreCase = true)) {
+                // Let native ABR select supported tracks. Device cap avoids heavy 4K decode in Auto.
+                if (onlyIfTrackUnselected) return
+                builder.setMaxVideoSize(if (deviceQualityCap == 720) 1280 else 1920, deviceQualityCap)
+                builder.setForceHighestSupportedBitrate(false)
+                builder.setForceLowestBitrate(false)
+            } else if (targetHeight == Int.MAX_VALUE) {
                 if (onlyIfTrackUnselected) return
                 builder.clearVideoSizeConstraints()
                 builder.setForceHighestSupportedBitrate(false)
@@ -1054,26 +1063,16 @@ fun PlayerScreen(
         exoPlayer.setPlaybackSpeed(selectedSpeed)
     }
 
-    // Dynamic resolution constraint selector
-    var lastAppliedStreamUrl by remember { mutableStateOf("") }
-    var lastAppliedQuality by remember { mutableStateOf("") }
-    LaunchedEffect(selectedStream) {
-        val q = selectedStream?.quality ?: "Auto"
-        applyVideoQualitySelection(q, onlyIfTrackUnselected = false)
-        try {
-            val currentUrl = selectedStream?.url ?: ""
-            val sameUrlQualitySwitch = currentUrl.isNotEmpty() &&
-                currentUrl == lastAppliedStreamUrl &&
-                q != lastAppliedQuality &&
-                exoPlayer.playbackState != androidx.media3.common.Player.STATE_IDLE
-            lastAppliedStreamUrl = currentUrl
-            lastAppliedQuality = q
-            if (sameUrlQualitySwitch) {
-                val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                exoPlayer.seekTo(pos)
-            }
-        } catch (_: Exception) {}
+    // Apply a manual selection or re-enable native ABR without an unnecessary seek.
+    LaunchedEffect(selectedStream, autoQuality) {
+        applyVideoQualitySelection(selectedStream?.quality ?: "Auto", onlyIfTrackUnselected = false)
     }
+    CineflixAdaptivePlayback(
+        player = exoPlayer, meter = playbackBandwidth, viewModel = viewModel,
+        subjectId = subject.id, episodeId = viewModel.currentEpisode?.episodeId,
+        resourceId = viewModel.selectedResource?.resourceId,
+        deviceCap = deviceQualityCap, enabled = autoQuality && !isCastConnected && !isSeeking && !viewModel.isPlaybackLoading
+    )
 
     // Dynamic subtitle track sync (including embedded HLS text tracks for MX Player)
     LaunchedEffect(viewModel.selectedSubtitle) {
@@ -2053,7 +2052,7 @@ fun PlayerScreen(
                                         label = "Tools",
                                         onClick = { activeSheet = "player_settings" }
                                     )
-                                    val quality = viewModel.selectedStream?.quality?.takeIf { it.isNotBlank() } ?: "Auto"
+                                    val quality = cineflixQualityLabel(viewModel)
                                     FullscreenQuickActionButton(
                                         icon = Icons.Filled.HighQuality,
                                         label = "Quality: $quality",
@@ -2652,7 +2651,7 @@ fun PlayerScreen(
                                     }
 
                                     // 4. Video Quality
-                                    val currentQuality = viewModel.selectedStream?.quality ?: "Auto"
+                                    val currentQuality = cineflixQualityLabel(viewModel)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2733,7 +2732,7 @@ fun PlayerScreen(
                                                     "language" -> viewModel.selectedResource?.resourceId == (item as com.example.data.model.ResourceDetector).resourceId
                                                     "season" -> viewModel.selectedSeason == item
                                                     "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
-                                                    "quality" -> viewModel.selectedStream == item
+                                                    "quality" -> cineflixQualitySelected(viewModel, item as StreamItem)
                                                     "speed" -> {
                                                         val currentSpeed = exoPlayer.playbackParameters.speed
                                                         val itemSpeed = when (item as String) {
@@ -2766,14 +2765,7 @@ fun PlayerScreen(
                                                                 }
                                                             }
                                                             "quality" -> {
-                                                                val prevPos = exoPlayer.currentPosition
-                                                                if (prevPos > 0) {
-                                                                    viewModel.playbackProgressMs = prevPos
-                                                                }
-                                                                val streamItem = item as com.example.data.model.StreamItem
-                                                                viewModel.selectedStream = streamItem
-                                                                viewModel.setDefaultStreamQualityPref(streamItem.quality)
-                                                                android.widget.Toast.makeText(context, "Quality: ${streamItem.quality}", android.widget.Toast.LENGTH_SHORT).show()
+                                                                cineflixChooseQuality(viewModel, exoPlayer, item as StreamItem)
                                                             }
                                                             "speed" -> {
                                                                 val speedVal = when (item as String) {
@@ -4416,7 +4408,7 @@ fun PlayerScreen(
                                 }
 
                                 // 4. Quality Resolution
-                                val currentQuality = viewModel.selectedStream?.quality ?: "Auto"
+                                val currentQuality = cineflixQualityLabel(viewModel)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -4499,7 +4491,7 @@ fun PlayerScreen(
                                             "language" -> viewModel.selectedResource?.resourceId == (item as com.example.data.model.ResourceDetector).resourceId
                                             "season" -> viewModel.selectedSeason == item
                                             "subtitle" -> if (item == "None") viewModel.selectedSubtitle == null else viewModel.selectedSubtitle?.language == item
-                                            "quality" -> viewModel.selectedStream == item
+                                            "quality" -> cineflixQualitySelected(viewModel, item as StreamItem)
                                             "speed" -> {
                                                 val currentSpeed = exoPlayer.playbackParameters.speed
                                                 val itemSpeed = when (item as String) {
@@ -4532,14 +4524,7 @@ fun PlayerScreen(
                                                         }
                                                     }
                                                     "quality" -> {
-                                                        val prevPos = exoPlayer.currentPosition
-                                                        if (prevPos > 0) {
-                                                            viewModel.playbackProgressMs = prevPos
-                                                        }
-                                                        val streamItem = item as com.example.data.model.StreamItem
-                                                        viewModel.selectedStream = streamItem
-                                                        viewModel.setDefaultStreamQualityPref(streamItem.quality)
-                                                        android.widget.Toast.makeText(context, "Quality: ${streamItem.quality}", android.widget.Toast.LENGTH_SHORT).show()
+                                                        cineflixChooseQuality(viewModel, exoPlayer, item as StreamItem)
                                                     }
                                                     "speed" -> {
                                                         val speedVal = when (item as String) {

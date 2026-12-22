@@ -59,11 +59,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.defaultStreamQuality = quality
     }
 
-    private fun usableStreams(streams: List<StreamItem>): List<StreamItem> = streams.filter { stream ->
-        val url = stream.url.trim()
-        (url.startsWith("https://", true) || url.startsWith("http://", true)) &&
-            !url.contains("dummy.mp4", true) && !url.contains("example.invalid", true)
-    }
+    private fun usableStreams(streams: List<StreamItem>): List<StreamItem> =
+        streams.filter { com.example.data.model.validPlaybackStream(it) }
 
     fun selectStreamByPreference(streamList: List<StreamItem>, preference: String): StreamItem? {
         val candidates = usableStreams(streamList)
