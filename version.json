@@ -1,6 +1,6 @@
 {
-  "versionName": "2026.12.22.03",
-  "versionCode": 2026122203,
+  "versionName": "2026.12.22.04",
+  "versionCode": 2026122204,
   "forceUpdate": false,
   "changelog": "Legacy metadata only. CineFlix checks Firebase appUpdate for published releases.",
   "downloadUrl": "https://github.com/itsmebrow/CineFlix-Releases/releases"
