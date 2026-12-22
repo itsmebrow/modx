@@ -60,7 +60,6 @@ import com.example.data.model.StreamItem
 import com.example.data.model.SubtitleItem
 import com.example.ui.theme.*
 import com.example.ui.components.DownloadQualityPickerSheet
-import com.example.ui.components.SupportUnlockDialog
 import com.example.ui.viewmodel.MovieViewModel
 import com.example.ui.viewmodel.ActiveDownload
 import kotlinx.coroutines.isActive
@@ -364,9 +363,8 @@ fun PlayerScreen(
             .distinctBy { it.resourceId }
     }
     val availablePlayerStreams = remember(playInfo.streamList, selectedStream, viewModel.isPlaybackLoading) {
-        if (viewModel.isPlaybackLoading) emptyList()
-        else (playInfo.streamList + listOfNotNull(selectedStream))
-            .filter { it.url.isNotBlank() && it.quality.isNotBlank() }
+        (playInfo.streamList + listOfNotNull(selectedStream))
+            .filter { it.url.isNotBlank() && it.quality.isNotBlank() && !it.url.contains("dummy.mp4", true) }
             .distinctBy { it.url to it.quality }
             .sortedByDescending { com.example.download.DownloadOptionsHelper.qualityRank(it.quality) }
     }

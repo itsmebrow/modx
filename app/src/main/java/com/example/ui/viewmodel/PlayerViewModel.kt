@@ -59,24 +59,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.defaultStreamQuality = quality
     }
 
+    private fun usableStreams(streams: List<StreamItem>): List<StreamItem> = streams.filter { stream ->
+        val url = stream.url.trim()
+        (url.startsWith("https://", true) || url.startsWith("http://", true)) &&
+            !url.contains("dummy.mp4", true) && !url.contains("example.invalid", true)
+    }
+
     fun selectStreamByPreference(streamList: List<StreamItem>, preference: String): StreamItem? {
-        if (streamList.isEmpty()) return null
+        val candidates = usableStreams(streamList)
+        if (candidates.isEmpty()) return null
         if (preference.equals("Auto", ignoreCase = true)) {
-            val autoStream = streamList.find { it.quality.equals("Auto", ignoreCase = true) }
+            val autoStream = candidates.find { it.quality.equals("Auto", ignoreCase = true) }
             if (autoStream != null) return autoStream
-            return selectHighestQualityStream(streamList)
+            return selectHighestQualityStream(candidates)
         }
         if (preference.equals("Highest", ignoreCase = true)) {
-            return selectHighestQualityStream(streamList)
+            return selectHighestQualityStream(candidates)
         }
         val prefDigits = preference.filter { it.isDigit() }.toIntOrNull()
-        val exact = streamList.find {
+        val exact = candidates.find {
             val qDigits = it.quality.filter { c -> c.isDigit() }.toIntOrNull()
             qDigits == prefDigits
         }
         if (exact != null) return exact
         if (prefDigits != null) {
-            val nonAutoStreams = streamList.filter { it.quality.filter { c -> c.isDigit() }.isNotEmpty() }
+            val nonAutoStreams = candidates.filter { it.quality.filter { c -> c.isDigit() }.isNotEmpty() }
             if (nonAutoStreams.isNotEmpty()) {
                 return nonAutoStreams.minByOrNull {
                     val q = it.quality.filter { c -> c.isDigit() }.toIntOrNull() ?: 1080
@@ -84,12 +91,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
-        return streamList.firstOrNull()
+        return candidates.firstOrNull()
     }
 
     fun selectHighestQualityStream(streamList: List<StreamItem>): StreamItem? {
-        if (streamList.isEmpty()) return null
-        return streamList.maxByOrNull { stream ->
+        val candidates = usableStreams(streamList)
+        if (candidates.isEmpty()) return null
+        return candidates.maxByOrNull { stream ->
             val q = stream.quality.lowercase()
             when {
                 q.contains("4k") || q.contains("2160") -> 2160
@@ -99,7 +107,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 q.contains("360") -> 360
                 else -> q.filter { it.isDigit() }.toIntOrNull() ?: 0
             }
-        } ?: streamList.firstOrNull()
+        } ?: candidates.firstOrNull()
     }
 
     fun updatePlaybackProgress(

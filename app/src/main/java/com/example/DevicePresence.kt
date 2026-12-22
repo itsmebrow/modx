@@ -102,7 +102,7 @@ internal object DevicePresence : DefaultLifecycleObserver {
                 connect(existing.uid)
                 return
             }
-            if (existing != null) return
+            if (existing != null) { handler.postDelayed(retry, RETRY); return }
             signingIn = true
             auth.signInAnonymously().addOnCompleteListener { task ->
                 signingIn = false
@@ -153,7 +153,6 @@ internal object DevicePresence : DefaultLifecycleObserver {
                 }
             }
             listener = observer
-            db.goOnline()
             ref.addValueEventListener(observer)
         } catch (_: Exception) {
             disconnect()
@@ -228,7 +227,11 @@ internal object DevicePresence : DefaultLifecycleObserver {
         if (observer != null) connection?.removeEventListener(observer)
         listener = null
         connection = null
+        // Remove only this installation's presence. Never disconnect the shared RTDB
+        // client or purge unrelated pending writes (e.g. announcements).
+        val ownPresence = record
         record = null
+        if (ownPresence != null) runCatching { ownPresence.removeValue() }
         stats = null
         statsReady = false
         statsPending = false
@@ -237,11 +240,6 @@ internal object DevicePresence : DefaultLifecycleObserver {
         armed = false
         pendingWrite = false
         connectionGeneration++
-        database?.let { db ->
-            // Discard any unsent heartbeat; the server's onDisconnect removes the record.
-            db.purgeOutstandingWrites()
-            db.goOffline()
-        }
         database = null
     }
 

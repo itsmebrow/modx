@@ -50,26 +50,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     val playerViewModel = PlayerViewModel(application)
     val homeViewModel = HomeViewModel(application)
 
-    // Settings / Sandbox / Lockout Delegations
-    var isDeveloper: Boolean
-        get() = settingsViewModel.isDeveloper
-        private set(value) { settingsViewModel.isDeveloper = value }
-
-    val isEmulatorDetected: Boolean get() = settingsViewModel.isEmulatorDetected
-    val isLocked: Boolean get() = settingsViewModel.isLocked
-
-    var passwordAttempts: Int
-        get() = settingsViewModel.passwordAttempts
-        set(value) { settingsViewModel.passwordAttempts = value }
-
-    var showPasswordDialog: Boolean
-        get() = settingsViewModel.showPasswordDialog
-        set(value) { settingsViewModel.showPasswordDialog = value }
-
-    var showDocsScreen: Boolean
-        get() = settingsViewModel.showDocsScreen
-        set(value) { settingsViewModel.showDocsScreen = value }
-
     var customMcc: String
         get() = settingsViewModel.customMcc
         set(value) { settingsViewModel.customMcc = value }
@@ -77,10 +57,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     var customCountryIso: String
         get() = settingsViewModel.customCountryIso
         set(value) { settingsViewModel.customCountryIso = value }
-
-    var mockHost: String
-        get() = settingsViewModel.mockHost
-        set(value) { settingsViewModel.mockHost = value }
 
     var defaultStreamQuality: String
         get() = playerViewModel.defaultStreamQuality
@@ -539,12 +515,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
             customCountryIso = "au"
             customMcc = "50501"
         }
-        if (prefs.mockHost.contains("10.0.2.2") || prefs.mockHost.contains("run.app") || prefs.mockHost.contains("ais-dev-") || prefs.mockHost.isEmpty()) {
-            prefs.mockHost = "http://127.0.0.1:3000"
-            mockHost = "http://127.0.0.1:3000"
-        }
         loadActiveCategories()
-        checkLockoutStatus()
         autoDetectAndApplyLocation()
         loadDashboardContent()
         checkUserSession()
@@ -1229,13 +1200,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun checkLockoutStatus() = settingsViewModel.checkLockoutStatus()
-
-    fun submitDeveloperPassword(password: String): Boolean {
-        val ok = settingsViewModel.submitDeveloperPassword(password)
-        if (ok) loadDashboardContent()
-        return ok
-    }
     fun applyCustomSandbox(mcc: String, iso: String, isManual: Boolean = true) {
         if (isManual) {
             prefs.hasUserManuallySetLocation = true
@@ -1381,17 +1345,6 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshAllTabs(forceNetwork: Boolean = true) = homeViewModel.refreshAllTabs(forceNetwork)
-
-    fun resetSandbox() {
-        prefs.clearDeveloperBypass()
-        isDeveloper = false
-        checkLockoutStatus()
-    }
-
-    fun updateMockHost(host: String) {
-        settingsViewModel.updateMockHost(host)
-        loadDashboardContent(forceNetwork = true)
-    }
 
     fun loadDashboardContent(forceNetwork: Boolean = false) = homeViewModel.loadDashboardContent(forceNetwork)
     fun loadCategoryList(categoryId: Int, forceNetwork: Boolean = false) = homeViewModel.loadCategoryList(categoryId, forceNetwork)

@@ -42,14 +42,18 @@ internal fun CineflixAnnouncement(canShow: Boolean): Boolean {
     var revision by remember { mutableIntStateOf(0) }
     var received by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(8000L)
+        received = true // A slow network must not suppress other Home UI indefinitely.
+    }
     DisposableEffect(Unit) {
-        val ref = FirebaseDatabase.getInstance("https://cineflix-c8515-default-rtdb.asia-southeast1.firebasedatabase.app").getReference("appAnnouncement")
+        val ref = runCatching { FirebaseDatabase.getInstance("https://cineflix-c8515-default-rtdb.asia-southeast1.firebasedatabase.app").getReference("appAnnouncement") }.getOrNull()
         val observer = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) { latest = parseNotice(snapshot); received = true }
             override fun onCancelled(error: DatabaseError) { latest = null; received = true }
         }
-        ref.addValueEventListener(observer)
-        onDispose { ref.removeEventListener(observer) }
+        if (ref == null) received = true else ref.addValueEventListener(observer)
+        onDispose { ref?.removeEventListener(observer) }
     }
     val notice = latest
     val show = remember(notice,canShow,revision) {

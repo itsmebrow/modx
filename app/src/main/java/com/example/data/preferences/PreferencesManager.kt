@@ -17,8 +17,6 @@ class PreferencesManager(context: Context) {
         const val KEY_LOCAL_ISO = "custom_local_iso"
         const val KEY_LOCAL_COUNTRY = "custom_local_country"
         const val KEY_COUNTRY_CODE = "custom_country_code"
-        const val KEY_IS_DEVELOPER = "is_developer"
-        const val KEY_MOCK_HOST = "mock_host_key"
         const val KEY_SESSION_ID_COOKIE = "session_id_cookie"
         const val KEY_USER_MANUALLY_SET_LOCATION = "user_manually_set_location"
         const val KEY_ANIFAM_AUTH_TOKEN = "anifam_auth_token"
@@ -157,24 +155,12 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString(KEY_COUNTRY_CODE, "91") ?: "91"
         set(value) = prefs.edit().putString(KEY_COUNTRY_CODE, value).apply()
 
-    var isDeveloper: Boolean
-        get() = prefs.getBoolean(KEY_IS_DEVELOPER, true)
-        set(value) = prefs.edit().putBoolean(KEY_IS_DEVELOPER, value).apply()
-
     var hasUserManuallySetLocation: Boolean
         get() = prefs.getBoolean(KEY_USER_MANUALLY_SET_LOCATION, false)
         set(value) = prefs.edit().putBoolean(KEY_USER_MANUALLY_SET_LOCATION, value).apply()
 
-    var mockHost: String
-        get() {
-            val saved = prefs.getString(KEY_MOCK_HOST, "http://127.0.0.1:3000") ?: "http://127.0.0.1:3000"
-            return if (saved.contains("asia-southeast1.run.app") || saved.contains("ais-dev-") || saved.isEmpty()) {
-                "http://127.0.0.1:3000"
-            } else {
-                saved
-            }
-        }
-        set(value) = prefs.edit().putString(KEY_MOCK_HOST, value).apply()
+    // Fixed internal routing only; no external developer host setting.
+    val mockHost: String get() = "http://127.0.0.1:3000"
 
     var sessionIdCookie: String
         get() = prefs.getString(KEY_SESSION_ID_COOKIE, "") ?: ""
@@ -231,32 +217,5 @@ class PreferencesManager(context: Context) {
         if (current.remove(animeId)) {
             prefs.edit().putStringSet("anifam_deleted_history_anime_ids", current).apply()
         }
-    }
-
-    fun clearDeveloperBypass() {
-        prefs.edit()
-            .remove(KEY_SP_CODE)
-            .remove(KEY_LOCAL_ISO)
-            .remove(KEY_LOCAL_COUNTRY)
-            .remove(KEY_COUNTRY_CODE)
-            .putBoolean(KEY_IS_DEVELOPER, false)
-            .apply()
-    }
-
-    fun applyDeveloperBypass() {
-        val editor = prefs.edit().putBoolean(KEY_IS_DEVELOPER, true)
-        if (!prefs.contains(KEY_SP_CODE)) {
-            editor.putString(KEY_SP_CODE, "40401")
-        }
-        if (!prefs.contains(KEY_LOCAL_ISO)) {
-            editor.putString(KEY_LOCAL_ISO, "in")
-        }
-        if (!prefs.contains(KEY_LOCAL_COUNTRY)) {
-            editor.putString(KEY_LOCAL_COUNTRY, "India")
-        }
-        if (!prefs.contains(KEY_COUNTRY_CODE)) {
-            editor.putString(KEY_COUNTRY_CODE, "91")
-        }
-        editor.apply()
     }
 }

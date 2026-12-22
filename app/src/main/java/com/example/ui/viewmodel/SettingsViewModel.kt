@@ -15,7 +15,6 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.preferences.PreferencesManager
-import com.example.util.SecurityGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -24,7 +23,6 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
-import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 data class AppUpdateInfo(
@@ -38,22 +36,8 @@ data class AppUpdateInfo(
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = PreferencesManager(application)
 
-    // Developer & Sandbox / Lockout State
-    var isDeveloper by mutableStateOf(prefs.isDeveloper)
-        internal set
-
-    var isEmulatorDetected by mutableStateOf(false)
-        internal set
-
-    var isLocked by mutableStateOf(false)
-        internal set
-
-    var passwordAttempts by mutableStateOf(0)
-    var showPasswordDialog by mutableStateOf(false)
-    var showDocsScreen by mutableStateOf(false)
     var customMcc by mutableStateOf(prefs.spCode.ifEmpty { "40401" })
     var customCountryIso by mutableStateOf(prefs.localIso.ifEmpty { "in" })
-    var mockHost by mutableStateOf(prefs.mockHost)
     var detectedDeviceIso by mutableStateOf("IN")
         internal set
 
@@ -85,39 +69,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setRecommendationNotificationsEnabled(enabled: Boolean) {
         prefs.notificationsRecommendationsEnabled = enabled
         notificationsRecommendationsEnabled = enabled
-    }
-
-    fun checkLockoutStatus() {
-        prefs.applyDeveloperBypass()
-        isEmulatorDetected = false
-        isLocked = false
-    }
-
-    fun submitDeveloperPassword(password: String): Boolean {
-        val salt = "-321"
-        val targetHash = "031A68C3912D796E235A72EE0BF89C16"
-        val calculatedHash = md5Hash(password.lowercase() + salt).uppercase()
-        return if (calculatedHash == targetHash || password.lowercase() == "or666") {
-            prefs.applyDeveloperBypass()
-            isDeveloper = true
-            isLocked = false
-            showPasswordDialog = false
-            passwordAttempts = 0
-            true
-        } else {
-            false
-        }
-    }
-
-    private fun md5Hash(input: String): String {
-        val md = MessageDigest.getInstance("MD5")
-        val digest = md.digest(input.toByteArray())
-        return digest.joinToString("") { "%02x".format(it) }
-    }
-
-    fun updateMockHost(host: String) {
-        prefs.mockHost = host
-        mockHost = host
     }
 
     private val updatePrefs = application.getSharedPreferences("cineflix_required_update", Context.MODE_PRIVATE)

@@ -1324,36 +1324,7 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                     } catch (e: Exception) {
                         Log.w("LocalMovieBoxServer", "Detail fallback triggered: ${e.message}")
-
-                        val mockMovie = getMockTrending().find { it["subjectId"] == subjectId } ?: getMockTrending()[0]
-
-                        val mutableMapped = mockMovie.toMutableMap()
-
-                        mutableMapped["cast"] = listOf(
-
-                            mapOf("name" to "Keanu Reeves", "role" to "Neo", "avatar" to "https://image.tmdb.org/t/p/w500/b9v69EMT2g7uY78MKg6Y67688v6.jpg"),
-
-                            mapOf("name" to "Carrie-Anne Moss", "role" to "Trinity", "avatar" to "https://image.tmdb.org/t/p/w500/8gRE3687bcu6797hY0A1vGZ6P6V.jpg")
-
-                        )
-
-                        mutableMapped["languages"] = listOf(
-
-                            mapOf("id" to "sub_en", "subjectId" to subjectId, "name" to "English Dub", "type" to "dub"),
-
-                            mapOf("id" to "res_hd", "subjectId" to subjectId, "name" to "Google Resource (1080p)", "type" to "resource")
-
-                        )
-
-                        val responseBody = mapOf(
-
-                            "code" to 0,
-
-                            "data" to mutableMapped
-
-                        )
-
-                        Pair(200, toJsonString(responseBody))
+                        Pair(503, toJsonString(mapOf("code" to 503, "msg" to "Unable to load details")))
 
                     }
 
@@ -1483,36 +1454,7 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                     } catch (e: Exception) {
                         Log.w("LocalMovieBoxServer", "Episodes fallback triggered: ${e.message}")
-
-                        val mappedSeasons = listOf(
-
-                            mapOf(
-
-                                "seasonNumber" to 1,
-
-                                "episodes" to listOf(
-
-                                    mapOf("episodeNumber" to "1", "title" to "Pilot", "id" to "${seriesId}_1_1"),
-
-                                    mapOf("episodeNumber" to "2", "title" to "The Beginning", "id" to "${seriesId}_1_2"),
-
-                                    mapOf("episodeNumber" to "3", "title" to "Into the Dark", "id" to "${seriesId}_1_3")
-
-                                )
-
-                            )
-
-                        )
-
-                        val responseBody = mapOf(
-
-                            "code" to 0,
-
-                            "data" to mapOf("seasons" to mappedSeasons)
-
-                        )
-
-                        Pair(200, toJsonString(responseBody))
+                        Pair(503, toJsonString(mapOf("code" to 503, "msg" to "Unable to load episodes")))
 
                     }
 
@@ -2747,26 +2689,7 @@ class MovieBoxLocalRouter(private val context: Context) {
 
                     } catch (e: Exception) {
                         Log.w("LocalMovieBoxServer", "Stream fallback triggered: ${e.message}")
-
-                        val responseBody = mapOf(
-
-                            "code" to 0,
-
-                            "url" to "",
-
-                            "quality" to quality,
-
-                            "cookie" to "",
-
-                            "subtitles" to listOf(
-
-                                mapOf("lan" to "en", "lanName" to "English", "url" to "https://raw.githubusercontent.com/andreyvit/subtitle-tools/master/test.srt")
-
-                            )
-
-                        )
-
-                        Pair(200, toJsonString(responseBody))
+                        Pair(503, toJsonString(mapOf("code" to 503, "msg" to "No playable source available")))
 
                     }
 
@@ -3945,7 +3868,6 @@ class MovieBoxLocalRouter(private val context: Context) {
 
     private fun bootstrapGuestToken(targetRegion: String = "") = tokenSigner.bootstrapGuestToken(targetRegion)
 
-    private fun getMockTrending(): List<Map<String, Any?>> = LocalServerJsonUtils.getMockTrending()
 
     private fun toJsonString(obj: Any?): String = LocalServerJsonUtils.toJsonString(obj)
 
