@@ -2975,8 +2975,8 @@ class MovieBoxLocalRouter(private val context: Context) {
                                 formatted = formatTabSections(list)
                             }
 
-                            // Ultimate safety net: if still empty, fall back to top-rec (Discovery) or trending
-                            if (formatted.isEmpty()) {
+                            // Never mix generic recommendations into a language-specific catalog.
+                            if (formatted.isEmpty() && !com.example.data.model.isAudioLanguageCategory(categoryId)) {
                                 Log.w("LocalMovieBoxServer", "Feed still empty for categoryId $categoryId, using trending fallback")
                                 try {
                                     val topRecRaw = makeOfficialRequest("POST", "/wefeed-mobile-bff/subject-api/top-rec", emptyMap(), "{}")
@@ -3571,6 +3571,9 @@ class MovieBoxLocalRouter(private val context: Context) {
             "horizontalPoster" to optimalBackdrop,
 
             "genres" to genreList,
+            "originalLanguage" to (com.example.data.model.readOriginalAudioLanguage(itemData) ?: com.example.data.model.readOriginalAudioLanguage(item)),
+            "dubs" to (com.example.data.model.readCatalogAudioLabels(itemData) + com.example.data.model.readCatalogAudioLabels(item)).distinct(),
+            "resourceDetectors" to (itemData["resourceDetectors"] ?: item["resourceDetectors"] ?: emptyList<Any>()),
             "productionCountries" to (com.example.data.model.readProductionCountries(itemData) + com.example.data.model.readProductionCountries(item)).distinct(),
 
             "originalPoster" to posterUrl,
