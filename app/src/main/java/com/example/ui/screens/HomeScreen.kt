@@ -141,13 +141,12 @@ fun HomeScreen(
     val specialCache = remember(viewModel.activeProvider) { mutableStateMapOf<Int, CineflixCategoryPage>() }
     val displayCategories = remember(categories, viewModel.isMovieBox) {
         val ordered = if (viewModel.isMovieBox) listOf(
-            0 to "Home", 2 to "Movie", 5 to "Series", 8 to "Anime",
-            -102 to "Drama",
-            18 to "Asian", 19 to "Western TV Series", 13 to "Short TV",
-            -103 to "Animation", 23 to "Kids Movies"
+            0 to "Home", 2 to "Movie", 20 to "Indian", 18 to "Asian",
+            8 to "Anime", 19 to "Western", 5 to "Series",
+            13 to "Short TV", -103 to "Animation", 23 to "Kids Movies"
         ) else emptyList()
         val combined = (ordered + categories).distinctBy { it.first }
-        if (viewModel.isMovieBox) combined.filterNot { it.first in setOf(9, 28, 15, 22) } + (9 to "18+")
+        if (viewModel.isMovieBox) combined.filterNot { it.first in setOf(9, 28, 15, 22, -102) || it.second.trim().equals("Drama", true) } + (9 to "18+")
         else combined
     }
     val selectedTab = specialTab ?: viewModel.selectedCategoryTab
@@ -313,7 +312,7 @@ fun HomeScreen(
                         CineflixFilteredCategory(
                             tab = tab, viewModel = viewModel,
                             cached = specialCache[tab],
-                            onOpenFilter = { genre -> filterSourceTab = tab; filterSheetConfig = Triple(if (tab == -102) 2 else 1, genre, "All") },
+                            onOpenFilter = { genre -> filterSourceTab = tab; filterSheetConfig = Triple(1, genre, "All") },
                             onCache = { specialCache[tab] = it },
                             onChromeHidden = setChromeHidden,
                             contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)
@@ -576,14 +575,15 @@ fun HomeScreen(
                                     clicked.deepLink.contains("categoryType=", ignoreCase = true)
                                 when {
                                     secShape == "CHIP" || iType == "FILTER" -> {
-                                        val label = clicked.name.trim()
+                                        val label = englishCatalogLabel(clicked.name.trim())
                                         var chId = when (viewModel.selectedCategoryTab) {
                                             8 -> 1006
-                                            5 -> 2
+                                            5, 18, 19 -> 2
                                             2 -> 1
+                                            20 -> 0
                                             else -> 1
                                         }
-                                        val knownCountries = setOf("Japan", "United States", "United Kingdom", "France", "China", "Korea", "India")
+                                        val knownCountries = setOf("Japan", "United States", "United Kingdom", "France", "China", "Korea", "India", "Bangladesh", "Thailand", "Turkey")
                                         var country = if (label in knownCountries) label else "All"
                                         var genre = if (label != "All" && label !in knownCountries) label else "All"
                                         when {
@@ -623,6 +623,10 @@ fun HomeScreen(
                                         if (filterSourceTab == 8) chId = 1006
                                         if (filterSourceTab == 5) chId = 2
                                         if (filterSourceTab == 2) chId = 1
+                                        if (filterSourceTab == 20) {
+                                            country = "India"
+                                        }
+                                        if (filterSourceTab == 18 || filterSourceTab == 19) chId = 2
                                         filterSheetConfig = Triple(chId, englishCatalogLabel(genre), englishCatalogLabel(country))
                                     }
                                     secShape == "STAR" || iType == "STAFF" -> selectedStaffItem = clicked
@@ -756,7 +760,7 @@ fun HomeScreen(
                                 if (!selected) {
                                     when (cat.first) {
                                         9 -> confirmAdult = true
-                                        -102, -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
+                                        -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
                                         else -> {
                                             specialTab = null
                                             if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
@@ -962,8 +966,8 @@ private fun CineflixFilteredCategory(
         scope.launch {
             try {
                 val page = state.nextPage
-                val channels = when (tab) { -102 -> listOf(2); -103 -> listOf(1, 2); else -> listOf(1) }
-                val genre = when (tab) { -102 -> "Drama"; -103 -> "Animation"; else -> "All" }
+                val channels = if (tab == -103) listOf(1, 2) else listOf(1)
+                val genre = if (tab == -103) "Animation" else "All"
                 val incoming = channels.flatMap { channel ->
                     viewModel.loadFilterItems(channelId = channel, genre = genre, country = "All", year = "All", page = page)
                 }.filter { it.id.isNotBlank() && it.id != "0" && !it.isNigeriaCatalogTitle() }

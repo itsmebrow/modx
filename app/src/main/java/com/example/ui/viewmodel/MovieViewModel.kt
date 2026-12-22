@@ -2718,7 +2718,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
                 rating = m["rating"]?.toString(),
                 year = m["year"]?.toString(),
                 genres = genresRaw,
-                isTvShow = m["isTvShow"] as? Boolean ?: false,
+                isTvShow = com.example.data.model.readCatalogIsTvShow(m),
                 totalSeasons = (m["totalSeasons"] as? Number)?.toInt() ?: 1,
                 duration = m["duration"]?.toString(),
                 dubs = dubsRaw,

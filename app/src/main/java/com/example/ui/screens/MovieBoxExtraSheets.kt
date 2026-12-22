@@ -391,7 +391,7 @@ fun MovieBoxFilterSheet(
 ) {
     var selectedChannel by remember { mutableIntStateOf(initialChannelId) }
     var selectedGenre by remember { mutableStateOf(initialGenre.ifBlank { "All" }) }
-    var selectedCountry by remember { mutableStateOf(initialCountry.ifBlank { "All" }) }
+    var selectedCountry by remember { mutableStateOf(if (sourceTab == 20) "India" else initialCountry.ifBlank { "All" }) }
     var selectedYear by remember { mutableStateOf("All") }
     var selectedLanguage by remember { mutableStateOf("All") }
     val languages = listOf("All", "Hindi", "English", "Japanese", "Bangla", "Korean", "Chinese")
@@ -439,7 +439,6 @@ fun MovieBoxFilterSheet(
                 val page = currentPage + 1
                 val channels = if (sourceTab == -103) listOf(1, 2) else listOf(selectedChannel)
                 val apiGenre = when {
-                    sourceTab == -102 && selectedGenre == "All" -> "Drama"
                     sourceTab == -103 && selectedGenre == "All" -> "Animation"
                     else -> selectedGenre
                 }
@@ -484,7 +483,7 @@ fun MovieBoxFilterSheet(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                 }
                 Text(
-                    text = when (sourceTab) { 2 -> "Movie"; 5 -> "Series"; 8 -> "Anime"; -102 -> "Drama"; -103 -> "Animation"; else -> "Filter" },
+                    text = when (sourceTab) { 2 -> "Movie"; 5 -> "Series"; 8 -> "Anime"; 20 -> "Indian"; 18 -> "Asian"; 19 -> "Western"; -103 -> "Animation"; else -> "Filter" },
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -538,7 +537,7 @@ fun MovieBoxFilterSheet(
                         onClick = { activeDropdown = "genre" }
                     )
                 }
-                FilterDropdownChip(
+                if (sourceTab != 20) FilterDropdownChip(
                     label = if (selectedCountry == "All") "Country" else selectedCountry,
                     active = selectedCountry != "All",
                     onClick = { activeDropdown = "country" }

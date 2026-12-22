@@ -54,6 +54,17 @@ data class MovieSubject(
     val productionCountries: List<String> = emptyList()
 )
 
+// Filter results carry subjectType rather than the app's isTvShow flag.
+internal fun readCatalogIsTvShow(item: Map<*, *>): Boolean {
+    val type = (item["subjectType"] ?: item["subject_type"] ?: item["type"])
+        ?.toString()?.trim()?.lowercase(java.util.Locale.ROOT)
+    return when {
+        type?.toDoubleOrNull() == 2.0 || type in setOf("tv", "series", "tv series", "tv_show", "tvshow", "drama") -> true
+        type?.toDoubleOrNull() == 1.0 || type in setOf("movie", "film") -> false
+        else -> item["isTvShow"] == true
+    }
+}
+
 // Original language is kept separately from available dubs. Do not infer it from the country.
 internal fun readOriginalAudioLanguage(map: Map<*, *>): String? {
     for (key in listOf("originalLanguage", "original_language", "originalAudioLanguage", "original_audio_language", "originalLang", "originalLangCode")) {
