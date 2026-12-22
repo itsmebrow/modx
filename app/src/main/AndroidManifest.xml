@@ -35,6 +35,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication"
         android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/cineflix_network_security"
         android:largeHeap="false"
         android:requestLegacyExternalStorage="true">
         <activity

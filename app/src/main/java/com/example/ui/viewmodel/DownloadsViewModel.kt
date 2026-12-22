@@ -542,16 +542,16 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun selectHighestQualityStream(streamList: List<StreamItem>): StreamItem? {
-        if (streamList.isEmpty()) return null
-        return streamList.maxByOrNull { stream ->
-            streamQualityRank(stream.quality)
-        } ?: streamList.firstOrNull()
+        val valid = streamList.filter { isUsableStreamUrl(it.url) }
+        return valid.maxByOrNull { stream -> streamQualityRank(stream.quality) }
     }
 
     private fun isUsableStreamUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
         val lower = url.lowercase()
-        return !lower.contains("b164fbfb4347792950bdfbfb563d39d9") &&
+        return (lower.startsWith("https://") || lower.startsWith("http://")) &&
+            !lower.contains("dummy.mp4") && !lower.contains("example.invalid") &&
+            !lower.contains("b164fbfb4347792950bdfbfb563d39d9") &&
             !lower.contains("macdn.aoneroom.com") &&
             !lower.contains("please_update") &&
             !lower.contains("update_app")

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Retain compatibility for existing HTTP live channels/casting until device tests. -->
+    <base-config cleartextTrafficPermitted="true" />
+    <!-- Account, update and admin hosts must always use TLS. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">cineflixbd.net</domain>
+        <domain includeSubdomains="true">firebaseio.com</domain>
+        <domain includeSubdomains="true">firebasedatabase.app</domain>
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">cineflix-auth-test.shafiul1215.workers.dev</domain>
+    </domain-config>
+</network-security-config>

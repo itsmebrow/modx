@@ -76,14 +76,19 @@ object DownloadOptionsHelper {
         quality: String,
         fallback: QualityFallback = QualityFallback.EXACT
     ): StreamItem? {
-        val available = streams.filter { it.url.isNotBlank() }
+        val available = streams.filter {
+            val url = it.url.trim().lowercase(Locale.ROOT)
+            (url.startsWith("https://") || url.startsWith("http://")) &&
+                !url.contains("dummy.mp4") && !url.contains("example.invalid") &&
+                !url.contains("please_update") && !url.contains("update_app")
+        }
         available.firstOrNull { it.quality.equals(quality, ignoreCase = true) }?.let { return it }
         val ranked = available.mapNotNull { stream ->
             val rank = qualityRank(stream.quality)
             if (rank > 1) rank to stream else null
         }
         return when (fallback) {
-            QualityFallback.EXACT -> available.firstOrNull()
+            QualityFallback.EXACT -> null
             QualityFallback.HIGHEST -> ranked.maxByOrNull { it.first }?.second ?: available.firstOrNull()
             QualityFallback.LOWER -> {
                 val wanted = qualityRank(quality).takeIf { it > 1 }

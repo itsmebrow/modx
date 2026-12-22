@@ -28,6 +28,17 @@ class DownloadOptionsHelperTest {
     }
 
     @Test
+    fun `missing exact quality and invalid sources are not selected`() {
+        val streams = listOf(
+            StreamItem("1080p", "https://example.com/dummy.mp4"),
+            StreamItem("720p", ""),
+            StreamItem("480p", "https://example.com/480.mp4")
+        )
+        assertEquals(null, DownloadOptionsHelper.selectStream(streams, "1080p", QualityFallback.EXACT))
+        assertEquals("480p", DownloadOptionsHelper.selectStream(streams, "1080p", QualityFallback.HIGHEST)?.quality)
+    }
+
+    @Test
     fun `matchesSubtitleLanguage is case-insensitive and trimmed`() {
         assertTrue(DownloadOptionsHelper.matchesSubtitleLanguage(" english ", setOf("English", "Hindi")))
         assertFalse(DownloadOptionsHelper.matchesSubtitleLanguage("Spanish", setOf("English", "Hindi")))

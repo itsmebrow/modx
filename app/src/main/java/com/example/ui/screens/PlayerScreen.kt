@@ -79,7 +79,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import android.widget.Toast
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -2812,6 +2811,7 @@ fun PlayerScreen(
                                                 }
                                                 
                                                 Button(
+                                            enabled = !viewModel.isPlaybackLoading || activeSheet !in listOf("quality", "language", "episodes", "season"),
                                                     onClick = {
                                                         when (activeSheet) {
                                                             "language" -> viewModel.selectLanguageResource(item as com.example.data.model.ResourceDetector)
@@ -4577,6 +4577,7 @@ fun PlayerScreen(
                                         }
                                         
                                         Button(
+                                            enabled = !viewModel.isPlaybackLoading || activeSheet !in listOf("quality", "language", "episodes", "season"),
                                             onClick = {
                                                 when (activeSheet) {
                                                     "language" -> viewModel.selectLanguageResource(item as com.example.data.model.ResourceDetector)

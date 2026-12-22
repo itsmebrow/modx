@@ -158,7 +158,7 @@ fun MovieBoxApp(viewModel: MovieViewModel) {
                     route = CineflixEntryAccount.nextRoute(context)
                 })
                 "account" -> CineflixAccountPage(firstRun = true, onClose = { route = "home" })
-                else -> MainContent(viewModel)
+                else -> CineflixMobileSessionGate(onAccessLost = { viewModel.lockAdultCategory() }) { MainContent(viewModel) }
             }
         }
     }

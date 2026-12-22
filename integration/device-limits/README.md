@@ -8,3 +8,6 @@ These are replacement source files for the existing itsmebrow/Cineflix TV/auth p
 
 ## QR and code UI integration
 The rebuild mobile profile now supports Google Play services QR scanning and manual six-digit code entry with matching-reference consent. TV replacement source displays both QR and code, brand/model, expiry countdown, refresh and remote focus. TV code is a pairing code, not email OTP. Old TV APK/project and deployed Worker remain unchanged; overlay TV patch on the old TV project and validate with matching backend before production. Phones without supported Google Play services can use manual code. Neither device build nor end-to-end pairing has been tested.
+
+## Mobile lease gate staged in rebuild
+The mobile client now has an opt-in `-PcineflixDeviceLimits=true` build property (default false), account-bound random installation identity in no-backup storage, foreground claim/renew, blocked-state device list/revoke and sign-out release. Do not enable for public builds until backend routes and TV enforcement are deployed to an isolated staging DB and tested. This is an account lease gate, not hardware identity or a guest playback limit. Offline release may leave a lease until expiry. No new APK or backend deployment has been performed.

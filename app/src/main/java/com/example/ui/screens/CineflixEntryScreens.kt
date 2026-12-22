@@ -98,13 +98,19 @@ internal object CineflixEntryAccount {
 @Composable
 internal fun rememberCineflixUser(): FirebaseUser? {
     val auth = remember { CineflixEntryAccount.authOrNull() }
-    var user by remember(auth) { mutableStateOf(auth?.currentUser) }
+    var user by remember(auth) { mutableStateOf(auth?.currentUser?.takeIf { CineflixEntryAccount.isVerified(it) }) }
     DisposableEffect(auth) {
-        val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+        // Auth changes and refreshed email verification can mutate the same FirebaseUser object.
+        val listener = FirebaseAuth.AuthStateListener { user = it.currentUser?.takeIf { u -> CineflixEntryAccount.isVerified(u) } }
+        val tokens = FirebaseAuth.IdTokenListener { user = it.currentUser?.takeIf { u -> CineflixEntryAccount.isVerified(u) } }
         auth?.addAuthStateListener(listener)
-        onDispose { auth?.removeAuthStateListener(listener) }
+        auth?.addIdTokenListener(tokens)
+        onDispose {
+            auth?.removeAuthStateListener(listener)
+            auth?.removeIdTokenListener(tokens)
+        }
     }
-    return user?.takeIf { CineflixEntryAccount.isVerified(it) }
+    return user
 }
 
 @Composable
@@ -176,8 +182,11 @@ private suspend fun cineflixEmailOtp(path: String, token: String, payload: JSONO
             .header("Authorization", "Bearer " + token)
             .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
         cineflixOtpHttp.newCall(request).execute().use { response ->
-            val ok = response.isSuccessful && JSONObject(response.body?.string().orEmpty())
-                .optBoolean(if (path == "request") "sent" else "verified", false)
+            val ok = response.isSuccessful && runCatching {
+                val source = response.body?.source() ?: error("Empty OTP response")
+                if (source.request(8193L)) error("OTP response too large")
+                JSONObject(source.readUtf8()).optBoolean(if (path == "request") "sent" else "verified", false)
+            }.getOrDefault(false)
             response.code to ok
         }
     }
@@ -329,14 +338,17 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
             Text(account.displayName ?: account.email.orEmpty(), color = Color.White, fontSize = 17.sp)
             Text(account.email.orEmpty(), color = Color(0xFFAAAAAA), fontSize = 13.sp)
             Spacer(Modifier.height(28.dp))
-            OutlinedButton(onClick = {
-                auth?.signOut()
+            OutlinedButton(enabled = !busy, onClick = {
+                busy = true
                 scope.launch {
-                    try { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
-                    catch (e: CancellationException) { throw e }
+                    try {
+                        CineflixMobileLease.signOut(context, account.uid)
+                        CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+                    } catch (e: CancellationException) { throw e }
                     catch (_: Exception) {}
+                    finally { busy = false }
+                    message = "Signed out"
                 }
-                message = "Signed out"
             }, modifier = Modifier.fillMaxWidth()) { Text("Sign out", color = Color.White) }
         } else {
             Text("Your entertainment, your account.", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center, fontSize = 15.sp)
