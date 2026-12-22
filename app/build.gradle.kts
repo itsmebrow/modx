@@ -15,11 +15,11 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.anyfilm.app"
+    applicationId = "com.simple.cineflix"
     minSdk = 24
     targetSdk = 36
-    versionCode = 15
-    versionName = "4.10"
+    versionCode = 2026122201
+    versionName = "2026.12.22.01"
   }
 
   val keystorePropertiesFile = rootProject.file("key.properties")
@@ -106,6 +106,10 @@ dependencies {
   implementation(libs.coil.compose)
   implementation(libs.coil.svg)
   implementation(libs.converter.moshi)
+  implementation("com.google.firebase:firebase-auth")
+  implementation("androidx.credentials:credentials:1.3.0")
+  implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+  implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
   implementation(libs.firebase.ai)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.kotlinx.coroutines.android)
