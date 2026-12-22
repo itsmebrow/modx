@@ -148,21 +148,54 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         isFeedLoadingMore = true
         pageJob = viewModelScope.launch {
             try {
-                val fetched = withContext(Dispatchers.IO) {
-                    if (prefs.isAniFam && tab == 0) repository.getAniFamBrowse(page = next)
+                val (fetched, fetchedShelves) = withContext(Dispatchers.IO) {
+                    if (prefs.isAniFam && tab == 0) repository.getAniFamBrowse(page = next) to emptyList<CategorySection>()
                     else {
                         val (list, shelves) = repository.getCategoryFeed(tab, next, 50)
-                        if (list.isNotEmpty()) list
+                        val items = if (list.isNotEmpty()) list
                         else shelves
                             .filter { it.cardShape.uppercase() !in setOf("CHIP", "STAR", "SQUARE", "WIDE", "TALL_CARD") && !it.type.contains("BANNER", true) }
                             .flatMap { it.items }
+                        items to shelves
                     }
                 }
                 if (generation != feedGeneration || provider != currentProviderKey || tab != selectedCategoryTab) return@launch
+                var addedNativeShelfContent = false
+                if (tab == 8 && provider.startsWith("moviebox_")) {
+                    // Preserve the provider's actual Anime shelf names and order on every page.
+                    // Do not invent thematic rows from a generic or empty response.
+                    val originalShelves = _categorySections.value
+                    val mergedShelves = originalShelves.toMutableList()
+                    fun shelfKey(section: CategorySection) = listOf(
+                        section.title.trim().lowercase(java.util.Locale.ROOT),
+                        section.type, section.deepLink, section.rankingListId, section.cardShape
+                    )
+                    for (shelf in fetchedShelves) {
+                        if (shelf.title.isBlank() || shelf.items.isEmpty()) continue
+                        val index = mergedShelves.indexOfFirst { shelfKey(it) == shelfKey(shelf) }
+                        if (index < 0) {
+                            mergedShelves.add(shelf)
+                            addedNativeShelfContent = true
+                        } else {
+                            val prior = mergedShelves[index]
+                            val knownItems = prior.items.map { it.id }.toHashSet()
+                            val newItems = shelf.items.filter { it.id.isNotBlank() && knownItems.add(it.id) }
+                            if (newItems.isNotEmpty()) {
+                                mergedShelves[index] = prior.copy(items = prior.items + newItems)
+                                addedNativeShelfContent = true
+                            }
+                        }
+                    }
+                    if (addedNativeShelfContent) {
+                        val updated = mergedShelves.toList()
+                        _categorySections.value = updated
+                        categorySectionsCache[key] = updated
+                    }
+                }
                 val known = (existing + _categorySections.value.flatMap { it.items }).map { it.id }.toHashSet()
                 val added = fetched.filter { it.id.isNotBlank() && it.id != "0" && it.itemType.uppercase() !in setOf("FILTER", "STAFF", "COLLECTION") }.distinctBy { it.id }.filter { it.id !in known }
                 val merged = existing + added
-                canFeedLoadMore = added.isNotEmpty()
+                canFeedLoadMore = added.isNotEmpty() || addedNativeShelfContent
                 feedPages[key] = FeedPages(merged, next, canFeedLoadMore)
                 _categoryMovies.value = merged
             } catch (e: CancellationException) {
