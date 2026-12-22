@@ -708,7 +708,7 @@ fun HomeScreen(
                     }
                 }
             }
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = displayCategories.size > 1 && !chromeHidden,
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().zIndex(1f),
                 enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { -it }) + fadeIn(tween(160)),
