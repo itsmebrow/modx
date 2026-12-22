@@ -210,27 +210,24 @@ fun MovieBoxApp(viewModel: MovieViewModel) {
         (trending.isNotEmpty() || categoryMovies.isNotEmpty()) && !viewModel.isDashboardLoading
     }
 
-    var showSplash by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var route by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("splash") }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+    Surface(Modifier.fillMaxSize(), color = Color.Black) {
         AnimatedContent(
-            targetState = showSplash,
-            transitionSpec = {
-                fadeIn(animationSpec = tween(400)) with
-                fadeOut(animationSpec = tween(400))
-            },
-            label = "splash_to_main_transition"
-        ) { isSplashVisible ->
-            if (isSplashVisible) {
-                SplashScreen(
-                    isReady = isContentReady,
-                    onFinish = { showSplash = false }
-                )
-            } else {
-                MainContent(viewModel)
+            targetState = route,
+            transitionSpec = { fadeIn(tween(300)) with fadeOut(tween(300)) },
+            label = "cineflix_entry_transition"
+        ) { page ->
+            when (page) {
+                "splash" -> SplashScreen(isReady = isContentReady, onFinish = {
+                    route = CineflixEntryAccount.nextRoute(context)
+                })
+                "onboarding" -> CineflixFirstRun(onDone = {
+                    route = CineflixEntryAccount.nextRoute(context)
+                })
+                "account" -> CineflixAccountPage(firstRun = true, onClose = { route = "home" })
+                else -> MainContent(viewModel)
             }
         }
     }
