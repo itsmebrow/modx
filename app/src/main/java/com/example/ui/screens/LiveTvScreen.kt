@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Context
+import com.example.util.tryEnterPlayerPip
 import androidx.annotation.OptIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -432,7 +433,8 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
     }
 
     // Load channels whenever selected country changes
-    LaunchedEffect(selectedCountryCode) {
+    var channelRetry by remember(selectedCountryCode) { mutableStateOf(0) }
+    LaunchedEffect(selectedCountryCode, channelRetry) {
         errorMessage = null
         selectedCategory = "All"
 
@@ -769,7 +771,11 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                 withContext(Dispatchers.IO) {
                     saveChannelsToDisk(context, selectedCountryCode, fetchedChannels)
                 }
+            } else if (channels.isEmpty()) {
+                errorMessage = "No channels available"
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (channels.isEmpty()) {
                 errorMessage = e.localizedMessage ?: "Failed to load channels"
@@ -975,7 +981,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = {
-                                selectedCountryCode = selectedCountryCode // Re-trigger LaunchedEffect
+                                channelRetry++
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
                             shape = RoundedCornerShape(8.dp)
@@ -2372,12 +2378,7 @@ fun UnifiedLiveTvPlayerDialog(
                                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                                     IconButton(
                                         onClick = {
-                                            try {
-                                                val pipParams = android.app.PictureInPictureParams.Builder()
-                                                    .setAspectRatio(android.util.Rational(16, 9))
-                                                    .build()
-                                                activity?.enterPictureInPictureMode(pipParams)
-                                            } catch (_: Exception) {}
+                                            activity?.tryEnterPlayerPip()
                                         },
                                         modifier = Modifier
                                             .size(34.dp)

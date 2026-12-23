@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.tryEnterPlayerPip
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -2378,13 +2379,7 @@ fun PlayerScreen(
                                     IconButton(
                                         onClick = {
                                             val activity = context as? android.app.Activity
-                                            if (activity != null) {
-                                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                                    activity.enterPictureInPictureMode(
-                                                        android.app.PictureInPictureParams.Builder().build()
-                                                    )
-                                                }
-                                            }
+                                            activity?.tryEnterPlayerPip()
                                         },
                                         modifier = Modifier.size(32.dp)
                                     ) {
@@ -4787,23 +4782,31 @@ fun OfflinePlayerScreen(
     viewModel: com.example.ui.viewmodel.MovieViewModel? = null,
     onDismiss: () -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var activeFileToPlay by remember(fileToPlay) { mutableStateOf(fileToPlay) }
-
-    val nextOfflineEpisodeFile = remember(activeFileToPlay) {
-        val parent = activeFileToPlay.parentFile
-        val videoFiles = parent?.listFiles { f ->
-            f.isFile && (f.extension.equals("mp4", ignoreCase = true) || f.extension.equals("mkv", ignoreCase = true))
-        }?.sortedBy { it.name } ?: emptyList()
-        val currentIndex = videoFiles.indexOfFirst { it.absolutePath == activeFileToPlay.absolutePath }
-        if (currentIndex != -1 && currentIndex < videoFiles.size - 1) {
-            videoFiles[currentIndex + 1]
-        } else null
+    var activeFile by remember(fileToPlay) { mutableStateOf(fileToPlay) }
+    // Recreate the PlayerView, gesture handlers, ticker and listeners together.
+    key(activeFile.absolutePath) {
+        OfflineEpisodePlayer(activeFile, viewModel, onDismiss, onNext = { activeFile = it })
     }
+}
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun OfflineEpisodePlayer(
+    activeFileToPlay: java.io.File,
+    viewModel: com.example.ui.viewmodel.MovieViewModel?,
+    onDismiss: () -> Unit,
+    onNext: (java.io.File) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val nextEpisode by produceState<java.io.File?>(null, activeFileToPlay) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.example.download.OfflineMedia.nextEpisode(activeFileToPlay)
+        }
+    }
+    val nextOfflineEpisodeFile = nextEpisode
     val epMatch = Regex("_S(\\d+)E(\\d+)").find(activeFileToPlay.nameWithoutExtension)
     val displayTitle = if (epMatch != null) {
-        val showPrefix = activeFileToPlay.nameWithoutExtension.substringBefore("_S").replace("_", " ")
+        val showPrefix = com.example.download.OfflineMedia.showTitle(activeFileToPlay)
         "$showPrefix - S${epMatch.groupValues[1]} E${epMatch.groupValues[2]}"
     } else {
         activeFileToPlay.nameWithoutExtension.replace("_", " ")
@@ -5078,7 +5081,7 @@ fun OfflinePlayerScreen(
         applyOfflineSubtitleSelection(exoPlayer, selectedOfflineSub)
     }
 
-    DisposableEffect(fileToPlay) {
+    DisposableEffect(exoPlayer) {
         offlineActivity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         offlineActivity?.window?.decorView?.systemUiVisibility = (
             android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -5648,7 +5651,7 @@ fun OfflinePlayerScreen(
                                 .background(Color.Black.copy(alpha = 0.85f))
                                 .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
                                 .clickable {
-                                    activeFileToPlay = nextOfflineEpisodeFile
+                                    onNext(nextOfflineEpisodeFile)
                                 }
                                 .padding(horizontal = 18.dp, vertical = 10.dp)
                         ) {
@@ -5704,7 +5707,7 @@ fun OfflinePlayerScreen(
                                     SeekPreviewPopup(
                                         seekMs = offlineSeekPositionMs,
                                         fraction = offlineSeekFraction,
-                                        previewSource = fileToPlay
+                                        previewSource = activeFileToPlay
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(120.dp))
@@ -5827,11 +5830,7 @@ fun OfflinePlayerScreen(
                                 icon = Icons.Filled.PictureInPictureAlt,
                                 label = "PIP",
                                 onClick = {
-                                    if (offlineActivity != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                        offlineActivity.enterPictureInPictureMode(
-                                            android.app.PictureInPictureParams.Builder().build()
-                                        )
-                                    }
+                                    offlineActivity?.tryEnterPlayerPip()
                                 }
                             )
                         }

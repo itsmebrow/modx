@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import com.example.util.tryEnterPlayerPip
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -145,11 +146,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (viewModel.playInfo != null) {
-            val pipBuilder = android.app.PictureInPictureParams.Builder()
-            val aspectRatio = android.util.Rational(16, 9)
-            pipBuilder.setAspectRatio(aspectRatio)
-            enterPictureInPictureMode(pipBuilder.build())
-        }
+        if (viewModel.playInfo != null && viewModel.isPlaying) tryEnterPlayerPip()
     }
 }
