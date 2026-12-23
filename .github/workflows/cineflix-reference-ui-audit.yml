@@ -1,0 +1,70 @@
+name: CineFlix Reference UI fixture audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [test/cineflix-fixture-run]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK and media tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-36.1" "build-tools;36.0.0"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python3 -m py_compile scripts/ui_audit.py
+      - name: Build isolated debug fixture APK
+        run: |
+          bash ./gradlew :app:assembleDebug -PcineflixUiFixtures=true --no-daemon --stacktrace
+          mkdir -p ui-audit/input ui-audit/report
+          cp app/build/outputs/apk/debug/*.apk ui-audit/input/
+          git rev-parse HEAD > ui-audit/report/source-commit.txt
+          sha256sum ui-audit/input/*.apk > ui-audit/report/apk-sha256.txt
+          bash scripts/prepare_ui_fixture.sh ui-audit/local-media
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test reference UI in Android
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CINEFLIX_UI_FIXTURE: '1'
+          AUDIT_QUERY: Nature
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 3072M
+          disk-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/run_fixture_audit.sh
+      - name: Upload UI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CineFlix-Reference-UI-audit
+          path: ui-audit/report/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Publish report
+        if: always()
+        run: |
+          if [ -f ui-audit/report/summary.md ]; then
+            cat ui-audit/report/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
