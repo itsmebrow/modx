@@ -388,12 +388,21 @@ def audit_offline():
         if not tap_label("CineFlix Player",wait=6):
             event("Offline player","NOT_REACHED","built-in player choice missing")
             return
-        time.sleep(2)
-        first=capture("25_offline_player_start")
+        time.sleep(1)
+        # Fullscreen rotates the emulator and Android displays a one-time education overlay.
+        # Capture first to update coordinate geometry for landscape.
+        root=capture("25_offline_player_start")
+        if has_label(root,"Viewing full screen"):
+            if tap_label("Got it","android:id/ok",wait=5):
+                event("Fullscreen education","DISMISSED","Android system overlay acknowledged")
+            else:
+                event("Fullscreen education","NOT_REACHED","Android overlay button not located")
+        adb("shell","input","tap",width//2,height//2)
+        first=capture("25_offline_player_ready")
         if not has_label(first,"Play/Pause"):
             adb("shell","input","tap",width//2,height//2)
             first=capture("25_offline_controls")
-        time.sleep(4)
+        time.sleep(3)
         second=capture("26_offline_player_later")
         if not has_label(second,"Play/Pause"):
             adb("shell","input","tap",width//2,height//2)
