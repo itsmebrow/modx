@@ -2227,15 +2227,6 @@ fun PlayerScreen(
                                         }
                                     }
                                     
-                                    if (detailContent != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && viewModel.activeW2GRoom == null) {
-                                        IconButton(onClick = {
-                                            (context as? android.app.Activity)?.enterPictureInPictureMode(
-                                                android.app.PictureInPictureParams.Builder().build()
-                                            )
-                                        }) {
-                                            Icon(Icons.Filled.PictureInPicture, contentDescription = "PiP Mode", tint = Color.White)
-                                        }
-                                    }
                                     if (viewModel.activeW2GRoom == null) {
                                         IconButton(onClick = {
                                             activeSheet = "player_settings"
@@ -2382,33 +2373,6 @@ fun PlayerScreen(
                                     )
 
                                     Spacer(modifier = Modifier.width(6.dp))
-
-                                    if (detailContent == null) {
-                                    // PIP Button
-                                    IconButton(
-                                        onClick = {
-                                            val activity = context as? android.app.Activity
-                                            if (activity != null) {
-                                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                                    activity.enterPictureInPictureMode(
-                                                        android.app.PictureInPictureParams.Builder().build()
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.PictureInPicture,
-                                            contentDescription = "PiP Mode",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.width(8.dp))
-
-                                    }
 
                                     // Fullscreen Toggle Button
                                     IconButton(
@@ -5452,18 +5416,6 @@ fun OfflinePlayerScreen(
                                 }
                             )
 
-                            // 4. Picture-In-Picture Mode
-                            FullscreenQuickActionButton(
-                                icon = Icons.Filled.PictureInPictureAlt,
-                                label = "PIP",
-                                onClick = {
-                                    if (offlineActivity != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                        offlineActivity.enterPictureInPictureMode(
-                                            android.app.PictureInPictureParams.Builder().build()
-                                        )
-                                    }
-                                }
-                            )
                         }
                     }
                 }

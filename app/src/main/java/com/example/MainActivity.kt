@@ -105,13 +105,5 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (viewModel.playInfo != null) {
-            val pipBuilder = android.app.PictureInPictureParams.Builder()
-            val aspectRatio = android.util.Rational(16, 9)
-            pipBuilder.setAspectRatio(aspectRatio)
-            enterPictureInPictureMode(pipBuilder.build())
-        }
-    }
+
 }
