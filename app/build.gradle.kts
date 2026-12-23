@@ -60,6 +60,7 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      buildConfigField("boolean", "CINEFLIX_UI_FIXTURES", (providers.gradleProperty("cineflixUiFixtures").orNull == "true").toString())
     }
   }
   lint {

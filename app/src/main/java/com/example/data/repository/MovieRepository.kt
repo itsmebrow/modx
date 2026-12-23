@@ -183,6 +183,7 @@ class MovieRepository(
         }.filter { it.items.isNotEmpty() }
 
     fun getCachedCategorySections(categoryId: Int): List<CategorySection> {
+        if (UiAuditCatalog.enabled) return UiAuditCatalog.sections(categoryId, 1)
         val key = "${providerCacheKey}_$categoryId"
         val mem = memorySectionsCache[key]?.let { languageSections(categoryId, it) }
         if (!mem.isNullOrEmpty() && (!isCastle || mem.size > 1 || categoryId == 0)) return mem
@@ -195,6 +196,7 @@ class MovieRepository(
     }
 
     fun getCachedCategoryList(categoryId: Int): List<MovieSubject> {
+        if (UiAuditCatalog.enabled) return UiAuditCatalog.movies(categoryId, 1)
         val key = "${providerCacheKey}_$categoryId"
         val mem = memoryCategoryCache[key]?.let { languageMovies(categoryId, it) }
         if (!mem.isNullOrEmpty()) return mem
@@ -207,6 +209,7 @@ class MovieRepository(
     }
 
     fun getCachedTrending(): List<MovieSubject> {
+        if (UiAuditCatalog.enabled) return UiAuditCatalog.movies(0, 1)
         val key = providerCacheKey
         val mem = memoryTrendingCache[key]
         if (!mem.isNullOrEmpty()) return mem
@@ -274,6 +277,7 @@ class MovieRepository(
     }
 
     suspend fun getTrending(page: Int = 1, pageSize: Int = 20): List<MovieSubject> = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.movies(0, page).take(pageSize)
         val providerKey = providerCacheKey
         val cached = if (page == 1) getCachedTrending() else emptyList()
         if (isMxPlayer) {
@@ -422,6 +426,7 @@ class MovieRepository(
     }
 
     suspend fun getDetailRec(subjectId: String): List<MovieSubject> = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.movies(0, 1).filterNot { it.id == subjectId }.take(12)
         if (isMxPlayer || isMxPlayerSubject(subjectId)) {
             try {
                 MxPlayerNetworkClient.getRecommendations(subjectId)
@@ -461,6 +466,7 @@ class MovieRepository(
 
     // One provider response supplies both the grid and shelves.
     suspend fun getCategoryFeed(categoryId: Int, page: Int = 1, pageSize: Int = 50): Pair<List<MovieSubject>, List<CategorySection>> = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.movies(categoryId, page).take(pageSize) to UiAuditCatalog.sections(categoryId, page)
         val key = "${providerCacheKey}_$categoryId"
         val cached = if (page == 1) getCachedCategoryList(categoryId) to getCachedCategorySections(categoryId)
             else emptyList<MovieSubject>() to emptyList<CategorySection>()
@@ -488,6 +494,7 @@ class MovieRepository(
     }
 
     suspend fun getCategorySections(categoryId: Int, page: Int = 1, pageSize: Int = 50): List<CategorySection> = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.sections(categoryId, page)
         val providerKey = providerCacheKey
         val cacheKey = "${providerKey}_$categoryId"
         val cached = if (page == 1) getCachedCategorySections(categoryId) else if (isAudioLanguageCategory(categoryId)) emptyList() else (memorySectionsCache[cacheKey] ?: emptyList())
@@ -582,6 +589,7 @@ class MovieRepository(
     }
 
     suspend fun getCategoryList(categoryId: Int, page: Int = 1, pageSize: Int = 50): List<MovieSubject> = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.movies(categoryId, page).take(pageSize)
         val providerKey = providerCacheKey
         val cacheKey = "${providerKey}_$categoryId"
         val cached = if (page == 1) getCachedCategoryList(categoryId) else if (isAudioLanguageCategory(categoryId)) emptyList() else (memoryCategoryCache[cacheKey] ?: emptyList())
@@ -647,10 +655,12 @@ class MovieRepository(
     }
 
     fun getCachedDetail(subjectId: String): MovieSubject? {
+        if (UiAuditCatalog.enabled) return UiAuditCatalog.detail(subjectId)
         return detailCache[subjectId]
     }
 
     fun getCachedEpisodes(subjectId: String, season: Int): List<Episode> {
+        if (UiAuditCatalog.enabled) return UiAuditCatalog.episodes(subjectId, season)
         val detail = detailCache[subjectId] ?: return emptyList()
         val seasonInfo = detail.seasonList.find { it.season == season } ?: return emptyList()
         return seasonInfo.episodeList.map { epInfo ->
@@ -685,6 +695,7 @@ class MovieRepository(
     }
 
     suspend fun getDetail(subjectId: String): MovieSubject? = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.detail(subjectId)
         val cached = detailCache[subjectId]
         if (cached != null) return@withContext cached
 
@@ -800,6 +811,7 @@ class MovieRepository(
     }
 
     suspend fun getEpisodes(subjectId: String, season: Int): List<Episode> = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.episodes(subjectId, season)
         if (isPikaShowSubject(subjectId)) {
             com.example.data.network.PikaShowNetworkClient.getEpisodes(subjectId, season)
         } else if (isMxPlayerSubject(subjectId)) {
@@ -855,6 +867,7 @@ class MovieRepository(
         quality: String = "1080p",
         resourceId: String? = null
     ): PlayInfo = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.playInfo(subjectId)
         if (isPikaShowSubject(subjectId)) {
             com.example.data.network.PikaShowNetworkClient.getPlayInfo(subjectId, season, episode, resourceId)
         } else if (isMxPlayerSubject(subjectId)) {
@@ -1035,6 +1048,7 @@ class MovieRepository(
     }
 
     suspend fun search(query: String, page: Int = 1): List<MovieSubject> = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.search(query, page)
         val cleanQuery = query.trim()
         if (cleanQuery.isBlank()) return@withContext emptyList()
         if (isMxPlayer) {
@@ -1089,6 +1103,7 @@ class MovieRepository(
     }
 
     suspend fun getSearchSuggestions(query: String? = null): List<String> = withContext(Dispatchers.IO) {
+        if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.search(query.orEmpty(), 1).map { it.name }.take(10)
         val cleanQuery = query?.trim()
         if (!cleanQuery.isNullOrEmpty()) {
             val tmdbSuggestions = try {

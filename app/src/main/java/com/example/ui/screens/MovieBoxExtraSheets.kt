@@ -62,26 +62,28 @@ fun MovieBoxSectionRow(
     onItemClick: (MovieSubject) -> Unit
 ) {
     val context = LocalContext.current
-    val shape = section.cardShape.uppercase()
+    val shape = if (section.cardShape.equals("PORTRAIT", true) &&
+        (section.type.equals("TRENDING", true) || section.title.contains("Trending", true))) "RANKED"
+        else section.cardShape.uppercase()
     val showHeader = (index > 0 || shape == "CHIP" || shape == "STAR" || shape == "SQUARE" || shape == "WIDE" || shape == "TALL_CARD") && section.title.isNotBlank()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = if (index == 0) 6.dp else 18.dp)
+            .padding(top = if (index == 0) 4.dp else 10.dp)
     ) {
         if (showHeader) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = englishUiText(section.title, "Category"),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -115,8 +117,8 @@ fun MovieBoxSectionRow(
 
         val uniqueItems = section.items.distinctBy { it.id }
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (shape == "CHIP") 10.dp else 12.dp)
+            contentPadding = PaddingValues(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (shape == "CHIP") 8.dp else 8.dp)
         ) {
             when (shape) {
                 "CHIP" -> {
@@ -325,17 +327,25 @@ fun MovieBoxSectionRow(
 
                 "RANKED" -> {
                     itemsIndexed(uniqueItems, key = { _, it -> it.id }) { rankIdx, movie ->
-                        Box(modifier = Modifier.width(115.dp)) {
-                            MovieGridItem(movie) { onItemClick(movie) }
-                            Text(
-                                text = "${rankIdx + 1}",
-                                color = Color.White.copy(alpha = 0.92f),
-                                fontSize = 36.sp,
-                                fontWeight = FontWeight.Black,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(end = 6.dp, bottom = 28.dp)
-                            )
+                        Box(modifier = Modifier.width(110.dp)) {
+                            MovieGridItem(movie, modifier = Modifier.fillMaxWidth()) { onItemClick(movie) }
+                            Box(Modifier.fillMaxWidth().height(165.dp)) {
+                                Text(
+                                    text = "${rankIdx + 1}",
+                                    color = Color.White,
+                                    fontSize = 52.sp,
+                                    fontWeight = FontWeight.Black,
+                                    style = androidx.compose.ui.text.TextStyle(
+                                        shadow = androidx.compose.ui.graphics.Shadow(
+                                            color = Color.Black.copy(alpha = 0.9f),
+                                            offset = androidx.compose.ui.geometry.Offset(1f, 2f),
+                                            blurRadius = 9f
+                                        )
+                                    ),
+                                    modifier = Modifier.align(Alignment.BottomStart)
+                                        .padding(start = 4.dp, bottom = 1.dp)
+                                )
+                            }
                         }
                     }
                 }
