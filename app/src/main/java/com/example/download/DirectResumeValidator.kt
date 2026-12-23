@@ -27,7 +27,7 @@ object DirectResumeValidator {
 
     sealed class Verdict {
         /** Safe to append the 206 body at the expected offset. */
-        data class Continue(val rangeStart: Long, val rangeEnd: Long) : Verdict()
+        data class Continue(val rangeStart: Long, val rangeEnd: Long, val total: Long?) : Verdict()
 
         /** Resume evidence invalid → caller must delete the part file and restart from zero. */
         data class Restart(val reason: String) : Verdict()
@@ -65,10 +65,14 @@ object DirectResumeValidator {
         if (end < start) {
             return Verdict.Restart("Content-Range end $end < start $start")
         }
+        val total = match?.groupValues?.get(3)?.toLong()
+        if (end == Long.MAX_VALUE || (total != null && end >= total)) {
+            return Verdict.Restart("Range exceeds resource size")
+        }
         val current = validatorToken(etag, lastModified)
         if (storedValidator.isNotBlank() && current.isNotBlank() && current != storedValidator) {
             return Verdict.Restart("Resource changed on server (ETag/Last-Modified mismatch)")
         }
-        return Verdict.Continue(start, end)
+        return Verdict.Continue(start, end, total)
     }
 }

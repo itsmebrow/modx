@@ -49,6 +49,21 @@ object HlsPlaylistParser {
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
 
+    /** The offline engine can concatenate complete, self-contained VOD segments only. */
+    fun offlineSegments(content: String): List<String> {
+        val lines = content.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
+        val segments = parseSegments(content)
+        if (lines.firstOrNull() != "#EXTM3U" || "#EXT-X-ENDLIST" !in lines ||
+            segments.isEmpty() || lines.count { it.startsWith("#EXTINF:") } != segments.size
+        ) throw java.io.IOException("Incomplete or live playlist cannot be saved offline")
+        if (lines.any {
+                it.startsWith("#EXT-X-MAP:") || it.startsWith("#EXT-X-BYTERANGE:") ||
+                    it == "#EXT-X-GAP" || (it.startsWith("#EXT-X-KEY:") && it != "#EXT-X-KEY:METHOD=NONE")
+            }
+        ) throw java.io.IOException("This HLS format is not supported for offline playback")
+        return segments
+    }
+
     /** Total declared duration (seconds) — useful for logging/UI hints; not required. */
     fun totalDurationSeconds(content: String): Double =
         content.lines()

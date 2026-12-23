@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.download.OfflineMedia
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -129,14 +131,14 @@ fun downloadVideo(
         return -1L
     }
     try {
-        val safeTitle = title.replace(Regex("[^a-zA-Z0-9.-]"), "_")
+        val safeTitle = OfflineMedia.component(title)
         val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
 
         val safeShowName = safeShowPrefixOverride?.ifBlank { null }
             ?: Regex("(?i)(.*?)(?:[\\s._-]*S\\d+E\\d+.*|$)").find(title)?.groupValues?.get(1)?.trim()?.ifEmpty { null }
             ?: Regex("(.*?)(_S\\d+E\\d+.*|$)").find(safeTitle)?.groupValues?.get(1)?.replace("_", " ")?.trim()
             ?: safeTitle
-        val safeShowPrefix = safeShowName.replace(Regex("[^a-zA-Z0-9.-]"), "_")
+        val safeShowPrefix = OfflineMedia.component(safeShowName)
 
         val effectiveCookie = cookie.ifBlank {
             if (url.contains("aoneroom.com", ignoreCase = true) || url.contains("moviebox", ignoreCase = true)) {
@@ -699,7 +701,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
     }
     val downloadedFiles = remember(scannedFiles, activeDownloads) {
         // Partial files can already have an mp4 name; do not present them as playable completed videos.
-        val activeNames = activeDownloads.map { it.title.replace(Regex("[^a-zA-Z0-9.-]"), "_") }.toSet()
+        val activeNames = activeDownloads.filterNot { viewModel.isInAppDownload(it.id) }.map { OfflineMedia.component(it.title) }.toSet()
         scannedFiles.filterNot { it.nameWithoutExtension in activeNames }
     }
     val isScanLoaded = viewModel.isDownloadScanLoaded
@@ -780,11 +782,11 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                         existing.id > 0L &&
                             !viewModel.isDownloadCancelled(existing.id) &&
                             filteredCurrent.none { it.id == existing.id } &&
-                            !scannedNames.contains(existing.title.replace(Regex("[^a-zA-Z0-9.-]"), "_"))
+                            !scannedNames.contains(OfflineMedia.component(existing.title))
                     }
-                    val combined = (viewModel.inAppDownloads + filteredCurrent + pendingManual).distinctBy { it.id }
+                    val combined = (filteredCurrent + pendingManual).distinctBy { it.id }
                     viewModel.activeDownloads = combined
-                    if (viewModel.downloadedFiles.size != scanned.size || viewModel.downloadedFiles.map { it.name } != scanned.map { it.name }) {
+                    if (viewModel.downloadedFiles != scanned) {
                         viewModel.downloadedFiles = scanned
                     }
                     viewModel.isDownloadScanLoaded = true
@@ -1045,21 +1047,17 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                         item {
                             Text("Completed · ${downloadedFiles.size} videos", color = TextSecondary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
                         }
-                        val groupedFiles = downloadedFiles.groupBy { file ->
-                            val name = file.nameWithoutExtension
-                            val match = Regex("(.*?)(_S\\d+E\\d+.*|$)").find(name)
-                            match?.groupValues?.get(1)?.replace("_", " ")?.trim() ?: name
-                        }
-
-                        items(groupedFiles.keys.toList(), key = { "completed:$it" }) { showName ->
-                            val filesForShow = groupedFiles[showName] ?: emptyList()
-                            val isExpanded = expandedShows.contains(showName)
+                        val groupedFiles = downloadedFiles.groupBy(OfflineMedia::groupKey)
+                        items(groupedFiles.keys.toList(), key = { "completed:$it" }) { groupKey ->
+                            val filesForShow = groupedFiles.getValue(groupKey)
+                            val showName = OfflineMedia.showTitle(filesForShow.first())
+                            val isExpanded = expandedShows.contains(groupKey)
                             val anyFilmDir = remember {
                                 val base = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES)
                                 val primary = java.io.File(base, "AnyFilm")
                                 if (primary.exists()) primary else java.io.File(base, "Genga World")
                             }
-                            val safeShowPrefix = remember(showName) { showName.replace(Regex("[^a-zA-Z0-9.-]"), "_") }
+                            val safeShowPrefix = remember(showName) { OfflineMedia.component(showName) }
 
                             val posterFile = remember(showName, filesForShow) {
                                 val searchDirs = mutableListOf<java.io.File>()
@@ -1220,7 +1218,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                             if (filesForShow.size == 1) {
                                                 playerPickerFile = filesForShow.first()
                                             } else {
-                                                expandedShows = if (isExpanded) expandedShows - showName else expandedShows + showName
+                                                expandedShows = if (isExpanded) expandedShows - groupKey else expandedShows + groupKey
                                             }
                                         }
                                         .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1264,7 +1262,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                     }
                                     IconButton(onClick = {
                                         if (filesForShow.size == 1) playerPickerFile = filesForShow.first()
-                                        else expandedShows = if (isExpanded) expandedShows - showName else expandedShows + showName
+                                        else expandedShows = if (isExpanded) expandedShows - groupKey else expandedShows + groupKey
                                     }, modifier = Modifier.size(38.dp).background(Color.White, CircleShape)) {
                                         Icon(if (filesForShow.size == 1) Icons.Filled.PlayArrow else if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = if (filesForShow.size == 1) "Play" else "Episodes", tint = Color.Black)
                                     }
@@ -1369,7 +1367,8 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                 Spacer(modifier = Modifier.width(10.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     val epMatch = Regex("_S(\\d+)E(\\d+)").find(file.nameWithoutExtension)
-                                                    val epName = if (epMatch != null) "Season ${epMatch.groupValues[1]} Episode ${epMatch.groupValues[2]}" else file.nameWithoutExtension
+                                                    val variant = file.parentFile?.name?.substringAfterLast("--", "")?.takeIf { it.isNotBlank() && it != "default" }
+                                                    val epName = (if (epMatch != null) "Season ${epMatch.groupValues[1]} Episode ${epMatch.groupValues[2]}" else file.nameWithoutExtension) + (variant?.let { " · $it" } ?: "")
                                                     Text(text = epName, color = TextPrimary, fontSize = 13.sp)
                                                     Text(text = formatDownloadSize(file.length()), color = TextSecondary, fontSize = 11.sp)
                                                 }
@@ -1456,7 +1455,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                     )
                     val epMatch = Regex("_S(\\d+)E(\\d+)").find(fileToPlay.nameWithoutExtension)
                     val displayName = if (epMatch != null) {
-                        val showPrefix = fileToPlay.nameWithoutExtension.substringBefore("_S").replace("_", " ")
+                        val showPrefix = OfflineMedia.showTitle(fileToPlay)
                         "$showPrefix • Season ${epMatch.groupValues[1]} Episode ${epMatch.groupValues[2]}"
                     } else {
                         fileToPlay.nameWithoutExtension.replace("_", " ")

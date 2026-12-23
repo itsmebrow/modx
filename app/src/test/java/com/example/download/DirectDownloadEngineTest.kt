@@ -131,8 +131,7 @@ class DirectDownloadEngineTest {
         assertEquals(0x02.toByte(), bytes[10])
         // The engine must send the Range header for the resume.
         assertEquals("bytes=10-", fetcher.lastRangeHeader)
-        // Checkpoint was persisted after the append (the engine only deletes it on the
-        // 416-completed or restart paths); the ViewModel finalizes on rename.
+        // The ViewModel clears the checkpoint after a successful rename.
         val checkpointAfter = DirectCheckpointStore.read(part)
         assertNotNull(checkpointAfter)
         assertEquals(30L, checkpointAfter!!.downloadedBytes)
@@ -237,9 +236,9 @@ class DirectDownloadEngineTest {
     }
 
     @Test
-    fun `416 with non-empty part is treated as already complete`() {
+    fun `416 with matching size and validator confirms completion`() {
         val fetcher = FakeFetcher(
-            url to FakeRoute.once(HttpResponse(416, emptyMap(), ByteArray(0)))
+            url to FakeRoute.once(HttpResponse(416, mapOf("Content-Range" to "bytes */30", "ETag" to "\"x\""), ByteArray(0)))
         )
         val part = partFile()
         part.writeBytes(body(30, 0x06))
@@ -258,8 +257,8 @@ class DirectDownloadEngineTest {
 
         val completed = assertCompleted(result)
         assertEquals(30L, completed.downloadedBytes)
-        // Checkpoint deleted on the 416-completed path.
-        assertNull(DirectCheckpointStore.read(part))
+        // Keep the checkpoint until publication succeeds.
+        assertNotNull(DirectCheckpointStore.read(part))
         assertEquals(1, fetcher.totalRequests)
     }
 
@@ -318,13 +317,16 @@ class DirectDownloadEngineTest {
     }
 
     @Test
-    fun `unknown-total content range with matching start is accepted`() {
+    fun `unknown total waits for verified end of file`() {
         val headers = mutableMapOf<String, String>(
             "Content-Range" to "bytes 10-19/*",
             "ETag" to "\"same\""
         )
         val fetcher = FakeFetcher(
-            url to FakeRoute.once(HttpResponse(206, headers, body(10, 0x08)))
+            url to FakeRoute.script(
+                HttpResponse(206, headers, body(10, 0x08)),
+                HttpResponse(416, mapOf("Content-Range" to "bytes */20", "ETag" to "\"same\""), ByteArray(0))
+            )
         )
         val part = partFile()
         part.writeBytes(body(10, 0x01))
@@ -455,7 +457,10 @@ class DirectDownloadEngineTest {
     @Test
     fun `progress percent derives from content-range total`() {
         val fetcher = FakeFetcher(
-            url to FakeRoute.once(resp206(body(10, 0x0C), rangeStart = 0, rangeEnd = 9, total = 40, etag = "\"p\""))
+            url to FakeRoute.script(
+                resp206(body(10, 0x0C), rangeStart = 0, rangeEnd = 9, total = 40, etag = "\"p\""),
+                resp206(body(30, 0x0D), rangeStart = 10, rangeEnd = 39, total = 40, etag = "\"p\"")
+            )
         )
         val part = partFile()
         val progressCalls = mutableListOf<DirectDownloadEngine.Progress>()
@@ -471,7 +476,9 @@ class DirectDownloadEngineTest {
             onProgress = { progressCalls.add(it) }
         )
 
-        assertEquals(1, progressCalls.size)
+        assertEquals(2, progressCalls.size)
+        assertEquals(100, progressCalls.last().progressPercent)
+        assertEquals(listOf(null, "bytes=10-"), fetcher.rangeRequests)
         assertEquals(10L, progressCalls[0].downloadedBytes)
         assertEquals(40L, progressCalls[0].totalBytes)
         assertEquals(25, progressCalls[0].progressPercent)

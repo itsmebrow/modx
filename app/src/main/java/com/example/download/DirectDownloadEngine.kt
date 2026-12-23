@@ -85,7 +85,7 @@ sealed class DirectResult {
  *  - Transient errors now set Failed + KEEP the part file and a checkpoint sidecar.
  *  - Resume sends Range: bytes=N- and validates the 206 response (Content-Range start,
  *    ETag/Last-Modified match) before appending. 200 or mismatch → restart from zero.
- *  - 416 with a non-empty part file is treated as already complete (existing behavior).
+ *  - 416 needs both matching length and a matching validator.
  *
  * Pure JVM: fetcher is constructor-injected ([HttpFetcher]).
  */
@@ -120,7 +120,7 @@ class DirectDownloadEngine(
         var storedValidator = ""
         val checkpoint = if (resume) DirectCheckpointStore.read(partFile) else null
 
-        if (resume && checkpoint != null && partFile.exists() && partFile.length() > 0L) {
+        if (resume && checkpoint?.url == url && partFile.exists() && partFile.length() > 0L) {
             resumeOffset = partFile.length()
             storedValidator = DirectResumeValidator.validatorToken(
                 checkpoint.etag.takeIf { it.isNotBlank() },
@@ -135,6 +135,8 @@ class DirectDownloadEngine(
         }
 
         var consecutiveFailures = 0
+        var restarted = false
+        var knownTotal: Long? = null
 
         while (true) {
             if (isCancelled()) return DirectResult.Cancelled
@@ -144,13 +146,18 @@ class DirectDownloadEngine(
 
             val attemptStartOffset = resumeOffset
             val reqHeaders = headers.toMutableMap()
-            if (resumeOffset > 0L) reqHeaders["Range"] = "bytes=$resumeOffset-"
+            if (resumeOffset > 0L) {
+                reqHeaders["Range"] = "bytes=$resumeOffset-"
+                if (storedValidator.isNotBlank() && !storedValidator.startsWith("W/")) {
+                    reqHeaders["If-Range"] = storedValidator
+                }
+            }
 
             var restart = false
             var retryableFailure = false
 
             // Stream the response body straight to disk in chunks (never readBytes/into RAM).
-            // `null` means "restart from zero": the response was closed without being written.
+            // A null outcome requests the next range or a single clean restart.
             val outcome: DirectResult? = try {
                 fetcher.stream(url, reqHeaders) { resp ->
                     val respEtag = resp.header("ETag")
@@ -161,10 +168,19 @@ class DirectDownloadEngine(
                     )
 
                     when {
-                        // ---- 416: server says our range start is at/after EOF → treat as complete.
                         resp.code == 416 && resumeOffset > 0L -> {
-                            DirectCheckpointStore.delete(partFile)
-                            DirectResult.Completed(resumeOffset)
+                            val size = respContentRange?.trim()?.let {
+                                Regex("""bytes [*]/([0-9]+)""").matchEntire(it)?.groupValues?.get(1)?.toLongOrNull()
+                            }
+                            if (size == resumeOffset && (knownTotal == null || knownTotal == size) &&
+                                storedValidator.isNotBlank() && !storedValidator.startsWith("W/") &&
+                                headerValidator == storedValidator && partFile.length() == size
+                            ) {
+                                DirectResult.Completed(resumeOffset)
+                            } else {
+                                restart = true
+                                null
+                            }
                         }
 
                         resp.code == 206 -> {
@@ -181,12 +197,17 @@ class DirectDownloadEngine(
                                     null
                                 }
                                 is DirectResumeValidator.Verdict.Continue -> {
+                                    if (knownTotal != null && verdict.total != null && knownTotal != verdict.total) {
+                                        restart = true
+                                        return@stream null
+                                    }
+                                    knownTotal = verdict.total ?: knownTotal
                                     if (headerValidator.isNotBlank()) storedValidator = headerValidator
                                     streamBodyToPart(
                                         resp = resp,
                                         partFile = partFile,
                                         startOffset = resumeOffset,
-                                        isPartial = true,
+                                        range = verdict,
                                         url = url,
                                         storedValidator = storedValidator,
                                         isCancelled = isCancelled,
@@ -194,6 +215,11 @@ class DirectDownloadEngine(
                                         onProgress = onProgress
                                     ).also {
                                         if (it is DirectResult.Failed) retryableFailure = true
+                                        // A server may satisfy an open range in multiple responses.
+                                        if (it == null) {
+                                            resumeOffset = verdict.rangeEnd + 1
+                                            consecutiveFailures = 0
+                                        }
                                     }
                                 }
                             }
@@ -209,7 +235,7 @@ class DirectDownloadEngine(
                                     resp = resp,
                                     partFile = partFile,
                                     startOffset = 0L,
-                                    isPartial = false,
+                                    range = null,
                                     url = url,
                                     storedValidator = storedValidator,
                                     isCancelled = isCancelled,
@@ -259,6 +285,11 @@ class DirectDownloadEngine(
             }
 
             if (restart) {
+                if (restarted || resumeOffset == 0L) {
+                    return DirectResult.Failed("Invalid range response", resumeOffset)
+                }
+                restarted = true
+                knownTotal = null
                 // Server can't resume safely: delete part + checkpoint, restart from zero.
                 DirectCheckpointStore.delete(partFile)
                 if (partFile.exists()) partFile.delete()
@@ -283,28 +314,26 @@ class DirectDownloadEngine(
         resp: HttpStreamResponse,
         partFile: File,
         startOffset: Long,
-        isPartial: Boolean,
+        range: DirectResumeValidator.Verdict.Continue?,
         url: String,
         storedValidator: String,
         isCancelled: () -> Boolean,
         isPaused: () -> Boolean,
         onProgress: (Progress) -> Unit
-    ): DirectResult {
+    ): DirectResult? {
         val body = resp.body
         if (body == null) {
             persistCheckpoint(partFile, storedValidator, startOffset, url)
             return DirectResult.Failed("Empty response body", startOffset)
         }
 
-        val totalBytes = when {
-            isPartial -> resp.header("Content-Range")
-                ?.substringAfter('/')?.trim()?.toLongOrNull()?.takeIf { it > 0L } ?: -1L
-            resp.contentLength > 0L -> resp.contentLength
-            else -> -1L
+        val totalBytes = if (range != null) range.total ?: -1L else resp.contentLength
+        val expectedBytes = range?.let { it.rangeEnd - it.rangeStart + 1 } ?: resp.contentLength
+        if (resp.contentLength >= 0 && expectedBytes != resp.contentLength) {
+            return DirectResult.Failed("Inconsistent Content-Length", startOffset)
         }
-
-        val append = isPartial && startOffset > 0L
-        var newOffset = if (isPartial) startOffset else 0L
+        val append = startOffset > 0L
+        var newOffset = startOffset
         var writtenThisResponse = 0L
         var streamError: Exception? = null
         var cancelledMidStream = false
@@ -314,7 +343,7 @@ class DirectDownloadEngine(
 
         try {
             FileOutputStream(partFile, append).use { out ->
-                if (!isPartial) {
+                if (range == null) {
                     // Defensive: a 200 must overwrite, never append.
                     out.channel.truncate(0)
                 }
@@ -329,6 +358,9 @@ class DirectDownloadEngine(
                     val read = body.read(buffer)
                     if (read < 0) break
                     if (read == 0) continue
+                    if (expectedBytes >= 0 && read > expectedBytes - writtenThisResponse) {
+                        throw IOException("Body exceeds advertised length")
+                    }
                     out.write(buffer, 0, read)
                     newOffset += read
                     writtenThisResponse += read
@@ -389,6 +421,11 @@ class DirectDownloadEngine(
             return DirectResult.Paused(newOffset)
         }
 
+        if (partFile.length() != newOffset || (expectedBytes >= 0 && writtenThisResponse != expectedBytes)) {
+            return DirectResult.Failed("Incomplete download", newOffset)
+        }
+        // A range with unknown total also needs another request to establish EOF.
+        if (range != null && range.total != newOffset) return null
         return DirectResult.Completed(newOffset)
     }
 

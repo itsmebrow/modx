@@ -23,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.download.DirectCheckpointStore
+import com.example.download.OfflineMedia
 import com.example.download.DirectDownloadEngine
 import com.example.download.DirectResult
 import com.example.download.DownloadJobStore
@@ -825,11 +826,6 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
                     safeToast(context, "Download failed: ${e.message}")
                 }
             } else {
-                val safeShowName = subject.name.trim().replace(Regex("[^a-zA-Z0-9.-]"), "_")
-                val showDir = File(getDownloadStorageDir(context), safeShowName)
-                if (!showDir.exists()) showDir.mkdirs()
-                downloadShowPosterOnce(safeShowName, subject.poster, showDir)
-
                 for (ep in choice.episodes) {
                     try {
                         val info = fetchDownloadPlayInfo(
@@ -1030,7 +1026,6 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
         targetQuality: String? = null
     ) {
         if (!ensureStorageAccess(context)) return
-        val cleanTitle = safeTitle.replace(Regex("[^a-zA-Z0-9.-]"), "_")
         val isAniFamStream = isAniFam ||
                 streamUrl.contains("zokoanime", ignoreCase = true) ||
                 streamUrl.contains("dramahot", ignoreCase = true) ||
@@ -1042,10 +1037,26 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
                 streamUrl.contains("anipixcdn", ignoreCase = true)
 
         if (streamUrl.contains(".m3u8", ignoreCase = true) || isAniFamStream) {
-            startHlsDownload(context, subject, cleanTitle, streamUrl, cookies, subtitles, isAniFam, targetQuality = targetQuality)
+            startHlsDownload(context, subject, safeTitle, streamUrl, cookies, subtitles, isAniFam, targetQuality = targetQuality)
         } else {
-            startDirectMp4Download(context, subject, cleanTitle, streamUrl, cookies, subtitles)
+            startDirectMp4Download(context, subject, safeTitle, streamUrl, cookies, subtitles, targetQuality)
         }
+    }
+
+    @Synchronized
+    private fun reserveVideo(context: Context, id: Long, subject: MovieSubject, title: String, quality: String?): File? {
+        val target = OfflineMedia.destination(getDownloadStorageDir(context), subject.id, subject.name, title, quality)
+        val part = File(target.path + ".part")
+        if (target.exists() || inAppPartFiles.containsValue(part) || jobStore.hasRowForPart(part)) {
+            safeToast(context, "Already downloaded or queued")
+            return null
+        }
+        if (target.parentFile?.let { it.isDirectory || it.mkdirs() } != true) {
+            safeToast(context, "Download folder unavailable")
+            return null
+        }
+        inAppPartFiles[id] = part
+        return target
     }
 
     fun startDirectMp4Download(
@@ -1054,23 +1065,17 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
         safeTitle: String,
         streamUrl: String,
         cookies: String = "",
-        subtitles: List<SubtitleItem> = emptyList()
+        subtitles: List<SubtitleItem> = emptyList(),
+        targetQuality: String? = null
     ) {
         if (!ensureStorageAccess(context)) return
         val downloadId = nextInAppDownloadId.incrementAndGet()
-        val safeShowName = subject.name.trim().replace(Regex("[^a-zA-Z0-9.-]"), "_")
-        val cleanTitle = safeTitle.replace(Regex("[^a-zA-Z0-9.-]"), "_")
-
-        val baseAnyFilmDir = getDownloadStorageDir(context)
-        val showDir = File(baseAnyFilmDir, safeShowName)
-        if (!showDir.exists()) showDir.mkdirs()
-        val epDir = getEpisodeStorageDir(context, safeShowName, cleanTitle)
-        val targetFile = File(epDir, "$cleanTitle.mp4")
-        val partFile = File(epDir, "$cleanTitle.mp4.part")
-        inAppPartFiles[downloadId] = partFile
-
-        downloadShowPosterOnce(safeShowName, subject.poster, showDir)
-        downloadAllSubtitles(epDir, cleanTitle, subtitles)
+        val targetFile = reserveVideo(context, downloadId, subject, safeTitle, targetQuality) ?: return
+        val partFile = File(targetFile.path + ".part")
+        val epDir = requireNotNull(targetFile.parentFile)
+        val showDir = requireNotNull(epDir.parentFile)
+        downloadShowPosterOnce(showDir.name, subject.poster, showDir)
+        downloadAllSubtitles(epDir, targetFile.nameWithoutExtension, subtitles)
 
         val headers = buildBaseHeaderMap(cookies, defaultDownloadUserAgent(streamUrl))
         persistJobRow(
@@ -1083,7 +1088,7 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
             kind = "direct",
             state = "RUNNING",
             downloadedBytes = if (partFile.exists()) partFile.length() else 0L,
-            quality = "",
+            quality = targetQuality.orEmpty(),
             posterUrl = subject.poster
         )
 
@@ -1165,10 +1170,10 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
 
                 when (result) {
                     is DirectResult.Completed -> {
-                        if (targetFile.exists()) targetFile.delete()
-                        if (!partFile.renameTo(targetFile)) {
-                            throw java.io.IOException("Could not finalize ${targetFile.name}")
-                        }
+                        if (isDownloadCancelled(downloadId)) return@launch
+                        OfflineMedia.publish(partFile, targetFile)
+                        inAppPartFiles.remove(downloadId)
+                        DirectCheckpointStore.delete(partFile)
                         removeJobRow(downloadId)
                         withContext(Dispatchers.Main) {
                             removeInAppRow(downloadId)
@@ -1248,22 +1253,12 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         if (!ensureStorageAccess(context)) return
         val downloadId = nextInAppDownloadId.incrementAndGet()
-        val safeShowName = subject.name.trim().replace(Regex("[^a-zA-Z0-9.-]"), "_")
-        val cleanTitle = safeTitle.replace(Regex("[^a-zA-Z0-9.-]"), "_")
-
-        val baseAnyFilmDir = getDownloadStorageDir(context)
-        val showDir = File(baseAnyFilmDir, safeShowName)
-        if (!showDir.exists()) showDir.mkdirs()
-
-        val epDir = File(showDir, cleanTitle)
-        if (!epDir.exists()) epDir.mkdirs()
-
-        val targetFile = File(epDir, "$cleanTitle.mp4")
-        val partFile = File(epDir, "$cleanTitle.mp4.part")
-        inAppPartFiles[downloadId] = partFile
-
-        downloadShowPosterOnce(safeShowName, subject.poster, showDir)
-        downloadAllSubtitles(epDir, cleanTitle, subtitles)
+        val targetFile = reserveVideo(context, downloadId, subject, safeTitle, targetQuality) ?: return
+        val partFile = File(targetFile.path + ".part")
+        val epDir = requireNotNull(targetFile.parentFile)
+        val showDir = requireNotNull(epDir.parentFile)
+        downloadShowPosterOnce(showDir.name, subject.poster, showDir)
+        downloadAllSubtitles(epDir, targetFile.nameWithoutExtension, subtitles)
 
         val headers = buildHlsHeaderMap(m3u8Url, cookies, isAniFam)
         persistJobRow(
@@ -1417,6 +1412,7 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
 
                 // 1. Fetch the (master) playlist.
                 val m3u8Response = fetcher.get(m3u8Url, headers)
+                if (m3u8Response.code != 200) throw java.io.IOException("Playlist unavailable")
                 val m3u8Content = m3u8Response.body?.let { String(it, Charsets.UTF_8) }
                     ?: throw java.io.IOException("Empty playlist")
                 val effectivePlaylistUrl = m3u8Url
@@ -1477,14 +1473,14 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
                             if (trimmed.startsWith("http")) trimmed else effectivePlaylistUrl.substringBeforeLast('/') + "/" + trimmed
                         }
                         val mediaResponse = fetcher.get(mediaUrl, headers)
+                        if (mediaResponse.code != 200) throw java.io.IOException("Media playlist unavailable")
                         mediaContent = mediaResponse.body?.let { String(it, Charsets.UTF_8) }
                             ?: throw java.io.IOException("Empty media playlist")
                     }
                 }
 
                 // 3. Resolve every segment to an absolute URL (base query forwarding kept).
-                val segments = HlsPlaylistParser.parseSegments(mediaContent).map { resolveSegmentUri(mediaUrl, it) }
-                if (segments.isEmpty()) throw java.io.IOException("No video segments found in stream")
+                val segments = HlsPlaylistParser.offlineSegments(mediaContent).map { resolveSegmentUri(mediaUrl, it) }
 
                 // 4. Transfer via the checkpointed engine. Never deletes the part file on entry.
                 val engine = HlsDownloadEngine(fetcher)
@@ -1516,10 +1512,9 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
 
                 when (result) {
                     is HlsDownloadEngine.Result.Completed -> {
-                        if (targetFile.exists()) targetFile.delete()
-                        if (!partFile.renameTo(targetFile)) {
-                            throw java.io.IOException("Could not finalize ${targetFile.name}")
-                        }
+                        if (isDownloadCancelled(downloadId)) return@launch
+                        OfflineMedia.publish(partFile, targetFile)
+                        inAppPartFiles.remove(downloadId)
                         removeJobRow(downloadId)
                         withContext(Dispatchers.Main) {
                             removeInAppRow(downloadId)
@@ -1632,7 +1627,7 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
         resumePendingIds.remove(id)
         inAppDownloadJobs[id]?.cancel()
         inAppDownloadJobs.remove(id)
-        val partFile = inAppPartFiles.remove(id)
+        val partFile = inAppPartFiles.remove(id) ?: jobStore.find(id)?.let { File(it.partFile) }
         removeJobRow(id)
         if (partFile != null) cleanupCancelArtifacts(partFile)
         inAppDownloads = inAppDownloads.filter { it.id != id }
@@ -1646,7 +1641,7 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
         resumePendingIds.remove(id)
         inAppDownloadJobs[id]?.cancel()
         inAppDownloadJobs.remove(id)
-        val partFile = inAppPartFiles.remove(id)
+        val partFile = inAppPartFiles.remove(id) ?: jobStore.find(id)?.let { File(it.partFile) }
         removeJobRow(id)
         if (partFile != null) cleanupCancelArtifacts(partFile)
         inAppDownloads = inAppDownloads.filter { it.id != id }
@@ -1677,13 +1672,6 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
 
         safeToast(context, "Download started...", Toast.LENGTH_SHORT)
         viewModelScope.launch(Dispatchers.IO) {
-            val safeShowName = subject.name.trim().replace(Regex("[^a-zA-Z0-9.-]"), "_")
-            val baseDir = getDownloadStorageDir(context)
-            val showDir = File(baseDir, safeShowName)
-            if (!showDir.exists()) showDir.mkdirs()
-
-            downloadShowPosterOnce(safeShowName, subject.poster, showDir)
-
             val targetSubject = resolveTargetSubjectForDownload(subject, isAniFam)
             var queuedCount = 0
             for (ep in episodes) {
