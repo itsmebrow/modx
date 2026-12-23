@@ -231,7 +231,7 @@ fun UniversalDownloadSheet(
                     Text(
                         text = options.subjectTitle,
                         color = TextPrimary,
-                        fontSize = 17.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -293,7 +293,7 @@ fun UniversalDownloadSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Episodes", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                            Text("Episodes", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
                             TextButton(
                                 enabled = seasonEpisodes.isNotEmpty(),
                                 onClick = {
@@ -343,7 +343,7 @@ fun UniversalDownloadSheet(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text("E${ep.number}", color = if (checked) Color.Black else Color.White,
-                                            fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                         if (checked) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(14.dp))
                                     }
                                 }
@@ -449,7 +449,7 @@ fun UniversalDownloadSheet(
                         },
                         color = if (canConfirm) Color.Black else TextSecondary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        fontSize = 13.sp
                     )
                 }
             }
@@ -508,7 +508,7 @@ fun UniversalDownloadSheet(
                         selected = selectedSubtitles.isEmpty(), onSelect = { selectedSubtitles = emptySet() })
                 }
                 if (subtitleLanguages.isEmpty()) {
-                    item { Text("No external subtitles reported for this source.", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(8.dp)) }
+                    item { Text("No external subtitles reported for this source.", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(8.dp)) }
                 } else {
                     items(subtitleLanguages.distinctBy { it.lowercase(Locale.ROOT) }, key = { "subtitle:" + it.lowercase(Locale.ROOT) }) { lang ->
                         val checked = selectedSubtitles.any { it.equals(lang, ignoreCase = true) }
@@ -565,12 +565,12 @@ private fun DownloadPickerDialog(
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(26.dp), color = com.example.ui.theme.CineflixPopupSurface,
+        Surface(shape = RoundedCornerShape(18.dp), color = com.example.ui.theme.CineflixPopupSurface,
             border = BorderStroke(1.dp, com.example.ui.theme.CineflixPopupBorder)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(subtitle, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                     IconButton(onClick = onDismiss) {
@@ -594,7 +594,7 @@ private fun SheetSectionTitle(text: String) {
     Text(
         text = text,
         color = TextPrimary,
-        fontSize = 16.sp,
+        fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
     )
@@ -604,7 +604,7 @@ private fun SheetSectionTitle(text: String) {
 private fun DownloadSummaryMetric(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, color = TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+        Text(value, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -634,12 +634,12 @@ private fun DownloadOptionRow(
             .background(if (selected) Color.White else Color(0xFF222222))
             .border(1.dp, if (selected) Color.White else Color(0xFF333333), RoundedCornerShape(12.dp))
             .selectable(selected = selected, onClick = onSelect, role = selectionRole)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
+            .padding(horizontal = 11.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = foreground, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = foreground, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, color = secondary, fontSize = 11.sp)
         }
         if (trailing != null) Text(trailing, color = secondary, fontWeight = FontWeight.Medium, fontSize = 12.sp)

@@ -206,7 +206,7 @@ fun TelegramJoinDialog(
                 }
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Never miss an update.", color = Color.White, fontSize = 24.sp,
+                    Text("Never miss an update.", color = Color.White, fontSize = 20.sp,
                         fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 29.sp)
                     Spacer(Modifier.height(8.dp))
                     Text("New releases, app updates and important news — all in one place.",
@@ -448,7 +448,7 @@ fun MainContent(viewModel: MovieViewModel) {
             bottomBar = {
                 if ((viewModel.playInfo == null || minimized) && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
                     // Keep bottom chrome measurement stable; Home consumes it as scroll padding.
-                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(76.dp).clipToBounds()) {
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(68.dp).clipToBounds()) {
                     AnimatedVisibility(
                         visible = activeTab != "home" || !homeChromeHidden || isForceUpdateActive,
                         modifier = Modifier.align(Alignment.BottomCenter),
@@ -458,7 +458,7 @@ fun MainContent(viewModel: MovieViewModel) {
                         val glassShape = RoundedCornerShape(36.dp)
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 7.dp)
-                                .height(63.dp)
+                                .height(56.dp)
                                 .shadow(6.dp, glassShape, clip = false)
                                 .clip(glassShape)
                                 .background(Brush.verticalGradient(listOf(
@@ -542,7 +542,7 @@ fun MainContent(viewModel: MovieViewModel) {
             // Keep the same keyed Details composition when changing its bounds.
             val playerModifier = if (minimized) {
                 Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                    .padding(end = 12.dp, bottom = 84.dp)
+                    .padding(end = 12.dp, bottom = 76.dp)
                     .width(200.dp).aspectRatio(16f / 9f)
                     .shadow(8.dp, RoundedCornerShape(12.dp))
                     .clip(RoundedCornerShape(12.dp))

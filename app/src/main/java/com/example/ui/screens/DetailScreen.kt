@@ -170,11 +170,11 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Box(Modifier.width(3.dp).height(23.dp).background(Color(0xFFE50914), RoundedCornerShape(3.dp)))
-                                Text(displayTitle, color = Color.White, fontSize = 18.sp, lineHeight = 22.sp,
+                                Text(displayTitle, color = Color.White, fontSize = 16.sp, lineHeight = 20.sp,
                                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2,
                                     overflow = TextOverflow.Ellipsis)
                                 TextButton(onClick = { showInfo = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                    Text("Info", color = Color(0xFFFF5964), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text("Info", color = Color(0xFFFF5964), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                     Icon(Icons.Filled.ChevronRight, null, tint = Color(0xFFFF5964), modifier = Modifier.size(16.dp))
                                 }
                             }
@@ -189,10 +189,10 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 subject.rating?.takeIf { it.isNotBlank() && it !in listOf("Not available", "0", "0.0") }?.let { rating ->
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Icon(Icons.Filled.Star, null, tint = Color(0xFFFFD36A), modifier = Modifier.size(17.dp))
-                                        Text(rating, color = Color(0xFFFFD36A), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text(rating, color = Color(0xFFFFD36A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                Text(metadata.joinToString("  |  "), color = Color(0xFFBDBDBD), fontSize = 13.sp,
+                                Text(metadata.joinToString("  |  "), color = Color(0xFFBDBDBD), fontSize = 12.sp,
                                     modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -318,7 +318,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 Text(
                                     text = "Loading episodes...",
                                     color = TextSecondary,
-                                    fontSize = 13.sp
+                                    fontSize = 12.sp
                                 )
                             }
                         }
@@ -334,7 +334,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             Text(
                                 text = "No episodes available for this season",
                                 color = TextSecondary,
-                                fontSize = 14.sp
+                                fontSize = 13.sp
                             )
                         }
                     }
@@ -437,9 +437,9 @@ fun DetailScreen(viewModel: MovieViewModel) {
                 title = { Text(displayTitle, color = Color.White, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(listOfNotNull(subject.year, subject.duration, if (subject.isTvShow) "Series" else "Movie").filter { it.isNotBlank() }.joinToString("  |  "), color = Color(0xFFCCCCCC), fontSize = 13.sp)
-                        if (displayGenres.isNotEmpty()) Text(displayGenres.joinToString(", "), color = Color(0xFFBBBBBB), fontSize = 13.sp)
-                        Text(displayDescription.ifBlank { "Description unavailable" }, color = Color.White, fontSize = 14.sp, lineHeight = 21.sp)
+                        Text(listOfNotNull(subject.year, subject.duration, if (subject.isTvShow) "Series" else "Movie").filter { it.isNotBlank() }.joinToString("  |  "), color = Color(0xFFCCCCCC), fontSize = 12.sp)
+                        if (displayGenres.isNotEmpty()) Text(displayGenres.joinToString(", "), color = Color(0xFFBBBBBB), fontSize = 12.sp)
+                        Text(displayDescription.ifBlank { "Description unavailable" }, color = Color.White, fontSize = 13.sp, lineHeight = 21.sp)
                     }
                 }, confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Close", color = Color.White) } })
         }
@@ -459,15 +459,15 @@ fun DetailScreen(viewModel: MovieViewModel) {
 
 @Composable
 private fun DetailResourceButton(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(44.dp),
-        shape = RoundedCornerShape(12.dp), color = Color(0xFF191919),
+    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(42.dp),
+        shape = RoundedCornerShape(8.dp), color = Color(0xFF191919),
         border = BorderStroke(1.dp, Color(0xFF333333))) {
         Row(Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(32.dp).background(Color(0xFF292929), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = Color(0xFFE50914), modifier = Modifier.size(21.dp))
             }
             Spacer(Modifier.width(7.dp))
-            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Icon(Icons.Filled.KeyboardArrowDown, null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(17.dp))
         }
@@ -481,7 +481,7 @@ private fun DetailEpisodeTile(number: Int, selected: Boolean, progress: Float, m
         .border(1.dp, if (selected) Color(0xFFE50914) else Color(0xFF303030), RoundedCornerShape(10.dp))
         .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Text(number.toString().padStart(2, '0'), color = if (selected) Color.White else Color(0xFFB7B7B7),
-            fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress.coerceIn(0f, 1f))
             .height(2.dp).background(Color(0xFFE50914)))
     }
@@ -491,15 +491,15 @@ private fun DetailEpisodeTile(number: Int, selected: Boolean, progress: Float, m
 private fun DetailSectionHeading(label: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.width(3.dp).height(21.dp).background(Color(0xFFE50914), RoundedCornerShape(3.dp)))
-        Text(label, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 private fun DetailActionButton(label: String, icon: ImageVector, modifier: Modifier = Modifier,
     enabled: Boolean = true, loading: Boolean = false, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = modifier.height(40.dp),
-        shape = RoundedCornerShape(12.dp), color = Color(0xFF181818), border = BorderStroke(1.dp, Color(0xFF393939))) {
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier.height(38.dp),
+        shape = RoundedCornerShape(8.dp), color = Color(0xFF181818), border = BorderStroke(1.dp, Color(0xFF393939))) {
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)

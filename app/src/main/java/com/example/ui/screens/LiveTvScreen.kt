@@ -850,7 +850,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Box(Modifier.size(7.dp).background(CinematicRed, CircleShape))
-                        Text("Live TV", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("Live TV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     }
                     Text("${channels.size} channels", color = TextSecondary, fontSize = 12.sp)
                 }
@@ -859,7 +859,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(selectedCountryFlag, fontSize = 14.sp)
+                        Text(selectedCountryFlag, fontSize = 13.sp)
                         Text(if (selectedCountryCode == "IN_GEO") "IN (GEO)" else selectedCountryCode,
                             color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         Icon(Icons.Filled.ExpandMore, "Select country", tint = TextSecondary, modifier = Modifier.size(16.dp))
@@ -870,16 +870,16 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
-                .height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF202024))
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                .height(34.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF202024))
+                .border(0.75.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
                 .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Search, "Search", tint = TextSecondary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 BasicTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.weight(1f),
-                    singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                    singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
                     cursorBrush = SolidColor(Color.White),
                     decorationBox = { inner ->
-                        Box { if (searchQuery.isEmpty()) Text("Search channels", color = TextSecondary, fontSize = 13.sp); inner() }
+                        Box { if (searchQuery.isEmpty()) Text("Search channels", color = TextSecondary, fontSize = 12.sp); inner() }
                     })
                 if (searchQuery.isNotEmpty()) IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Filled.Close, "Clear search", tint = TextSecondary, modifier = Modifier.size(16.dp))
@@ -890,16 +890,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(categories) { cat ->
                     val selected = selectedCategory == cat
-                    Surface(onClick = { selectedCategory = cat }, shape = RoundedCornerShape(18.dp),
-                        color = if (selected) Color.White else Color(0xFF202024),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.08f))) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            if (cat == "Favorites") Icon(Icons.Filled.Star, null, tint = if (selected) Color.Black else TextSecondary, modifier = Modifier.size(13.dp))
-                            Text(englishUiText(cat, "Category"), fontSize = 12.sp, color = if (selected) Color.Black else Color.White,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
-                        }
-                    }
+                    CompactCategoryChip(englishUiText(cat, "Category"), selected) { selectedCategory = cat }
                 }
             }
             if (channels.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
@@ -914,7 +905,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = CinematicRed, modifier = Modifier.size(36.dp))
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("Loading $selectedCountryName channels...", color = TextSecondary, fontSize = 14.sp)
+                        Text("Loading $selectedCountryName channels...", color = TextSecondary, fontSize = 13.sp)
                     }
                 }
             } else if (errorMessage != null) {
@@ -922,8 +913,8 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                         Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = CinematicRed, modifier = Modifier.size(46.dp))
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("Could Not Load Channels", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text(errorMessage ?: "", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+                        Text("Could Not Load Channels", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(errorMessage ?: "", color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center)
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = {
@@ -941,7 +932,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Filled.TvOff, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(46.dp))
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(if (selectedCategory == "Favorites") "No favorite channels yet" else "No channels found", color = TextSecondary, fontSize = 15.sp)
+                        Text(if (selectedCategory == "Favorites") "No favorite channels yet" else "No channels found", color = TextSecondary, fontSize = 13.sp)
                         if (selectedCategory == "Favorites") Text("Tap the star on a channel to save it.", color = TextSecondary, fontSize = 12.sp)
                     }
                 }
@@ -1379,7 +1370,7 @@ fun SelectCountryDialog(
             ) {
                 Text(
                     text = "Select Country",
-                    fontSize = 20.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
@@ -1389,7 +1380,7 @@ fun SelectCountryDialog(
                 OutlinedTextField(
                     value = countrySearch,
                     onValueChange = { countrySearch = it },
-                    placeholder = { Text("Search country...", color = TextSecondary, fontSize = 13.sp) },
+                    placeholder = { Text("Search country...", color = TextSecondary, fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
@@ -1442,13 +1433,13 @@ fun SelectCountryDialog(
                                     } else {
                                         Text(
                                             text = country.flag ?: "🌐",
-                                            fontSize = 20.sp
+                                            fontSize = 17.sp
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Text(
                                         text = englishUiText(country.name, "Country"),
-                                        fontSize = 15.sp,
+                                        fontSize = 13.sp,
                                         color = if (isSelected) CinematicRed else TextPrimary,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         maxLines = 1,
@@ -1457,7 +1448,7 @@ fun SelectCountryDialog(
                                 }
                                 Text(
                                     text = country.code,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     color = TextSecondary,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1477,7 +1468,7 @@ fun SelectCountryDialog(
                             text = "Close",
                             color = CinematicRed,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            fontSize = 13.sp
                         )
                     }
                 }
@@ -2153,7 +2144,7 @@ fun UnifiedLiveTvPlayerDialog(
                                 text = doubleTapActionText ?: "",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
+                                fontSize = 13.sp
                             )
                         }
                     }
@@ -2240,7 +2231,7 @@ fun UnifiedLiveTvPlayerDialog(
                                     Text(
                                         text = englishUiText(channel.name, "Channel"),
                                         color = Color.White,
-                                        fontSize = 16.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -2625,7 +2616,7 @@ fun UnifiedLiveTvPlayerDialog(
                 com.example.ui.theme.CineflixAlertDialog(
                     onDismissRequest = { showAudioDialog = false },
                     title = {
-                        Text("Audio Language Tracks", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Audio Language Tracks", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     },
                     text = {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2661,7 +2652,7 @@ fun UnifiedLiveTvPlayerDialog(
                                         text = track.displayName,
                                         color = if (track.isSelected) CinematicRed else TextPrimary,
                                         fontWeight = if (track.isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 14.sp
+                                        fontSize = 13.sp
                                     )
                                     if (track.isSelected) {
                                         Icon(Icons.Filled.Check, contentDescription = "Selected", tint = CinematicRed, modifier = Modifier.size(18.dp))
@@ -2698,7 +2689,7 @@ fun UnifiedLiveTvPlayerDialog(
                             Text(
                                 text = if (attemptCount > 1) "Connecting to Live Stream (Attempt $attemptCount/3)..." else "Connecting to Live Stream...",
                                 color = Color.White,
-                                fontSize = 14.sp
+                                fontSize = 13.sp
                             )
                         }
                     }
@@ -2722,9 +2713,9 @@ fun UnifiedLiveTvPlayerDialog(
                         ) {
                             Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = CinematicRed, modifier = Modifier.size(40.dp))
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("Stream Unavailable", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Stream Unavailable", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(resolveError ?: "", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+                            Text(resolveError ?: "", color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center)
                             Spacer(modifier = Modifier.height(16.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = onDismiss) {

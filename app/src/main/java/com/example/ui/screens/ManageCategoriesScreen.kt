@@ -99,7 +99,7 @@ fun ManageCategoriesScreen(
             Text(
                 text = if (viewModel.isAniFam) "Select Anime Genres to pin to your Home Feed" else "Customize your Home Feed",
                 color = TextSecondary,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 20.dp)
             )
 
@@ -144,7 +144,7 @@ fun ManageCategoriesScreen(
                                     Text(
                                         text = englishUiText(genre.name, "Category"),
                                         color = Color.White,
-                                        fontSize = 16.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -195,7 +195,7 @@ fun ManageCategoriesScreen(
                             Text(
                                 text = cat.second,
                                 color = Color.White,
-                                fontSize = 16.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
 
@@ -246,7 +246,7 @@ fun ManageCategoriesScreen(
                 Text(
                     text = "This category contains mature content intended for viewers 18 years and older. Are you sure you want to add it to your Home Feed?",
                     color = TextSecondary,
-                    fontSize = 14.sp
+                    fontSize = 13.sp
                 )
             },
             dismissButton = {

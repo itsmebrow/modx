@@ -242,8 +242,8 @@ private fun MoviePosterContent(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = movie.englishUiTitle(),
-            fontSize = 13.sp,
-            lineHeight = 16.sp,
+            fontSize = 12.sp,
+            lineHeight = 15.sp,
             fontWeight = FontWeight.Medium,
             color = TextPrimary,
             maxLines = titleMaxLines,
@@ -301,7 +301,7 @@ fun DownloadQualityPickerSheet(
             Text(
                 text = title,
                 color = TextPrimary,
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
             if (!subtitle.isNullOrBlank()) {
@@ -309,7 +309,7 @@ fun DownloadQualityPickerSheet(
                 Text(
                     text = subtitle,
                     color = TextSecondary,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -337,7 +337,7 @@ fun DownloadQualityPickerSheet(
                         Text(
                             text = "Fetching available qualities...",
                             color = TextSecondary,
-                            fontSize = 13.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -351,7 +351,7 @@ fun DownloadQualityPickerSheet(
                         Text(
                             text = errorMessage ?: "No downloadable qualities available",
                             color = TextSecondary,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -384,7 +384,7 @@ fun DownloadQualityPickerSheet(
                                         Text(
                                             text = stream.quality,
                                             color = TextPrimary,
-                                            fontSize = 15.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         if (showSize) {

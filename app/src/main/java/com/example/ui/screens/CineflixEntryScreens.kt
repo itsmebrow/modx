@@ -148,7 +148,7 @@ fun CineflixFirstRun(onDone: () -> Unit) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .65f)))))
                 }
                 Spacer(Modifier.height(24.dp))
-                Text(titles[page], fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
+                Text(titles[page], fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 Text(subtitles[page], fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFFBDBDBD), textAlign = TextAlign.Center)
             }
@@ -162,7 +162,7 @@ fun CineflixFirstRun(onDone: () -> Unit) {
             if (pager.currentPage == 2) finish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
         }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(56.dp)) {
-            Text(if (pager.currentPage == 2) "Get started" else "Continue", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(if (pager.currentPage == 2) "Get started" else "Continue", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
         TextButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }, enabled = pager.currentPage > 0, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text("Back", color = if (pager.currentPage > 0) Color.White else Color.Transparent)
@@ -356,7 +356,7 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = { otpRequest("verify") }, enabled = !busy && otpCode.length == 6,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                    shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(54.dp)) { Text("Verify email", fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
+                    shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(54.dp)) { Text("Verify email", fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Didn't get a code?", color = Color(0xFFA5A5A5), fontSize = 13.sp)
                     TextButton(onClick = { otpRequest("request") }, enabled = !busy && remaining == 0L) {
@@ -497,7 +497,7 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                         }
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(if (registering) "Create account" else "Sign in", fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
+            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(if (registering) "Create account" else "Sign in", fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
 
                 if (firstRun) {
                     Spacer(Modifier.height(10.dp))
@@ -521,7 +521,7 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
 private fun CineflixAccountHeading(eyebrow: String, heading: String, description: String) {
     Text(eyebrow, color = Color(0xFF999999), fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(9.dp))
-    Text(heading, color = Color.White, fontSize = 33.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+    Text(heading, color = Color.White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
     Spacer(Modifier.height(8.dp))
     Text(description, color = Color(0xFFA5A5A5), fontSize = 14.sp, lineHeight = 20.sp)
 }

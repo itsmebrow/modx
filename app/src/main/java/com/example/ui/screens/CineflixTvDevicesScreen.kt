@@ -126,7 +126,7 @@ fun CineflixTvDevicesScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
     BackHandler { onBack() }
     if (user == null) {
         Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text("Sign in to link a TV", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Sign in to link a TV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Button(onClick = onSignIn) { Text("Sign in") }
         }
         return
@@ -161,13 +161,13 @@ fun CineflixTvDevicesScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back", tint = Color.White) }
-            Text("Connected devices", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Connected devices", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = { perform { refresh(it) } }, enabled = !busy) { Icon(Icons.Filled.Refresh, "Refresh", tint = Color.White) }
         }
         Column(Modifier.fillMaxWidth().background(Color(0xFF161616), RoundedCornerShape(20.dp)).border(1.dp, Color(0xFF333333), RoundedCornerShape(20.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Filled.Tv, null, tint = Color.White, modifier = Modifier.size(52.dp))
-            Text("Link your Android TV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Open CineFlix on your TV. Scan its QR code or enter the 6-digit one-time sign-in code.", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center, fontSize = 13.sp)
+            Text("Link your Android TV", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Open CineFlix on your TV. Scan its QR code or enter the 6-digit one-time sign-in code.", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center, fontSize = 12.sp)
             Button(onClick = { scanQr() }, enabled = !busy && !scanning && loaded && devices.isEmpty(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                 Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -200,6 +200,6 @@ fun CineflixTvDevicesScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
             }
         }
         if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = Color.White)
-        if (message.isNotBlank()) Text(message, color = Color(0xFFBBBBBB), fontSize = 13.sp)
+        if (message.isNotBlank()) Text(message, color = Color(0xFFBBBBBB), fontSize = 12.sp)
     }
 }
