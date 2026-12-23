@@ -719,9 +719,11 @@ fun DownloadScreen(viewModel: MovieViewModel) {
             }
         }
         
-        // Background polling loop on Dispatchers.IO - keeps UI 100% fluid with zero lag
+        // Poll progress independently of expensive recursive storage scans.
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
+            var lastScanAt = -1L
+            var previousActiveIds = emptySet<Long>()
             while (isActive) {
                 val currentActive = mutableListOf<ActiveDownload>()
                 if (manager != null) {
@@ -754,20 +756,27 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                     } catch (e: Exception) { }
                 }
 
-                val candidateDirs = com.example.download.DownloadStorageAccess.candidateDirectories(context)
-                val scanned = candidateDirs
-                    .filter { it.exists() && it.isDirectory }
-                    .flatMap { dir ->
-                        dir.walkTopDown()
-                            .maxDepth(4)
-                            .filter { it.isFile && it.extension.equals("mp4", ignoreCase = true) }
-                            .toList()
-                    }
-                    .distinctBy { it.absolutePath }
-                    .sortedBy { it.name }
+                val snapshot = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    viewModel.downloadedFiles to viewModel.inAppDownloads.map { it.id }.toSet()
+                }
+                val activeIds = currentActive.map { it.id }.toSet() + snapshot.second
+                val now = android.os.SystemClock.elapsedRealtime()
+                val scanInterval = if (activeIds.isEmpty()) 15_000L else 5_000L
+                val shouldScan = lastScanAt < 0 || previousActiveIds.any { it !in activeIds } ||
+                    now - lastScanAt >= scanInterval
+                val scanned = if (shouldScan) {
+                    lastScanAt = now
+                    com.example.download.DownloadStorageAccess.candidateDirectories(context)
+                        .asSequence().filter { it.isDirectory }
+                        .flatMap { it.walkTopDown().maxDepth(4) }
+                        .filter { it.isFile && it.extension.equals("mp4", ignoreCase = true) }
+                        .distinctBy { it.absolutePath }.sortedBy { it.name }.toList()
+                } else snapshot.first
+                previousActiveIds = activeIds
 
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    val scannedNames = scanned.map { it.nameWithoutExtension }.toSet()
+                    val effectiveFiles = if (shouldScan) scanned else viewModel.downloadedFiles
+                    val scannedNames = effectiveFiles.map { it.nameWithoutExtension }.toSet()
                     val filteredCurrent = currentActive.filter { !viewModel.isDownloadCancelled(it.id) }
                     val pendingManual = viewModel.activeDownloads.filter { existing ->
                         existing.id > 0L &&
@@ -776,13 +785,11 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             !scannedNames.contains(existing.title.replace(Regex("[^a-zA-Z0-9.-]"), "_"))
                     }
                     val combined = (viewModel.inAppDownloads + filteredCurrent + pendingManual).distinctBy { it.id }
-                    viewModel.activeDownloads = combined
-                    if (viewModel.downloadedFiles.size != scanned.size || viewModel.downloadedFiles.map { it.name } != scanned.map { it.name }) {
-                        viewModel.downloadedFiles = scanned
-                    }
+                    if (viewModel.activeDownloads != combined) viewModel.activeDownloads = combined
+                    if (shouldScan && viewModel.downloadedFiles != scanned) viewModel.downloadedFiles = scanned
                     viewModel.isDownloadScanLoaded = true
                 }
-                kotlinx.coroutines.delay(1000)
+                kotlinx.coroutines.delay(if (activeIds.isEmpty()) 3000L else 1000L)
             }
         }
     }

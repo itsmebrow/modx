@@ -119,6 +119,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var searchGeneration = 0
     private var suggestionGeneration = 0
     private var categoryJob: Job? = null
+    private var warmupJob: Job? = null
+    private val prefetching = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private var pageJob: Job? = null
     private var feedGeneration = 0
     private data class FeedPages(val movies: List<MovieSubject>, val page: Int, val hasMore: Boolean)
@@ -214,6 +216,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         searchJob?.cancel()
         searchMoreJob?.cancel()
         suggestionsJob?.cancel()
+        warmupJob?.cancel()
         isSearching = false
         isSearchLoadingMore = false
         canSearchLoadMore = false
@@ -256,26 +259,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        viewModelScope.launch {
-            val otherTabs = _activeCategories.value
-                .map { it.first }
-                .filter { it != currentTab && it != 9 }
-                .take(2)
-
-            otherTabs.forEach { tabId ->
-                launch(Dispatchers.IO) {
-                    try {
-                        val (catList, catSec) = repository.getCategoryFeed(tabId)
-                        if (catList.isNotEmpty()) {
-                            categoryCache["${currentProviderKey}_$tabId"] = catList
-                        }
-                        if (catSec.isNotEmpty()) {
-                            categorySectionsCache["${currentProviderKey}_$tabId"] = catSec
-                        }
-                    } catch (_: Exception) {}
-                }
+        warmupJob?.cancel()
+        val provider = currentProviderKey
+        warmupJob = viewModelScope.launch {
+            delay(700)
+            val otherTabs = _activeCategories.value.map { it.first }
+                .filter { it != currentTab && it != 9 }.take(2)
+            for (tabId in otherTabs) {
+                if (provider != currentProviderKey) break
+                prefetchCategory(tabId)
             }
-            loadSearchSuggestions()
+            if (provider == currentProviderKey) loadSearchSuggestions()
         }
     }
 
@@ -338,18 +332,24 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun prefetchCategory(categoryId: Int) {
-        if (categoryId == 9) return
-        if (categoryCache.containsKey("${currentProviderKey}_$categoryId") ||
-            categorySectionsCache.containsKey("${currentProviderKey}_$categoryId")) {
-            return
-        }
-        viewModelScope.launch(Dispatchers.IO) {
+        if (categoryId == 9 || categoryId == selectedCategoryTab) return
+        val provider = currentProviderKey
+        val key = "${provider}_$categoryId"
+        if (categoryCache[key].orEmpty().isNotEmpty() ||
+            categorySectionsCache[key].orEmpty().isNotEmpty()) return
+        if (!prefetching.add(key)) return
+        viewModelScope.launch {
             try {
                 val (cat, sec) = repository.getCategoryFeed(categoryId)
-                if (cat.isNotEmpty()) categoryCache["${currentProviderKey}_$categoryId"] = cat
-                if (sec.isNotEmpty()) categorySectionsCache["${currentProviderKey}_$categoryId"] = sec
+                if (provider != currentProviderKey) return@launch
+                if (cat.isNotEmpty()) categoryCache[key] = cat
+                if (sec.isNotEmpty()) categorySectionsCache[key] = sec
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                android.util.Log.w("HomeViewModel", "Background prefetch failed for category $categoryId: ${e.message}")
+                android.util.Log.w("HomeViewModel", "Background category prefetch failed: ${e.javaClass.simpleName}")
+            } finally {
+                prefetching.remove(key)
             }
         }
     }
@@ -396,7 +396,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun loadDashboardContent(@Suppress("UNUSED_PARAMETER") forceNetwork: Boolean = false) {
+    fun loadDashboardContent(forceNetwork: Boolean = false) {
+        if (!forceNetwork && categoryJob?.isActive == true && selectedCategoryTab == 0) return
         categoryJob?.cancel()
         resetFeedPaging()
         val tab = selectedCategoryTab
@@ -416,7 +417,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 if (cachedSec.isNotEmpty() || cachedCat.isNotEmpty() || cachedTrending.isNotEmpty()) isDashboardLoading = false
                 val (trending, categories, sections) = coroutineScope {
                     val trendingDeferred = async(Dispatchers.IO) { repository.getTrending(1, 20) }
-                    val feedDeferred = async(Dispatchers.IO) { repository.getCategoryFeed(tab) }
+                    val feedDeferred = async(Dispatchers.IO) { repository.getCategoryFeed(tab, forceNetwork = forceNetwork) }
                     val (movies, shelves) = feedDeferred.await()
                     Triple(trendingDeferred.await(), movies, shelves)
                 }
@@ -434,7 +435,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
                 val app = getApplication<Application>()
                 val imgLoader = coil.Coil.imageLoader(app)
-                (trending.take(5) + categories.take(5)).distinctBy { it.id }.forEach { item ->
+                val am = app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                val prefetchCount = if (am.isLowRamDevice || am.memoryClass <= 128) 3 else 5
+                (trending.take(prefetchCount) + categories.take(prefetchCount)).distinctBy { it.id }.forEach { item ->
                     if (item.poster.isNotEmpty()) {
                         val optimalUrl = com.example.util.ImageOptimizer.getOptimalUrl(item.poster, 360)
                         val req = coil.request.ImageRequest.Builder(app)
@@ -463,6 +466,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (categoryId == 13 && !prefs.isMxPlayer && !prefs.isCastle && !prefs.isAniFam) { loadCategoryList(0, forceNetwork); return }
         if (categoryId == 9 && (!adultUnlocked || !hasVerifiedAdultAccount())) return
         if (categoryId != 9) adultUnlocked = false
+        if (!forceNetwork && categoryId == selectedCategoryTab && categoryJob?.isActive == true) return
         categoryJob?.cancel()
         resetFeedPaging()
         selectedCategoryTab = categoryId
@@ -480,7 +484,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         isCategoryLoading = cachedCat.isEmpty() && cachedSec.isEmpty()
         // A grid-only cache must not prevent fetching provider category sections.
         // Refresh Anime from the native feed instead of freezing an old flattened cache.
-        if (!forceNetwork && categoryId != 8 && cachedCat.isNotEmpty() && cachedSec.isNotEmpty()) return
+        if (!forceNetwork && (paged != null || (categoryId != 8 && cachedCat.isNotEmpty() && cachedSec.isNotEmpty()))) return
 
         categoryJob = viewModelScope.launch {
             try {
@@ -491,7 +495,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 if (_categoryMovies.value.isEmpty() && diskMovies.isNotEmpty()) _categoryMovies.value = diskMovies
                 if (_categorySections.value.isEmpty() && diskShelves.isNotEmpty()) _categorySections.value = diskShelves
                 if (_categoryMovies.value.isNotEmpty() || _categorySections.value.isNotEmpty()) isCategoryLoading = false
-                val (categories, sections) = repository.getCategoryFeed(categoryId)
+                val (categories, sections) = repository.getCategoryFeed(categoryId, forceNetwork = forceNetwork)
                 if (generation != feedGeneration || provider != currentProviderKey || categoryId != selectedCategoryTab) return@launch
                 if (categories.isNotEmpty()) {
                     categoryCache[key] = categories

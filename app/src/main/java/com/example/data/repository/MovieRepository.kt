@@ -93,6 +93,9 @@ class MovieRepository(
     private val memoryTrendingCache = ConcurrentHashMap<String, List<MovieSubject>>()
     private val memoryCategoryCache = ConcurrentHashMap<String, List<MovieSubject>>()
     private val memorySectionsCache = ConcurrentHashMap<String, List<CategorySection>>()
+    private val feedLocks = Array(16) { kotlinx.coroutines.sync.Mutex() }
+    private data class RecentFeed(val time: Long, val data: Pair<List<MovieSubject>, List<CategorySection>>)
+    private val recentFeeds = ConcurrentHashMap<String, RecentFeed>()
 
     private val moshi = com.squareup.moshi.Moshi.Builder()
         .add(MovieSubjectAdapter())
@@ -160,6 +163,7 @@ class MovieRepository(
         memoryCategoryCache.clear()
         memorySectionsCache.clear()
         memoryTrendingCache.clear()
+        recentFeeds.clear()
         if (clearDisk) {
             try {
                 val dir = prefs?.context?.cacheDir
@@ -465,7 +469,29 @@ class MovieRepository(
     }
 
     // One provider response supplies both the grid and shelves.
-    suspend fun getCategoryFeed(categoryId: Int, page: Int = 1, pageSize: Int = 50): Pair<List<MovieSubject>, List<CategorySection>> = withContext(Dispatchers.IO) {
+    suspend fun getCategoryFeed(categoryId: Int, page: Int = 1, pageSize: Int = 50, forceNetwork: Boolean = false): Pair<List<MovieSubject>, List<CategorySection>> = withContext(Dispatchers.IO) {
+        if (page != 1 || forceNetwork || categoryId == 9) return@withContext fetchCategoryFeed(categoryId, page, pageSize)
+        val provider = providerCacheKey
+        val key = "${provider}:$categoryId:$pageSize"
+        val lock = feedLocks[(key.hashCode() and Int.MAX_VALUE) % feedLocks.size]
+        lock.lock()
+        try {
+            if (provider != providerCacheKey) return@withContext emptyList<MovieSubject>() to emptyList<CategorySection>()
+            recentFeeds[key]?.takeIf { android.os.SystemClock.elapsedRealtime() - it.time < 2500L }?.let {
+                return@withContext it.data
+            }
+            val result = fetchCategoryFeed(categoryId, page, pageSize)
+            if (provider == providerCacheKey && (result.first.isNotEmpty() || result.second.isNotEmpty())) {
+                if (recentFeeds.size >= 32) recentFeeds.clear()
+                recentFeeds[key] = RecentFeed(android.os.SystemClock.elapsedRealtime(), result)
+            }
+            result
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private suspend fun fetchCategoryFeed(categoryId: Int, page: Int, pageSize: Int): Pair<List<MovieSubject>, List<CategorySection>> = withContext(Dispatchers.IO) {
         if (UiAuditCatalog.enabled) return@withContext UiAuditCatalog.movies(categoryId, page).take(pageSize) to UiAuditCatalog.sections(categoryId, page)
         val key = "${providerCacheKey}_$categoryId"
         val cached = if (page == 1) getCachedCategoryList(categoryId) to getCachedCategorySections(categoryId)

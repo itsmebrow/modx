@@ -291,8 +291,10 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private var downloadScanJob: Job? = null
     fun scanDownloadedFiles() {
-        viewModelScope.launch(Dispatchers.IO) {
+        downloadScanJob?.cancel()
+        downloadScanJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val app = getApplication<Application>()
                 val candidateDirs = getAllDownloadCandidateDirs(app)
@@ -308,9 +310,11 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
                     .sortedBy { it.name }
 
                 withContext(Dispatchers.Main) {
-                    downloadedFiles = files
+                    if (downloadedFiles != files) downloadedFiles = files
                     isDownloadScanLoaded = true
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
                     isDownloadScanLoaded = true

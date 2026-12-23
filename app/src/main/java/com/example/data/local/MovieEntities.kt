@@ -1,9 +1,10 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "favorites")
+@Entity(tableName = "favorites", indices = [Index(value = ["addedAt"])])
 data class FavoriteEntity(
     @PrimaryKey val id: String,
     val name: String,
@@ -14,7 +15,7 @@ data class FavoriteEntity(
     val addedAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "watch_history")
+@Entity(tableName = "watch_history", indices = [Index(value = ["subjectId"]), Index(value = ["timestamp"])])
 data class HistoryEntity(
     @PrimaryKey val id: String, // format: subjectId or subjectId_S{season}_E{episode}
     val subjectId: String,
