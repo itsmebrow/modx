@@ -344,7 +344,7 @@ fun HomeScreen(
                 item(key = "category_hero") {
                     CategoryHeroCarousel(bannerMovies, viewModel, listState)
                 }
-            } else if (isHomeTab || viewModel.isCategoryLoading) {
+            } else if (viewModel.isDashboardLoading || viewModel.isCategoryLoading) {
                 item(key = "category_hero") { CategoryHeroPlaceholder() }
             }
 
@@ -534,7 +534,7 @@ fun HomeScreen(
                         Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 80.dp, bottom = 40.dp),
+                            .padding(horizontal = 16.dp, vertical = 24.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
@@ -545,9 +545,9 @@ fun HomeScreen(
                                 imageVector = Icons.Filled.WifiOff,
                                 contentDescription = "Connection issue",
                                 tint = TextSecondary,
-                                modifier = Modifier.size(54.dp)
+                                modifier = Modifier.size(32.dp)
                             )
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = if (strictLanguageTab) "No confirmed audio matches" else "Unable to load feed",
                                 color = TextPrimary,
@@ -563,7 +563,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = { viewModel.refreshAllTabs(forceNetwork = true) },
-                                colors = ButtonDefaults.buttonColors(containerColor = CinematicRed),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Icon(Icons.Filled.Refresh, contentDescription = "Retry", modifier = Modifier.size(16.dp))
