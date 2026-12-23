@@ -2649,6 +2649,10 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         page: Int = 1,
         sort: String = "For You"
     ): List<MovieSubject> = withContext(Dispatchers.IO) {
+        if (com.example.data.repository.UiAuditCatalog.enabled) {
+            val category = when (channelId) { 1 -> 2; 2 -> 5; 1006 -> 8; else -> 0 }
+            return@withContext com.example.data.repository.UiAuditCatalog.movies(category, page)
+        }
         try {
             val qp = buildString {
                 append("channelId=$channelId&page=$page")
