@@ -120,7 +120,7 @@ fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Text("My Watchlist", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Text("My Watchlist", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
         }
 
         if (favorites.isEmpty()) {
@@ -128,7 +128,7 @@ fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Filled.BookmarkAdd, contentDescription = "Watchlist empty", tint = TextSecondary, modifier = Modifier.size(64.dp))
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Your watchlist is empty", color = TextSecondary, fontSize = 15.sp)
+                    Text("Your watchlist is empty", color = TextSecondary, fontSize = 13.sp)
                 }
             }
         } else {
@@ -170,8 +170,8 @@ fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(englishUiText(movie.name, "Title unavailable in English"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            Text((movie.year ?: "Not available") + " • " + if (movie.isTvShow) "TV Show" else "Movie", fontSize = 13.sp, color = TextSecondary)
+                            Text(englishUiText(movie.name, "Title unavailable in English"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                            Text((movie.year ?: "Not available") + " • " + if (movie.isTvShow) "TV Show" else "Movie", fontSize = 12.sp, color = TextSecondary)
                         }
                         IconButton(onClick = {
                             val subjectId = if (viewModel.isAniFam) {
@@ -229,7 +229,7 @@ fun HistoryScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Continue Watching", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Text("Continue Watching", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
         }
 
         if (groupedHistory.isEmpty()) {
@@ -237,7 +237,7 @@ fun HistoryScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Filled.PlayCircleOutline, contentDescription = "History empty", tint = TextSecondary, modifier = Modifier.size(64.dp))
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("No playback history available", color = TextSecondary, fontSize = 15.sp)
+                    Text("No playback history available", color = TextSecondary, fontSize = 13.sp)
                 }
             }
         } else {
@@ -284,12 +284,12 @@ fun HistoryScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                             )
                             Spacer(modifier = Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(englishUiText(item.name, "Title unavailable in English"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(englishUiText(item.name, "Title unavailable in English"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 if (item.isTvShow) {
                                     Text(
                                         text = "${episodesList.size} episodes watched • Tap to view",
-                                        fontSize = 13.sp,
+                                        fontSize = 12.sp,
                                         color = AccentAmber,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -352,7 +352,7 @@ fun HistoryScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("Season ${epItem.season} Ep ${epItem.episode}", fontSize = 13.sp, color = AccentAmber, fontWeight = FontWeight.Bold)
+                                            Text("Season ${epItem.season} Ep ${epItem.episode}", fontSize = 12.sp, color = AccentAmber, fontWeight = FontWeight.Bold)
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(formattedProgress, fontSize = 11.sp, color = TextSecondary)
                                             Spacer(modifier = Modifier.height(4.dp))

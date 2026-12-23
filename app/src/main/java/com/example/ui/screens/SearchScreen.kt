@@ -153,7 +153,7 @@ fun MovieGridItem(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = movie.englishUiTitle(),
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
             color = TextPrimary,
@@ -232,7 +232,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 16.dp)) {
-        Text("Search", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 14.dp))
+        Text("Search", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp))
         OutlinedTextField(
             value = searchInput,
             onValueChange = { value ->
@@ -242,7 +242,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 if (value.isNotBlank()) viewModel.loadSearchSuggestions(value)
                 else viewModel.loadSearchSuggestions()
             },
-            placeholder = { Text("Movies, series, anime and more", color = TextSecondary, fontSize = 13.sp) },
+            placeholder = { Text("Movies, series, anime and more", color = TextSecondary, fontSize = 12.sp) },
             leadingIcon = { IconButton(onClick = { submit(searchInput) }) {
                 Icon(Icons.Filled.Search, contentDescription = "Search", tint = Color.White)
             } },
@@ -259,7 +259,8 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 focusedBorderColor = Color.White.copy(alpha = 0.65f), unfocusedBorderColor = Color.Transparent,
                 cursorColor = Color.White
             ),
-            shape = RoundedCornerShape(16.dp), singleLine = true,
+            shape = RoundedCornerShape(10.dp), singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.fillMaxWidth().testTag("search_text_input")
         )
         Spacer(Modifier.height(14.dp))
@@ -272,7 +273,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 if (searchInput.isBlank() && recentSearches.isNotEmpty()) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Recent searches", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                            Text("Recent searches", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
                             TextButton(onClick = { saveRecent(emptyList()) }) { Text("Clear all", color = TextSecondary) }
                         }
                     }
@@ -283,7 +284,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                         ) {
                             Icon(Icons.Filled.History, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(12.dp))
-                            Text(query, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(query, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             IconButton(onClick = { saveRecent(recentSearches.filterNot { it == query }) }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Remove search", tint = TextSecondary, modifier = Modifier.size(17.dp))
                             }
@@ -291,11 +292,11 @@ fun SearchScreen(viewModel: MovieViewModel) {
                     }
                 }
                 item {
-                    Text(if (searchInput.isBlank()) "Trending searches" else "Suggestions", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                    Text(if (searchInput.isBlank()) "Trending searches" else "Suggestions", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 }
                 itemsIndexed(suggestions, key = { _, name -> "suggestion:$name" }) { index, name ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF171717)).clickable { submit(name) }.padding(13.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF171717)).clickable { submit(name) }.padding(horizontal = 10.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(30.dp).background(Color(0xFF282828), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
@@ -303,7 +304,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                             else Icon(Icons.Filled.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(17.dp))
                         }
                         Spacer(Modifier.width(12.dp))
-                        Text(englishUiText(name, "Title unavailable in English"), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(englishUiText(name, "Title unavailable in English"), color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Icon(if (searchInput.isBlank()) Icons.Filled.TrendingUp else Icons.Filled.NorthWest, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -320,14 +321,14 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                     Icon(Icons.Filled.SearchOff, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(56.dp))
                     Spacer(Modifier.height(16.dp))
-                    Text("No results found", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Try a different title or spelling.", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
+                    Text("No results found", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Try a different title or spelling.", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
                     TextButton(onClick = { if (viewModel.canSearchLoadMore) viewModel.loadMoreSearchResults() else submit(searchInput) }) { Text(if (viewModel.canSearchLoadMore) "Load more results" else "Try again", color = Color.White) }
                 }
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Search results", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Search results", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("${results.size} loaded", color = TextSecondary, fontSize = 12.sp)
             }
             LazyVerticalGrid(

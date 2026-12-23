@@ -2259,13 +2259,13 @@ private fun saveCineflixPhoto(context: android.content.Context, uri: android.net
 
 @Composable
 private fun CineflixProfileRow(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF252525)), contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF252525)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text(description, color = Color(0xFFAAAAAA), fontSize = 12.sp)
         }
         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF777777), modifier = Modifier.size(20.dp))
@@ -2274,9 +2274,9 @@ private fun CineflixProfileRow(icon: ImageVector, title: String, description: St
 
 @Composable
 private fun CineflixProfileGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFAAAAAA), modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 7.dp))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF151515))
-        .border(1.dp, Color(0xFF282828), RoundedCornerShape(17.dp)), content = content)
+    Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFAAAAAA), modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 7.dp))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF151515))
+        .border(1.dp, Color(0xFF282828), RoundedCornerShape(12.dp)), content = content)
 }
 
 @Composable
@@ -2381,14 +2381,14 @@ fun SettingsScreen(
         text = { Text("Premium is coming soon. Plans and purchases are not available yet. All current features remain free.", color = Color(0xFFCCCCCC)) },
         confirmButton = { TextButton(onClick = { showPremium = false }) { Text("Got it", color = Color.White) } }
     )
-    Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp)) {
-        Text("Profile", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+    Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Text("Profile", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFF242424), Color(0xFF111111))))
-            .border(1.dp, Color(0xFF333333), RoundedCornerShape(22.dp)).padding(18.dp),
+            .border(0.75.dp, Color(0xFF333333), RoundedCornerShape(22.dp)).padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF303030)).border(1.dp, Color(0xFF555555), CircleShape), contentAlignment = Alignment.Center) {
                     if (localPhoto != null) AsyncImage(model = localPhoto, contentDescription = "Profile picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else if (account?.photoUrl != null) AsyncImage(model = account.photoUrl.toString(), contentDescription = "Profile picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -2399,25 +2399,25 @@ fun SettingsScreen(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text(name, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(account?.email ?: "Guest profile", fontSize = 13.sp, color = Color(0xFFAAAAAA), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(account?.email ?: "Guest profile", fontSize = 12.sp, color = Color(0xFFAAAAAA), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = { showAccount = true }, shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
                 Text(if (account == null) "Sign in / Create account" else "Manage account")
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF191919)).border(1.dp, Color(0xFF393939), RoundedCornerShape(17.dp))
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF191919)).border(1.dp, Color(0xFF393939), RoundedCornerShape(12.dp))
             .clickable { showPremium = true }.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Filled.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
             Column(Modifier.weight(1f)) {
-                Text("CineFlix Premium", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("CineFlix Premium", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text("Coming soon", color = Color(0xFFAAAAAA), fontSize = 12.sp)
             }
             Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF888888))
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         CineflixProfileGroup("Account") {
             CineflixProfileRow(Icons.Filled.Person, "Account & security", if (account == null) "Sign in with Google or email" else "Manage your verified account") { showAccount = true }
             if (account == null) {
@@ -2452,7 +2452,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.cineflix_splash_mark), null, Modifier.size(23.dp))
-            Text("CineFlix", color = Color(0xFFAAAAAA), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("CineFlix", color = Color(0xFFAAAAAA), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(80.dp))
     }

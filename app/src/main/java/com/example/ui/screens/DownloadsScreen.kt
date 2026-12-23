@@ -504,7 +504,7 @@ fun DownloadItemOptionsMenu(
             shadowElevation = 8.dp
         ) {
             DropdownMenuItem(
-                text = { Text("Save", color = Color.White, fontSize = 14.sp) },
+                text = { Text("Save", color = Color.White, fontSize = 13.sp) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Filled.Save,
@@ -520,7 +520,7 @@ fun DownloadItemOptionsMenu(
             )
 
             DropdownMenuItem(
-                text = { Text("Share", color = Color.White, fontSize = 14.sp) },
+                text = { Text("Share", color = Color.White, fontSize = 13.sp) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Filled.Share,
@@ -536,7 +536,7 @@ fun DownloadItemOptionsMenu(
             )
 
             DropdownMenuItem(
-                text = { Text("Delete", color = Color(0xFFEF4444), fontSize = 14.sp) },
+                text = { Text("Delete", color = Color(0xFFEF4444), fontSize = 13.sp) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Filled.Delete,
@@ -813,13 +813,13 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 Text(
                     text = if (hasPermission) "No Downloads Yet" else "Storage Permission Required",
                     color = TextPrimary,
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Downloaded media will appear here.",
                     color = TextSecondary,
-                    fontSize = 14.sp
+                    fontSize = 13.sp
                 )
             }
         } else {
@@ -827,27 +827,27 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 Text(
                     text = "Downloads",
                     color = TextPrimary,
-                    fontSize = 24.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(16.dp)
                 )
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(Color(0xFF151515), RoundedCornerShape(18.dp)).padding(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).background(Color(0xFF151515), RoundedCornerShape(12.dp)).padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Filled.Storage, contentDescription = null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(19.dp))
                         Text("Downloaded storage", color = TextSecondary, fontSize = 12.sp)
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(if (completedBytes == 0L) "0 MB" else formatDownloadSize(completedBytes), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text(if (completedBytes == 0L) "0 MB" else formatDownloadSize(completedBytes), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
                     HorizontalDivider(color = Color(0xFF303030))
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text("${downloadedFiles.size}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("${downloadedFiles.size}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text("Downloaded videos", color = TextSecondary, fontSize = 11.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("${activeDownloads.size}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("${activeDownloads.size}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text("Active downloads", color = TextSecondary, fontSize = 11.sp)
                         }
                     }
@@ -855,9 +855,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("All", "Active", "Completed").forEach { filter ->
                         val selected = downloadFilter == filter
-                        Box(Modifier.clip(RoundedCornerShape(24.dp)).background(if (selected) Color.White else Color(0xFF202020)).clickable { downloadFilter = filter }.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                            Text(filter, color = if (selected) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                        CompactCategoryChip(filter, selected) { downloadFilter = filter }
                     }
                 }
                 androidx.compose.foundation.lazy.LazyColumn(
@@ -869,13 +867,13 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Filled.DownloadDone, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(32.dp))
                                 Spacer(Modifier.height(12.dp))
-                                Text(if (downloadFilter == "Active") "No active downloads" else "No completed downloads", color = TextSecondary, fontSize = 14.sp)
+                                Text(if (downloadFilter == "Active") "No active downloads" else "No completed downloads", color = TextSecondary, fontSize = 13.sp)
                             }
                         }
                     }
                     if (downloadFilter != "Completed" && activeDownloads.isNotEmpty()) {
                         item {
-                            Text("Active downloads · ${activeDownloads.size}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+                            Text("Active downloads · ${activeDownloads.size}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
                         }
                         items(activeDownloads, key = { "active:${it.id}" }) { active ->
                             val cineflixDir = remember {
@@ -942,7 +940,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                     Text(
                                         text = englishUiText(active.title, "Download"),
                                         color = TextPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -1035,7 +1033,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                     }
                     if (downloadFilter != "Active" && downloadedFiles.isNotEmpty()) {
                         item {
-                            Text("Completed · ${downloadedFiles.size} videos", color = TextSecondary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+                            Text("Completed · ${downloadedFiles.size} videos", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
                         }
                         val groupedFiles = downloadedFiles.groupBy { file ->
                             val name = file.nameWithoutExtension
@@ -1240,7 +1238,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                         Text(
                                             text = englishUiText(showName, "Downloaded title"),
                                             color = TextPrimary,
-                                            fontSize = 15.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
@@ -1249,7 +1247,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                         Text(
                                             text = if (filesForShow.size > 1) "${filesForShow.size} episodes · ${formatDownloadSize(filesForShow.sumOf { it.length() })}" else formatDownloadSize(filesForShow.first().length()),
                                             color = TextSecondary,
-                                            fontSize = 13.sp
+                                            fontSize = 12.sp
                                         )
                                     }
                                     IconButton(onClick = {
@@ -1281,7 +1279,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                 shadowElevation = 8.dp
                                             ) {
                                                 DropdownMenuItem(
-                                                    text = { Text("Save All (${filesForShow.size})", color = Color.White, fontSize = 14.sp) },
+                                                    text = { Text("Save All (${filesForShow.size})", color = Color.White, fontSize = 13.sp) },
                                                     leadingIcon = {
                                                         Icon(
                                                             imageVector = Icons.Filled.Save,
@@ -1299,7 +1297,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                 )
 
                                                 DropdownMenuItem(
-                                                    text = { Text("Delete All (${filesForShow.size})", color = Color(0xFFEF4444), fontSize = 14.sp) },
+                                                    text = { Text("Delete All (${filesForShow.size})", color = Color(0xFFEF4444), fontSize = 13.sp) },
                                                     leadingIcon = {
                                                         Icon(
                                                             imageVector = Icons.Filled.Delete,
@@ -1360,7 +1358,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     val epMatch = Regex("_S(\\d+)E(\\d+)").find(file.nameWithoutExtension)
                                                     val epName = if (epMatch != null) "Season ${epMatch.groupValues[1]} Episode ${epMatch.groupValues[2]}" else file.nameWithoutExtension
-                                                    Text(text = englishUiText(epName, "Episode"), color = TextPrimary, fontSize = 13.sp)
+                                                    Text(text = englishUiText(epName, "Episode"), color = TextPrimary, fontSize = 12.sp)
                                                     Text(text = formatDownloadSize(file.length()), color = TextSecondary, fontSize = 11.sp)
                                                 }
                                                 DownloadItemOptionsMenu(
@@ -1441,7 +1439,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                     Text(
                         text = "Play With",
                         color = TextPrimary,
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                     val epMatch = Regex("_S(\\d+)E(\\d+)").find(fileToPlay.nameWithoutExtension)
@@ -1454,7 +1452,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                     Text(
                         text = englishUiText(displayName, "Downloaded title"),
                         color = TextSecondary,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp, bottom = 16.dp)
@@ -1498,7 +1496,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                 Text(
                                     text = "CineFlix Player",
                                     color = TextPrimary,
-                                    fontSize = 15.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -1526,7 +1524,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                         Text(
                             text = "Other Installed Players",
                             color = TextSecondary,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
@@ -1569,7 +1567,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                     Text(
                                         text = player.name,
                                         color = TextPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
@@ -1610,7 +1608,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             Text(
                                 text = "System Dialog / More Apps...",
                                 color = TextPrimary,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
