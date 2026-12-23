@@ -155,9 +155,6 @@ fun MovieBoxApp(viewModel: MovieViewModel) {
                 "splash" -> SplashScreen(isReady = isContentReady, onFinish = {
                     route = CineflixEntryAccount.nextRoute(context)
                 })
-                "onboarding" -> CineflixFirstRun(onDone = {
-                    route = CineflixEntryAccount.nextRoute(context)
-                })
                 "account" -> CineflixAccountPage(firstRun = true, onClose = { route = "home" })
                 else -> CineflixMobileSessionGate(onAccessLost = { viewModel.lockAdultCategory() }) { MainContent(viewModel) }
             }

@@ -81,16 +81,11 @@ internal object CineflixEntryAccount {
     } catch (_: Exception) { null }
 
     fun isVerified(user: FirebaseUser?) = user != null && !user.isAnonymous && user.isEmailVerified
-    fun onboardingDone(context: Context) = context.getSharedPreferences("cineflix_onboarding", Context.MODE_PRIVATE).getBoolean("completed_v2", false)
-    fun finishOnboarding(context: Context) {
-        context.getSharedPreferences("cineflix_onboarding", Context.MODE_PRIVATE).edit().putBoolean("completed_v2", true).apply()
-    }
     fun entryDone(context: Context) = context.getSharedPreferences("cineflix_account_entry", Context.MODE_PRIVATE).getBoolean("entry_complete", false)
     fun finishEntry(context: Context) {
         context.getSharedPreferences("cineflix_account_entry", Context.MODE_PRIVATE).edit().putBoolean("entry_complete", true).apply()
     }
     fun nextRoute(context: Context): String = when {
-        !onboardingDone(context) -> "onboarding"
         authOrNull()?.currentUser?.let { !it.isAnonymous && !it.isEmailVerified } == true -> "account"
         isVerified(authOrNull()?.currentUser) || entryDone(context) -> "home"
         else -> "account"
@@ -121,54 +116,6 @@ private fun CineflixEntryBrand() {
         Image(painterResource(R.drawable.cineflix_splash_mark), "CineFlix", Modifier.size(48.dp))
         Text("Cine", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
         Text("Flix", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE50914))
-    }
-}
-
-@Composable
-fun CineflixFirstRun(onDone: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(pageCount = { 3 })
-    val titles = listOf("Discover your next favorite", "Your cinema. Your way.", "Take entertainment with you")
-    val subtitles = listOf(
-        "Explore movies, series and anime in one place.",
-        "Enjoy full-screen playback with the available video quality and audio languages.",
-        "Save available titles for offline viewing and keep your favorites close."
-    )
-    val artwork = listOf(R.drawable.cineflix_intro_discover, R.drawable.cineflix_intro_watch, R.drawable.cineflix_intro_download)
-    fun finish() { CineflixEntryAccount.finishOnboarding(context); onDone() }
-    BackHandler(enabled = pager.currentPage > 0) { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
-    Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            CineflixEntryBrand()
-            TextButton(onClick = { finish() }) { Text("Skip", color = Color(0xFFBDBDBD)) }
-        }
-        HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
-            Column(Modifier.fillMaxSize().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF161616))) {
-                    Image(painterResource(artwork[page]), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .65f)))))
-                }
-                Spacer(Modifier.height(24.dp))
-                Text(titles[page], fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(12.dp))
-                Text(subtitles[page], fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFFBDBDBD), textAlign = TextAlign.Center)
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center) {
-            repeat(3) { step ->
-                Box(Modifier.padding(horizontal = 3.dp).width(if (step == pager.currentPage) 26.dp else 7.dp).height(5.dp).background(if (step == pager.currentPage) Color.White else Color(0xFF494949), RoundedCornerShape(5.dp)))
-            }
-        }
-        Button(onClick = {
-            if (pager.currentPage == 2) finish() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-        }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(56.dp)) {
-            Text(if (pager.currentPage == 2) "Get started" else "Continue", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        }
-        TextButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }, enabled = pager.currentPage > 0, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("Back", color = if (pager.currentPage > 0) Color.White else Color.Transparent)
-        }
     }
 }
 
