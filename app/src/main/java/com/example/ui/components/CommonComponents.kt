@@ -91,73 +91,14 @@ fun DashboardShimmerScreen() {
             .fillMaxSize()
             .background(ObsidianDark)
     ) {
-        // Shimmer Hero Banner Placeholder
+        // Match the full-width artwork and lower thumbnail carousel.
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(350.dp)
-                    .shimmerEffect()
-            ) {
-                // Bottom shading gradient
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, ObsidianDark)
-                            )
-                        )
-                )
-
-                // Text lines placeholders
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomStart)
-                        .padding(20.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(80.dp)
-                            .height(16.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .shimmerEffect()
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .shimmerEffect()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.4f)
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .shimmerEffect()
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Row {
-                        Box(
-                            modifier = Modifier
-                                .width(110.dp)
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .shimmerEffect()
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(40.dp)
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .shimmerEffect()
-                        )
-                    }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().height((maxWidth * 0.78f).coerceIn(250.dp, 410.dp)).shimmerEffect())
+                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(Modifier.weight(0.8f).height(76.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF303034)))
+                    Box(Modifier.weight(0.2f).height(76.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF303034)))
                 }
             }
         }

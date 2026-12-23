@@ -164,13 +164,13 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     // Keep the same Details content under the existing Mini Player.
                     item(key = "detail_information") {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Box(Modifier.width(3.dp).height(23.dp).background(Color(0xFFE50914), RoundedCornerShape(3.dp)))
-                                Text(displayTitle, color = Color.White, fontSize = 20.sp, lineHeight = 24.sp,
+                                Text(displayTitle, color = Color.White, fontSize = 18.sp, lineHeight = 22.sp,
                                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2,
                                     overflow = TextOverflow.Ellipsis)
                                 TextButton(onClick = { showInfo = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
@@ -197,7 +197,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DetailActionButton(
-                                    label = if (isFav) "Saved" else "Wishlist",
+                                    label = if (isFav) "Saved" else "My List",
                                     icon = if (isFav) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                     modifier = Modifier.weight(1f),
                                     onClick = { viewModel.toggleFavorite(subject) }
@@ -222,6 +222,17 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 )
                             }
 
+                            if (viewModel.isLoadingDetails || viewModel.isLoadingEpisodes || viewModel.isPlaybackLoading) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                    Text(when {
+                                        viewModel.isPlaybackLoading -> "Preparing video…"
+                                        viewModel.isLoadingEpisodes -> "Loading episodes…"
+                                        else -> "Loading details…"
+                                    }, color = TextSecondary, fontSize = 12.sp)
+                                }
+                            }
                             val audioOptions = (viewModel.originalSubjectDetail?.resourceDetectors.orEmpty() +
                                 subject.resourceDetectors + listOfNotNull(viewModel.selectedResource))
                                 .distinctBy { it.resourceId }.filter { it.resourceId.isNotBlank() && it.name.isNotBlank() }
@@ -448,8 +459,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
 
 @Composable
 private fun DetailResourceButton(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(50.dp),
-        shape = RoundedCornerShape(13.dp), color = Color(0xFF191919),
+    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(44.dp),
+        shape = RoundedCornerShape(12.dp), color = Color(0xFF191919),
         border = BorderStroke(1.dp, Color(0xFF333333))) {
         Row(Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(32.dp).background(Color(0xFF292929), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
@@ -487,8 +498,8 @@ private fun DetailSectionHeading(label: String, modifier: Modifier = Modifier) {
 @Composable
 private fun DetailActionButton(label: String, icon: ImageVector, modifier: Modifier = Modifier,
     enabled: Boolean = true, loading: Boolean = false, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = modifier.height(46.dp),
-        shape = RoundedCornerShape(15.dp), color = Color(0xFF181818), border = BorderStroke(1.dp, Color(0xFF393939))) {
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier.height(40.dp),
+        shape = RoundedCornerShape(12.dp), color = Color(0xFF181818), border = BorderStroke(1.dp, Color(0xFF393939))) {
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)

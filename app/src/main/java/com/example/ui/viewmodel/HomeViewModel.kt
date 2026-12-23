@@ -556,7 +556,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val rankingId = if (section.deepLink.contains("rankingListId=")) {
             section.deepLink.substringAfter("rankingListId=").substringBefore("&").ifEmpty { null }
         } else {
-            null
+            section.rankingListId.takeIf { it.isNotBlank() }
         }
         val catType = categoryTypeOverride ?: if (section.deepLink.contains("category=")) {
             section.deepLink.substringAfter("category=").substringBefore("&")

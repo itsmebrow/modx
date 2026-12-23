@@ -9,6 +9,7 @@ import com.example.ui.components.MovieGridItem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.border
@@ -62,7 +63,7 @@ fun MovieBoxSectionRow(
     onItemClick: (MovieSubject) -> Unit
 ) {
     val context = LocalContext.current
-    val shape = section.cardShape.uppercase()
+    val shape = if (section.cardShape.equals("CHIP", true) || section.items.all { it.itemType.equals("FILTER", true) }) "CHIP" else if (section.type.contains("RANKING", true) && section.cardShape.equals("PORTRAIT", true)) "RANKED" else section.cardShape.uppercase()
     val showHeader = (index > 0 || shape == "CHIP" || shape == "STAR" || shape == "SQUARE" || shape == "WIDE" || shape == "TALL_CARD") && section.title.isNotBlank()
 
     Column(
@@ -87,7 +88,7 @@ fun MovieBoxSectionRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                if (shape == "PORTRAIT" || shape == "RANKED") {
+                if (shape in setOf("PORTRAIT", "RANKED", "CHIP", "WIDE", "SQUARE", "TALL_CARD")) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -113,7 +114,7 @@ fun MovieBoxSectionRow(
             }
         }
 
-        val uniqueItems = section.items.distinctBy { it.id }
+        val uniqueItems = section.items.distinctBy { it.id.ifBlank { it.name + "|" + it.deepLink } }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(if (shape == "CHIP") 10.dp else 12.dp)
@@ -124,13 +125,13 @@ fun MovieBoxSectionRow(
                         val isAllChip = item.name.equals("All", ignoreCase = true)
                         Box(
                             modifier = Modifier
-                                .width(if (isAllChip) 58.dp else 116.dp)
-                                .height(48.dp)
+                                .width(if (isAllChip) 72.dp else 108.dp)
+                                .height(if (isAllChip) 72.dp else 72.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(ObsidianCard)
                                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
                                 .clickable { onItemClick(item) },
-                            contentAlignment = if (isAllChip) Alignment.Center else Alignment.CenterStart
+                            contentAlignment = if (isAllChip) Alignment.Center else Alignment.BottomStart
                         ) {
                             if (item.poster.isNotBlank()) {
                                 OptimizedSectionImage(
@@ -144,7 +145,7 @@ fun MovieBoxSectionRow(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(Color.Black.copy(alpha = 0.55f))
+                                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.12f), Color.Black.copy(alpha = 0.88f))))
                                 )
                             }
                             Text(
@@ -152,9 +153,9 @@ fun MovieBoxSectionRow(
                                 color = Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp)
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -399,12 +400,16 @@ fun MovieBoxFilterSheet(
     var selectedCountry by remember { mutableStateOf(if (sourceTab == 20) "India" else initialCountry.ifBlank { "All" }) }
     var selectedYear by remember { mutableStateOf("All") }
     var selectedLanguage by remember { mutableStateOf("All") }
+    var selectedSort by remember { mutableStateOf("For You") }
+    var showMoreFilters by remember { mutableStateOf(false) }
+    var draftLanguage by remember { mutableStateOf("All") }
+    var draftSort by remember { mutableStateOf("For You") }
     val languages = listOf("All", "Hindi", "English", "Japanese", "Bangla", "Korean", "Chinese")
     fun matches(movie: MovieSubject): Boolean {
         val tab = if (sourceTab != 0) sourceTab else when (selectedChannel) { 1 -> 2; 2 -> 5; 1006 -> 8; else -> 0 }
         val audio = listOfNotNull(movie.originalLanguage) + movie.dubs + movie.resourceDetectors.map { it.name }
         val langCodes = when (selectedLanguage) { "Hindi" -> setOf("hi", "hin"); "English" -> setOf("en", "eng"); "Japanese" -> setOf("ja", "jpn"); "Bangla" -> setOf("bn", "ben", "bengali"); "Korean" -> setOf("ko", "kor"); "Chinese" -> setOf("zh", "zho", "chi", "mandarin"); else -> emptySet() }
-        return !movie.isNigeriaCatalogTitle() && movie.matchesCineflixTab(tab) && (selectedGenre == "All" || movie.genres.any { englishCatalogLabel(it).equals(selectedGenre, true) }) && (selectedLanguage == "All" || audio.any { label -> label.contains(selectedLanguage, true) || label.lowercase(java.util.Locale.ROOT).substringBefore('-') in langCodes })
+        return !movie.isNigeriaCatalogTitle() && (movie.matchesCineflixTab(tab) || (tab == 8 && selectedChannel == 1006 && movie.genres.isEmpty() && movie.itemType.equals("SUBJECT", true))) && (selectedGenre == "All" || movie.genres.isEmpty() || movie.genres.any { englishCatalogLabel(it).equals(selectedGenre, true) }) && (selectedLanguage == "All" || audio.any { label -> label.contains(selectedLanguage, true) || label.lowercase(java.util.Locale.ROOT).substringBefore('-') in langCodes })
     }
     var results by remember { mutableStateOf<List<MovieSubject>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -553,6 +558,9 @@ fun MovieBoxFilterSheet(
                     onClick = { activeDropdown = "year" }
                 )
                 FilterDropdownChip(label = if (selectedLanguage == "All") "Language" else selectedLanguage, active = selectedLanguage != "All", onClick = { activeDropdown = "language" })
+                FilterDropdownChip(label = "More Filters", active = selectedSort != "For You", onClick = {
+                    draftLanguage = selectedLanguage; draftSort = selectedSort; showMoreFilters = true
+                })
             }
 
             if (isLoading) {
@@ -564,7 +572,12 @@ fun MovieBoxFilterSheet(
                     Text("No results found", color = TextSecondary, fontSize = 14.sp)
                 }
             } else {
-                val chunked = results.chunked(3)
+                val displayed = when (selectedSort) {
+                    "Latest" -> results.sortedByDescending { it.year?.toIntOrNull() ?: 0 }
+                    "Rating" -> results.sortedByDescending { it.rating?.toDoubleOrNull() ?: 0.0 }
+                    else -> results
+                }
+                val chunked = displayed.chunked(3)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -604,6 +617,34 @@ fun MovieBoxFilterSheet(
             }
         }
 
+        if (showMoreFilters) {
+            CineflixAlertDialog(
+                onDismissRequest = { showMoreFilters = false },
+                title = { Text("More Filters", color = Color.White, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Sort loaded results", color = TextSecondary, fontSize = 12.sp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(listOf("For You", "Latest", "Rating")) { option ->
+                                FilterChip(selected = draftSort == option, onClick = { draftSort = option }, label = { Text(option) })
+                            }
+                        }
+                        Text("Language", color = TextSecondary, fontSize = 12.sp)
+                        languages.chunked(2).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { option ->
+                                    FilterChip(selected = draftLanguage == option, onClick = { draftLanguage = option }, label = { Text(option) })
+                                }
+                            }
+                        }
+                    }
+                },
+                dismissButton = { TextButton(onClick = { draftLanguage = "All"; draftSort = "For You" }) { Text("Reset") } },
+                confirmButton = { TextButton(onClick = {
+                    selectedLanguage = draftLanguage; selectedSort = draftSort; showMoreFilters = false
+                }) { Text("Confirm") } }
+            )
+        }
         if (activeDropdown != null) {
             val (title, opts, current) = when (activeDropdown) {
                 "genre" -> Triple("Genre", genres, selectedGenre)
