@@ -168,6 +168,27 @@ fun MovieGridItem(
     titleMaxLines: Int = 1,
     onClick: () -> Unit
 ) {
+    MoviePosterContent(movie, modifier, titleMaxLines, null, onClick)
+}
+
+@Composable
+fun RankedMovieGridItem(
+    movie: MovieSubject,
+    rank: Int,
+    modifier: Modifier = Modifier.width(110.dp),
+    onClick: () -> Unit
+) {
+    MoviePosterContent(movie, modifier, 1, rank, onClick)
+}
+
+@Composable
+private fun MoviePosterContent(
+    movie: MovieSubject,
+    modifier: Modifier,
+    titleMaxLines: Int,
+    rank: Int?,
+    onClick: () -> Unit
+) {
     Column(
         modifier = modifier
             .clickable { onClick() }
@@ -204,6 +225,18 @@ fun MovieGridItem(
                 error = placeholderPainter,
                 modifier = Modifier.fillMaxSize()
             )
+            if (rank != null) {
+                val size = if (rank < 10) 66.sp else if (rank < 100) 48.sp else 34.sp
+                Text(
+                    text = rank.toString(),
+                    color = Color.White.copy(alpha = 0.42f),
+                    fontWeight = FontWeight.Black,
+                    fontSize = size,
+                    lineHeight = size,
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 1.dp)
+                )
+            }
             PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd))
         }
         Spacer(modifier = Modifier.height(6.dp))

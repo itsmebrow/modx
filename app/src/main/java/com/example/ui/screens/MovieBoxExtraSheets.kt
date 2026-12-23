@@ -6,6 +6,7 @@ import com.example.data.model.englishUiDescription
 
 import com.example.ui.components.PosterAudioBadges
 import com.example.ui.components.MovieGridItem
+import com.example.ui.components.RankedMovieGridItem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -63,7 +64,15 @@ fun MovieBoxSectionRow(
     onItemClick: (MovieSubject) -> Unit
 ) {
     val context = LocalContext.current
-    val shape = if (section.cardShape.equals("CHIP", true) || section.items.all { it.itemType.equals("FILTER", true) }) "CHIP" else if (section.type.contains("RANKING", true) && section.cardShape.equals("PORTRAIT", true)) "RANKED" else section.cardShape.uppercase()
+    val isRankedShelf = section.type.contains("RANKING", true) ||
+        section.type.contains("TRENDING", true) ||
+        section.title.contains("Trending", true) ||
+        section.title.trim().equals("Top Movies", true) ||
+        section.title.trim().equals("Top Series", true) ||
+        section.title.trim().equals("Top TV Series", true)
+    val shape = if (section.cardShape.equals("CHIP", true) || section.items.all { it.itemType.equals("FILTER", true) }) "CHIP"
+        else if (isRankedShelf && section.cardShape.equals("PORTRAIT", true)) "RANKED"
+        else section.cardShape.uppercase()
     val showHeader = (index > 0 || shape == "CHIP" || shape == "STAR" || shape == "SQUARE" || shape == "WIDE" || shape == "TALL_CARD") && section.title.isNotBlank()
 
     Column(
@@ -325,19 +334,8 @@ fun MovieBoxSectionRow(
                 }
 
                 "RANKED" -> {
-                    itemsIndexed(uniqueItems, key = { _, it -> it.id }) { rankIdx, movie ->
-                        Box(modifier = Modifier.width(115.dp)) {
-                            MovieGridItem(movie) { onItemClick(movie) }
-                            Text(
-                                text = "${rankIdx + 1}",
-                                color = Color.White.copy(alpha = 0.92f),
-                                fontSize = 36.sp,
-                                fontWeight = FontWeight.Black,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(end = 6.dp, bottom = 28.dp)
-                            )
-                        }
+                    itemsIndexed(uniqueItems, key = { index, movie -> "${movie.id}:$index" }) { rankIdx, movie ->
+                        RankedMovieGridItem(movie, rank = rankIdx + 1) { onItemClick(movie) }
                     }
                 }
 
