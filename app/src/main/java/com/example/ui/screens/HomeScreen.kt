@@ -9,6 +9,15 @@ import com.example.ui.components.PosterAudioBadges
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -154,6 +163,8 @@ fun HomeScreen(
         else combined
     }
     val selectedTab = specialTab ?: viewModel.selectedCategoryTab
+    var heroHeaderTint by remember(selectedTab) { mutableStateOf(Color.Black) }
+    val headerTint by animateColorAsState(heroHeaderTint, animationSpec = tween(500), label = "heroHeaderTint")
     val isHomeTab = selectedTab == 0
     BackHandler(enabled = specialTab != null) { specialTab = null }
     if (confirmAdult) {
@@ -221,13 +232,11 @@ fun HomeScreen(
                 it.type.equals("TRENDING", ignoreCase = true)
         }
         if (trendingIndex >= 0) {
-            validSections.drop(trendingIndex)
+            (validSections.take(trendingIndex).filter { it.cardShape.equals("CHIP", true) || it.cardShape.equals("RANKED", true) || it.type.contains("RANKING", true) } + validSections.drop(trendingIndex)).distinctBy { listOf(it.title, it.type, it.deepLink, it.rankingListId) }
         } else {
             // Some providers do not label their trending shelf; use their existing
             // trending feed and keep regular catalog shelves, not shortcut chips.
-            val catalog = validSections.filter {
-                it.cardShape.uppercase() !in setOf("CHIP", "STAR", "SQUARE", "WIDE", "TALL_CARD")
-            }
+            val catalog = validSections
             val trendingItems = trending.filter { it.id.isNotBlank() && it.id != "0" }.distinctBy { it.id }
             if (trendingItems.isNotEmpty()) listOf(CategorySection("Trending Now", "TRENDING", trendingItems)) + catalog
             else catalog
@@ -270,7 +279,7 @@ fun HomeScreen(
     } else {
         Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                modifier = Modifier.fillMaxWidth().background(headerTint).padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -284,7 +293,7 @@ fun HomeScreen(
                 Spacer(Modifier.width(10.dp))
                 Row(
                     modifier = Modifier.weight(1f).height(34.dp)
-                        .clip(RoundedCornerShape(18.dp)).background(Color(0xFF202020))
+                        .clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.13f))
                         .clickable(onClick = onSearch).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -311,6 +320,7 @@ fun HomeScreen(
                             onOpenFilter = { genre -> openCategoryFilters(tab); filterSheetConfig = Triple(1, if (genre == "All") "Animation" else genre, "All") },
                             onCache = { specialCache[tab] = it },
                             onChromeHidden = setChromeHidden,
+                            onAmbientChange = { heroHeaderTint = it },
                             contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)
                         )
                     }
@@ -336,7 +346,7 @@ fun HomeScreen(
             // Every category begins with the same compact hero carousel.
             if (bannerMovies.isNotEmpty()) {
                 item(key = "category_hero") {
-                    CategoryHeroCarousel(bannerMovies, viewModel, listState)
+                    CategoryHeroCarousel(bannerMovies, viewModel, listState, onAmbientChange = { heroHeaderTint = it })
                 }
             } else if (isHomeTab || viewModel.isCategoryLoading) {
                 item(key = "category_hero") { CategoryHeroPlaceholder() }
@@ -578,7 +588,7 @@ fun HomeScreen(
             ) {
                 LazyRow(
                     state = categoryBarState,
-                    modifier = Modifier.fillMaxWidth().background(Color.Black),
+                    modifier = Modifier.fillMaxWidth().background(headerTint),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -607,7 +617,7 @@ fun HomeScreen(
                                     }
                                 }
                             },
-                            color = if (selected) Color.White else Color(0xFF141414),
+                            color = if (selected) Color.White else Color.White.copy(alpha = 0.09f),
                             shape = RoundedCornerShape(20.dp),
                             border = BorderStroke(1.dp, if (selected) Color(0xFFE0E0E0) else Color(0xFF303030)),
                             modifier = Modifier.height(34.dp)
@@ -783,9 +793,20 @@ private fun selectCategoryHeroMovies(vararg sources: List<MovieSubject>): List<M
 
 @Composable
 private fun CategoryHeroPlaceholder() {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Box(Modifier.fillMaxWidth().height((maxWidth * 0.66f).coerceIn(220.dp, 350.dp))
-            .clip(RoundedCornerShape(18.dp)).background(ObsidianCard))
+    val pulse = rememberInfiniteTransition(label = "heroSkeleton")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.45f, targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "heroSkeletonAlpha"
+    )
+    Column(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().height((maxWidth * 0.78f).coerceIn(250.dp, 410.dp))
+                .background(Color(0xFF27272B).copy(alpha = alpha)))
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Box(Modifier.weight(0.8f).height(64.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF26262A).copy(alpha = alpha)))
+            Box(Modifier.weight(0.2f).height(64.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF26262A).copy(alpha = alpha)))
+        }
     }
 }
 
@@ -793,113 +814,109 @@ private fun CategoryHeroPlaceholder() {
 private fun CategoryHeroCarousel(
     bannerMovies: List<MovieSubject>,
     viewModel: MovieViewModel,
-    listState: LazyListState
+    listState: LazyListState,
+    onAmbientChange: (Color) -> Unit = {}
 ) {
     if (bannerMovies.isEmpty()) return
     val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { bannerMovies.size })
     val heroContext = LocalContext.current
-    val favorites by viewModel.favoritesList.collectAsState()
+    val scope = rememberCoroutineScope()
+    val movie = bannerMovies.getOrNull(pagerState.currentPage) ?: bannerMovies.first()
+    val ambient = remember(movie.averageHue) {
+        lerp(Color.Black, com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue), 0.66f)
+    }
+    val animatedAmbient by animateColorAsState(ambient, animationSpec = tween(500), label = "heroArtworkColor")
+    val latestAmbientCallback by rememberUpdatedState(onAmbientChange)
+    val heroVisible by remember(listState) { derivedStateOf {
+        listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 120
+    } }
+    LaunchedEffect(ambient, heroVisible) {
+        latestAmbientCallback(if (heroVisible) ambient else Color.Black)
+    }
     LaunchedEffect(pagerState, bannerMovies.map { it.id }) {
         while (bannerMovies.size > 1) {
             kotlinx.coroutines.delay(5000)
-            // Do not move the hero while the viewer is swiping or browsing lower shelves.
-            if (!pagerState.isScrollInProgress && !listState.isScrollInProgress && listState.firstVisibleItemIndex == 0) {
-                val nextPage = (pagerState.currentPage + 1) % bannerMovies.size
-                if (nextPage == 0) pagerState.scrollToPage(0)
-                else pagerState.animateScrollToPage(nextPage, animationSpec = tween(500))
+            if (heroVisible && !pagerState.isScrollInProgress && !listState.isScrollInProgress) {
+                val next = (pagerState.currentPage + 1) % bannerMovies.size
+                if (next == 0) pagerState.scrollToPage(0)
+                else pagerState.animateScrollToPage(next, animationSpec = tween(450))
             }
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+
+    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(animatedAmbient, Color.Black)))) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val heroHeight = (maxWidth * 0.66f).coerceIn(220.dp, 350.dp)
-            androidx.compose.foundation.pager.HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxWidth().height(heroHeight)
-                    .clip(RoundedCornerShape(18.dp)).background(ObsidianCard)
-            ) { page ->
-                val movie = bannerMovies.getOrNull(page) ?: return@HorizontalPager
-                val shape = RoundedCornerShape(18.dp)
-                val art = remember(movie.poster, movie.backdrop) {
-                    com.example.util.ImageOptimizer.getOptimalUrl(
-                        movie.backdrop?.takeIf { it.isNotBlank() } ?: movie.poster, 1080)
-                }
-                val ambient = remember(movie.averageHue) {
-                    com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue)
-                }
-                val placeholder = remember(movie.blurHash, ambient) {
-                    com.example.util.ImageOptimizer.getBlurHashPainter(movie.blurHash, 30, 20)
-                        ?: androidx.compose.ui.graphics.painter.ColorPainter(ambient)
-                }
-                val request = remember(art, heroContext) {
-                    coil.request.ImageRequest.Builder(heroContext).data(art)
-                        .crossfade(true).build()
-                }
-                Box(Modifier.fillMaxSize().clip(shape).background(ObsidianCard)
-                    .clickable { viewModel.selectSubject(movie) }) {
-                    AsyncImage(model = request, contentDescription = movie.name,
-                        placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
-                        alignment = Alignment.CenterEnd, modifier = Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                        0f to Color(0xF2000000),
-                        0.37f to Color(0xB3000000),
-                        0.70f to Color(0x18000000),
-                        1f to Color.Transparent
-                    )))
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.60f to Color.Transparent,
-                        1f to Color(0xD9000000)
-                    )))
-                    val isFav = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") }
-                    Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f)
-                        .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                        horizontalAlignment = Alignment.Start) {
-                        Text(movie.englishUiTitle(),
-                            color = Color.White, fontSize = 17.sp, lineHeight = 20.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 2,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                            overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.wrapContentWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Button(onClick = { viewModel.selectSubject(movie) },
-                                modifier = Modifier.height(34.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
-                                Icon(Icons.Filled.PlayArrow, "Play", modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("Play", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(onClick = { viewModel.toggleFavorite(movie) },
-                                modifier = Modifier.height(34.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, Color(0xFF5A5A5A)),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xD92A2A2A), contentColor = Color.White),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
-                                Icon(if (isFav) Icons.Filled.Check else Icons.Filled.Add,
-                                    if (isFav) "Saved" else "Add to My List", modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("My List", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            val heroHeight = (maxWidth * 0.78f).coerceIn(250.dp, 410.dp)
+            Box(Modifier.fillMaxWidth().height(heroHeight)
+                .clickable { viewModel.selectSubject(movie) }
+                .pointerInput(pagerState, bannerMovies.size) {
+                    var drag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { drag = 0f },
+                        onHorizontalDrag = { _, amount -> drag += amount },
+                        onDragEnd = {
+                            if (kotlin.math.abs(drag) > 36.dp.toPx() && bannerMovies.size > 1) {
+                                val step = if (drag < 0f) 1 else -1
+                                val target = (pagerState.currentPage + step).coerceIn(0, bannerMovies.lastIndex)
+                                scope.launch { pagerState.animateScrollToPage(target, animationSpec = tween(350)) }
                             }
                         }
+                    )
+                }
+            ) {
+                Crossfade(targetState = movie, animationSpec = tween(400), label = "heroArtwork") { current ->
+                    val art = remember(current.poster, current.backdrop) {
+                        com.example.util.ImageOptimizer.getOptimalUrl(current.backdrop?.takeIf { it.isNotBlank() } ?: current.poster, 1080)
                     }
-                    Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.12f), shape))
+                    val fallback = remember(current.blurHash, current.averageHue) {
+                        com.example.util.ImageOptimizer.getBlurHashPainter(current.blurHash, 30, 20)
+                            ?: androidx.compose.ui.graphics.painter.ColorPainter(com.example.util.ImageOptimizer.parseAverageHue(current.averageHue))
+                    }
+                    val request = remember(art, heroContext) {
+                        coil.request.ImageRequest.Builder(heroContext).data(art).crossfade(false).build()
+                    }
+                    AsyncImage(model = request, contentDescription = current.englishUiTitle(), placeholder = fallback,
+                        error = fallback, contentScale = ContentScale.Crop, alignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize())
+                }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    0f to animatedAmbient.copy(alpha = 0.26f),
+                    0.16f to Color.Transparent,
+                    0.76f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.96f)
+                )))
+            }
+            val cardWidth = if (bannerMovies.size == 1) (maxWidth - 24.dp).coerceAtLeast(1.dp)
+                else (maxWidth * 0.79f).coerceAtLeast(1.dp)
+            androidx.compose.foundation.pager.HorizontalPager(
+                state = pagerState,
+                pageSize = PageSize.Fixed(cardWidth),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp),
+                pageSpacing = 9.dp,
+                modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+            ) { page ->
+                val item = bannerMovies.getOrNull(page) ?: return@HorizontalPager
+                val selected = pagerState.currentPage == page
+                Row(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) Color(0xF2252528) else Color(0xEE1C1C20))
+                    .border(1.dp, if (selected) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+                    .clickable { if (selected) viewModel.selectSubject(item) else scope.launch { pagerState.animateScrollToPage(page) } }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    AsyncImage(model = com.example.util.ImageOptimizer.getOptimalUrl(item.poster.ifBlank { item.backdrop.orEmpty() }, 240),
+                        contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.width(43.dp).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(ObsidianCard))
+                    Text(item.englishUiTitle(), color = Color.White, fontSize = 14.sp, lineHeight = 17.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f))
+                    Surface(onClick = { viewModel.selectSubject(item) }, shape = RoundedCornerShape(22.dp),
+                        color = Color.White, contentColor = Color.Black, modifier = Modifier.size(34.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.PlayArrow, "Play", modifier = Modifier.size(21.dp)) }
+                    }
                 }
             }
         }
-        if (bannerMovies.size > 1) {
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                repeat(bannerMovies.size) { index ->
-                    val selected = pagerState.currentPage == index
-                    Box(Modifier.padding(horizontal = 3.dp).height(5.dp)
-                        .width(if (selected) 20.dp else 5.dp).clip(RoundedCornerShape(5.dp))
-                        .background(if (selected) CinematicRed else Color(0xFF505050)))
-                }
-            }
-        }
+        Spacer(Modifier.height(9.dp))
     }
 }
 
@@ -917,6 +934,7 @@ private fun CineflixFilteredCategory(
     onOpenFilter: (String) -> Unit,
     onCache: (CineflixCategoryPage) -> Unit,
     onChromeHidden: (Boolean) -> Unit,
+    onAmbientChange: (Color) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val listState = rememberLazyListState()
@@ -963,7 +981,7 @@ private fun CineflixFilteredCategory(
     val heroMovies = remember(state.movies) { selectCategoryHeroMovies(state.movies) }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black), contentPadding = contentPadding) {
         if (heroMovies.isNotEmpty()) {
-            item(key = "category_hero") { CategoryHeroCarousel(heroMovies, viewModel, listState) }
+            item(key = "category_hero") { CategoryHeroCarousel(heroMovies, viewModel, listState, onAmbientChange) }
         } else if (loading) {
             item(key = "category_hero") { CategoryHeroPlaceholder() }
         }
@@ -1091,8 +1109,9 @@ fun AllCatalogScreen(
 
     val isMovieBoxGenreTop = remember(section, viewModel.isAniFam, isMovieBoxPlaylist) {
         section != null && !viewModel.isAniFam && !isMovieBoxPlaylist && (
-            section.deepLink.contains("/home/category", ignoreCase = true) ||
-            section.deepLink.contains("categoryType=", ignoreCase = true)
+            (section.deepLink.contains("/home/category", ignoreCase = true) ||
+            section.deepLink.contains("categoryType=", ignoreCase = true)) &&
+            !section.type.contains("RANKING", true) && !section.cardShape.equals("RANKED", true) && section.rankingListId.isBlank()
         )
     }
 
@@ -1101,7 +1120,8 @@ fun AllCatalogScreen(
             section.deepLink.contains("/rank/all", ignoreCase = true) ||
             section.deepLink.contains("rank_all", ignoreCase = true) ||
             section.type.equals("RANKING", ignoreCase = true) ||
-            section.type.equals("RANKING_LIST_MULTI_TAB", ignoreCase = true)
+            section.type.equals("RANKING_LIST_MULTI_TAB", ignoreCase = true) ||
+            section.cardShape.equals("RANKED", true) || section.rankingListId.isNotBlank()
         )
     }
 
@@ -1274,7 +1294,7 @@ fun AllCatalogScreen(
                                 .fillMaxWidth()
                                 .background(if (isSelected) ObsidianDark else Color.Transparent)
                                 .clickable {
-                                    if (cat.type != selectedRankingCatType) {
+                                    if (!isLoadingCatalog && cat.type != selectedRankingCatType) {
                                         selectedRankingCatType = cat.type
                                         coroutineScope.launch {
                                             isLoadingCatalog = true
