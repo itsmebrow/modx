@@ -120,7 +120,7 @@ fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Text("My Watchlist", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Text("My Watchlist", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
         }
 
         if (favorites.isEmpty()) {
@@ -229,7 +229,7 @@ fun HistoryScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Continue Watching", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Text("Continue Watching", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
         }
 
         if (groupedHistory.isEmpty()) {

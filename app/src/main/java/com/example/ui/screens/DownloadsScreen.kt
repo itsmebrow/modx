@@ -709,7 +709,6 @@ fun DownloadScreen(viewModel: MovieViewModel) {
     var expandedShows by remember { mutableStateOf(setOf<String>()) }
     var playerPickerFile by remember { mutableStateOf<java.io.File?>(null) }
     var downloadFilter by rememberSaveable { mutableStateOf("All") }
-    val completedBytes = remember(downloadedFiles) { downloadedFiles.sumOf { it.length().coerceAtLeast(0L) } }
     var cancelTarget by remember { mutableStateOf<ActiveDownload?>(null) }
 
     LaunchedEffect(hasPermission) {
@@ -827,37 +826,17 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 Text(
                     text = "Downloads",
                     color = TextPrimary,
-                    fontSize = 24.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(16.dp)
                 )
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(Color(0xFF151515), RoundedCornerShape(18.dp)).padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.Storage, contentDescription = null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(19.dp))
-                        Text("Downloaded storage", color = TextSecondary, fontSize = 12.sp)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(if (completedBytes == 0L) "0 MB" else formatDownloadSize(completedBytes), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = Color(0xFF303030))
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text("${downloadedFiles.size}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("Downloaded videos", color = TextSecondary, fontSize = 11.sp)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("${activeDownloads.size}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("Active downloads", color = TextSecondary, fontSize = 11.sp)
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf("All", "Active", "Completed").forEach { filter ->
                         val selected = downloadFilter == filter
-                        Box(Modifier.clip(RoundedCornerShape(24.dp)).background(if (selected) Color.White else Color(0xFF202020)).clickable { downloadFilter = filter }.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                            Text(filter, color = if (selected) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                        CineflixCompactTab(filter, selected) { downloadFilter = filter }
                     }
                 }
                 androidx.compose.foundation.lazy.LazyColumn(

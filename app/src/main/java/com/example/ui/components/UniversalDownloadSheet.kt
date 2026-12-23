@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.theme.CineflixCompactTab
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -320,8 +321,7 @@ fun UniversalDownloadSheet(
                                 items(pageCount) { page ->
                                     val first = seasonEpisodes[page * episodesPerPage].number
                                     val last = seasonEpisodes[minOf((page + 1) * episodesPerPage, seasonEpisodes.size) - 1].number
-                                    FilterChip(selected = safePage == page, onClick = { episodePage = page },
-                                        label = { Text("$first–$last") }, colors = sheetChipColors())
+                                    CineflixCompactTab("$first–$last", safePage == page) { episodePage = page }
                                 }
                             }
                         }
@@ -334,7 +334,7 @@ fun UniversalDownloadSheet(
                                     Modifier.weight(1f).height(44.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(if (checked) Color.White else Color(0xFF222222))
-                                        .border(1.dp, if (checked) Color.White else Color(0xFF333333), RoundedCornerShape(10.dp))
+
                                         .clickable {
                                             if (checked) selectedEpisodes.removeAll { it.id == ep.id }
                                             else selectedEpisodes.add(ep)
@@ -541,8 +541,7 @@ private fun rankedDownloadQualities(values: List<String>): List<String> =
 private fun DownloadSelectorTab(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier,
     enabled: Boolean = true, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
-        color = Color(0xFF1A1A1A), shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, Color(0xFF303030))) {
+        color = Color.Transparent, shape = RoundedCornerShape(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -632,7 +631,7 @@ private fun DownloadOptionRow(
         modifier = Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) Color.White else Color(0xFF222222))
-            .border(1.dp, if (selected) Color.White else Color(0xFF333333), RoundedCornerShape(12.dp))
+
             .selectable(selected = selected, onClick = onSelect, role = selectionRole)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,

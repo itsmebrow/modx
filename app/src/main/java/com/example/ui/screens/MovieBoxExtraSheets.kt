@@ -521,7 +521,7 @@ fun MovieBoxFilterSheet(
 
 @Composable
 private fun CatalogFilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(24.dp), color = if (selected) Color.White else Color(0xFF1A1A1A)) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(6.dp), color = if (selected) Color.White else Color.Transparent) {
         Box(Modifier.height(34.dp).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
             Text(label, color = if (selected) Color.Black else Color(0xFFCCCCCC), fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)

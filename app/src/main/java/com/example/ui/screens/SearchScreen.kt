@@ -231,8 +231,8 @@ fun SearchScreen(viewModel: MovieViewModel) {
         focusManager.clearFocus()
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 16.dp)) {
-        Text("Search", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 14.dp))
+    Column(Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 12.dp)) {
+        Text("Search", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
         OutlinedTextField(
             value = searchInput,
             onValueChange = { value ->
@@ -259,10 +259,10 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 focusedBorderColor = Color.White.copy(alpha = 0.65f), unfocusedBorderColor = Color.Transparent,
                 cursorColor = Color.White
             ),
-            shape = RoundedCornerShape(16.dp), singleLine = true,
+            shape = RoundedCornerShape(8.dp), singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("search_text_input")
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
         if (!isSearchSubmitted) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -272,13 +272,13 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 if (searchInput.isBlank() && recentSearches.isNotEmpty()) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Recent searches", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                            Text("Recent searches", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
                             TextButton(onClick = { saveRecent(emptyList()) }) { Text("Clear all", color = TextSecondary) }
                         }
                     }
                     items(recentSearches, key = { "recent:$it" }) { query ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF171717)).clickable { submit(query) }.padding(start = 12.dp, end = 4.dp),
+                            Modifier.fillMaxWidth().clickable { submit(query) }.padding(start = 6.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Filled.History, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(19.dp))
@@ -295,10 +295,10 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 }
                 itemsIndexed(suggestions, key = { _, name -> "suggestion:$name" }) { index, name ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF171717)).clickable { submit(name) }.padding(13.dp),
+                        Modifier.fillMaxWidth().clickable { submit(name) }.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(30.dp).background(Color(0xFF282828), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
                             if (searchInput.isBlank()) Text((index + 1).toString().padStart(2, '0'), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             else Icon(Icons.Filled.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(17.dp))
                         }

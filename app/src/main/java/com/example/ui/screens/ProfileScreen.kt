@@ -65,7 +65,7 @@ fun AuthSheet(
 
         Text(
             text = if (isRegisterMode) "Create Account" else "Welcome Back",
-            fontSize = 26.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary
         )
@@ -230,7 +230,7 @@ fun AuthSheet(
                                 .height(56.dp)
                                 .testTag("request_otp_button"),
                             colors = ButtonDefaults.buttonColors(containerColor = ObsidianDark),
-                            border = BorderStroke(1.dp, CinematicRed),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
                             shape = RoundedCornerShape(12.dp),
                             enabled = !viewModel.isAuthLoading
                         ) {

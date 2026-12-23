@@ -100,7 +100,7 @@ fun ManageCategoriesScreen(
                 text = if (viewModel.isAniFam) "Select Anime Genres to pin to your Home Feed" else "Customize your Home Feed",
                 color = TextSecondary,
                 fontSize = 14.sp,
-                modifier = Modifier.padding(bottom = 20.dp)
+                modifier = Modifier.padding(bottom = 10.dp)
             )
 
             if (viewModel.isAniFam) {
@@ -113,7 +113,7 @@ fun ManageCategoriesScreen(
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(viewModel.aniFamGenres) { genre ->
                             val isAdded = activeIds.contains(genre.id)
@@ -121,8 +121,8 @@ fun ManageCategoriesScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(ObsidianCard, RoundedCornerShape(12.dp))
-                                    .padding(12.dp),
+                                    .background(ObsidianCard, RoundedCornerShape(8.dp))
+                                    .padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -179,7 +179,7 @@ fun ManageCategoriesScreen(
             } else {
                 val candidateCategories = if (viewModel.isCastle) availableCastleCategories else availableMovieBoxCategories
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(candidateCategories) { cat ->
                         val isAdded = activeIds.contains(cat.first)
@@ -187,7 +187,7 @@ fun ManageCategoriesScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(ObsidianCard, RoundedCornerShape(12.dp))
+                                .background(ObsidianCard, RoundedCornerShape(8.dp))
                                 .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -195,7 +195,7 @@ fun ManageCategoriesScreen(
                             Text(
                                 text = cat.second,
                                 color = Color.White,
-                                fontSize = 16.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
 
