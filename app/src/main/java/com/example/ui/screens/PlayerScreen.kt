@@ -275,6 +275,24 @@ private fun setCineflixPlayerImmersive(activity: android.app.Activity?, fullscre
     else controller.show(WindowInsetsCompat.Type.systemBars())
 }
 
+// The view stays FIT at all times. Zoom is a separate, uniform transformation,
+// so a 1x pinch always restores the complete original video frame.
+private fun applyCineflixVideoFit(view: PlayerView, zoom: Float) {
+    view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+    val factor = zoom.coerceIn(1f, 3f)
+    view.videoSurfaceView?.apply {
+        scaleX = factor
+        scaleY = factor
+    }
+}
+
+private fun cineflixManualFillZoom(view: PlayerView?): Float {
+    val surface = view?.videoSurfaceView ?: return 1.25f
+    if (view.width <= 0 || view.height <= 0 || surface.width <= 0 || surface.height <= 0) return 1.25f
+    val fill = maxOf(view.width.toFloat() / surface.width, view.height.toFloat() / surface.height)
+    return (if (fill <= 1.01f) 1.25f else fill).coerceIn(1f, 3f)
+}
+
 // Non-inline layout boundaries keep the large player composable below the JVM
 // method bytecode limit while retaining the original layout scopes and state.
 @Composable
@@ -376,10 +394,11 @@ fun PlayerScreen(
     var isScreenLocked by remember { mutableStateOf(false) }
     var isNightMode by remember { mutableStateOf(false) }
     var isHardwareDecoder by remember { mutableStateOf(true) }
-    var currentResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var mainPlayerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
 
-    var pinchZoom by remember { mutableStateOf(1f) }
+    // A new title, episode or orientation always starts at the original aspect ratio.
+    // Stream quality changes do not reset a deliberate user zoom.
+    var pinchZoom by remember(subject.id, viewModel.currentEpisode?.episodeId, isFullscreen) { mutableStateOf(1f) }
 
     val originalResources = viewModel.originalSubjectDetail?.resourceDetectors.orEmpty()
     val effectiveDetectors = remember(subject.resourceDetectors, originalResources, viewModel.selectedResource) {
@@ -1363,7 +1382,7 @@ fun PlayerScreen(
             } else {
                 Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             }).background(Color.Black).clipToBounds()
-                .pointerInput(isScreenLocked, isFullscreen) {
+                .pointerInput(isScreenLocked, isFullscreen, subject.id, viewModel.currentEpisode?.episodeId) {
                     if (isScreenLocked || !isFullscreen) return@pointerInput
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1407,11 +1426,7 @@ fun PlayerScreen(
                     },
                     update = { view ->
                         mainPlayerViewRef = view
-                        view.resizeMode = if (isFullscreen && !isInPip) currentResizeMode else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        view.videoSurfaceView?.apply {
-                            val zoom = if (isFullscreen) pinchZoom else 1f
-                            scaleX = zoom; scaleY = zoom
-                        }
+                        applyCineflixVideoFit(view, if (isFullscreen && !isInPip) pinchZoom else 1f)
                         val bottomSubPadDp = when {
                             isControllerVisible && isFullscreen -> 88
                             isControllerVisible -> 52
@@ -1850,13 +1865,7 @@ fun PlayerScreen(
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = {
-                                        pinchZoom = 1f
-                                        currentResizeMode = when (currentResizeMode) {
-                                            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                            else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                        }
-                                        mainPlayerViewRef?.resizeMode = currentResizeMode
+                                        pinchZoom = if (pinchZoom > 1.01f) 1f else cineflixManualFillZoom(mainPlayerViewRef)
                                     }) {
                                         Icon(Icons.Filled.Fullscreen, contentDescription = "Screen size", tint = Color.White, modifier = Modifier.size(24.dp))
                                     }
@@ -4625,13 +4634,11 @@ fun OfflinePlayerScreen(
     var isOfflineScreenLocked by remember { mutableStateOf(false) }
     var isOfflineNightMode by remember { mutableStateOf(false) }
     var isOfflineHardwareDecoder by remember { mutableStateOf(true) }
-    var offlineResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM) }
     var offlinePlayerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
-
-    var pinchZoom by remember { mutableStateOf(1f) }
 
     val offlineConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
     val isOfflineFullscreen = offlineConfiguration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    var pinchZoom by remember(activeFileToPlay, isOfflineFullscreen) { mutableStateOf(1f) }
     val offlineActivity = context as? android.app.Activity
     val isOfflineInPip = offlineActivity?.isInPictureInPictureMode ?: false
 
@@ -4830,7 +4837,7 @@ fun OfflinePlayerScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { ctx ->
                 val view = android.view.LayoutInflater.from(ctx).inflate(com.example.R.layout.texture_player_view, null) as androidx.media3.ui.PlayerView
@@ -4839,7 +4846,7 @@ fun OfflinePlayerScreen(
                 view.isHapticFeedbackEnabled = false
                 view.isSoundEffectsEnabled = false
                 view.useController = false
-                view.resizeMode = if (isOfflineInPip) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT else offlineResizeMode
+                applyCineflixVideoFit(view, 1f)
                 view.apply {
                     subtitleView?.setViewType(androidx.media3.ui.SubtitleView.VIEW_TYPE_CANVAS)
                     val cleanStyle = androidx.media3.ui.CaptionStyleCompat(
@@ -4855,8 +4862,7 @@ fun OfflinePlayerScreen(
                 }
             },
             update = { view ->
-                view.resizeMode = if (isOfflineInPip) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT else offlineResizeMode
-                view.videoSurfaceView?.apply { scaleX = pinchZoom; scaleY = pinchZoom }
+                applyCineflixVideoFit(view, if (isOfflineInPip) 1f else pinchZoom)
             },
             modifier = Modifier.fillMaxSize()
         )
@@ -4873,7 +4879,7 @@ fun OfflinePlayerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(isOfflineScreenLocked) {
+                .pointerInput(isOfflineScreenLocked, activeFileToPlay, isOfflineFullscreen) {
                             if (isOfflineScreenLocked) return@pointerInput
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -5392,23 +5398,13 @@ fun OfflinePlayerScreen(
                                 onClick = { activeOfflineSheet = "speed" }
                             )
 
-                            // 3. Aspect Ratio / Fit / Zoom / Stretch
-                            val fitText = when (offlineResizeMode) {
-                                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom"
-                                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Stretch"
-                                else -> "Fit"
-                            }
+                            // Manual zoom never stretches the original video aspect ratio.
+                            val fitText = if (pinchZoom > 1.01f) "Zoom" else "Fit"
                             FullscreenQuickActionButton(
                                 icon = Icons.Filled.AspectRatio,
                                 label = fitText,
                                 onClick = {
-                                    pinchZoom = 1f
-                                    offlineResizeMode = when (offlineResizeMode) {
-                                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                        androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                        else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                    }
-                                    offlinePlayerViewRef?.resizeMode = offlineResizeMode
+                                    pinchZoom = if (pinchZoom > 1.01f) 1f else cineflixManualFillZoom(offlinePlayerViewRef)
                                 }
                             )
 
