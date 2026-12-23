@@ -82,8 +82,8 @@ fun MovieBoxSectionRow(
             ) {
                 Text(
                     text = englishUiText(section.title, "Category"),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -132,7 +132,7 @@ fun MovieBoxSectionRow(
                 items(listOf("All") + rankedGenres, key = { it }) { genre ->
                     Box(Modifier.heightIn(min = 36.dp).clickable { activeGenre = genre }, contentAlignment = Alignment.Center) {
                         Text(genre, color = if (activeGenre == genre) Color.White else TextSecondary,
-                            fontSize = 11.sp, fontWeight = if (activeGenre == genre) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = 12.sp, fontWeight = if (activeGenre == genre) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = Modifier.background(if (activeGenre == genre) Color(0xFF292929) else Color.Transparent,
                                 RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 3.dp))
                     }

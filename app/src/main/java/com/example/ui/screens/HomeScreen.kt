@@ -112,14 +112,13 @@ fun HomeScreen(
     bottomChromePadding: Dp = 0.dp
 ) {
     var chromeHidden by remember { mutableStateOf(false) }
+    var heroScrollOffsetPx by remember { mutableIntStateOf(0) }
     var heroHeaderVisible by remember { mutableStateOf(false) }
     var heroHeaderColor by remember { mutableStateOf(Color.Black) }
     var heroArtwork by remember { mutableStateOf<String?>(null) }
-    val ambientAlpha by androidx.compose.animation.core.animateFloatAsState(if (heroHeaderVisible) 1f else 0f, tween(220), label = "hero-ambient")
-    val headerColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (heroHeaderVisible) Color.Transparent else Color.Black,
-        animationSpec = tween(160), label = "hero-header"
-    )
+    val headerFadeDistance = with(androidx.compose.ui.platform.LocalDensity.current) { 100.dp.toPx() }
+    val ambientAlpha = if (heroHeaderVisible && heroArtwork != null) (1f - heroScrollOffsetPx / headerFadeDistance).coerceIn(0f, 1f) else 0f
+    val headerColor = Color.Black.copy(alpha = 1f - ambientAlpha)
     val latestChromeCallback by rememberUpdatedState(onChromeHidden)
     val categoryBarState = rememberLazyListState()
     val setChromeHidden: (Boolean) -> Unit = { hidden ->
@@ -272,7 +271,7 @@ fun HomeScreen(
         CineflixNotificationDialog(onDismiss = { showNotifications = false })
     }
 
-    val categoryPadding = if (displayCategories.size > 1) 40.dp else 0.dp
+    val categoryPadding = if (displayCategories.size > 1) 44.dp else 0.dp
     if (selectedCatalogSection != null) {
         Box(Modifier.fillMaxSize().padding(bottom = bottomChromePadding)) {
         AllCatalogScreen(
@@ -290,13 +289,16 @@ fun HomeScreen(
         )
         }
     } else {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
             if (heroArtwork != null && ambientAlpha > 0.01f) {
                 val ambientContext = LocalContext.current
                 val ambientRequest = remember(heroArtwork, ambientContext) {
                     coil.request.ImageRequest.Builder(ambientContext).data(heroArtwork).size(128, 128).crossfade(false).build()
                 }
-                Box(Modifier.fillMaxWidth().height(350.dp).clipToBounds().alpha(ambientAlpha)) {
+                val ambientHeight = 92.dp + (maxWidth * 0.56f).coerceIn(190.dp, 330.dp)
+                Box(Modifier.fillMaxWidth().height(ambientHeight)
+                    .offset { androidx.compose.ui.unit.IntOffset(0, -heroScrollOffsetPx) }
+                    .clipToBounds().alpha(ambientAlpha)) {
                     AsyncImage(model = ambientRequest, contentDescription = null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().blur(24.dp))
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -357,12 +359,18 @@ fun HomeScreen(
                 scrollStates.SaveableStateProvider("${viewModel.activeProvider}_${viewModel.selectedCategoryTab}") {
                     val listState = rememberLazyListState()
                     ObserveHomeChrome(listState, setChromeHidden)
-                    val headerThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 88.dp.roundToPx() }
+                    val headerThresholdPx = headerFadeDistance.toInt()
                     LaunchedEffect(listState, bannerMovies.isNotEmpty(), headerThresholdPx) {
-                        snapshotFlow { bannerMovies.isNotEmpty() && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < headerThresholdPx }
-                            .distinctUntilChanged().collect { heroHeaderVisible = it }
+                        snapshotFlow {
+                            if (bannerMovies.isNotEmpty() && listState.firstVisibleItemIndex == 0)
+                                listState.firstVisibleItemScrollOffset.coerceIn(0, headerThresholdPx)
+                            else headerThresholdPx
+                        }.distinctUntilChanged().collect { offset ->
+                            heroScrollOffsetPx = offset
+                            heroHeaderVisible = offset < headerThresholdPx
+                        }
                     }
-                    DisposableEffect(listState) { onDispose { heroHeaderVisible = false } }
+                    DisposableEffect(listState) { onDispose { heroHeaderVisible = false; heroScrollOffsetPx = 0 } }
                     val nearEnd by remember(listState) { derivedStateOf {
                         val info = listState.layoutInfo
                         info.totalItemsCount > 0 &&
@@ -387,7 +395,7 @@ fun HomeScreen(
             if (isHomeTab && history.isNotEmpty()) {
                 item(key = "continue_watching") {
                     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        Text("Continue Watching", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                        Text("Continue Watching", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                         LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(history.distinctBy { it.subjectId }.take(15)) { entry ->
                                 Column(Modifier.width(146.dp).clickable {
@@ -512,7 +520,7 @@ fun HomeScreen(
             val singleList = catalogMovies
             if (singleList.isNotEmpty()) {
                     if (isHomeTab || validSections.isNotEmpty()) item(key = "explore_more") {
-                        Text("Explore More", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+                        Text("Explore More", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
                     }
                     val chunked = singleList.chunked(3)
                     items(chunked, key = { row -> "grid:" + row.joinToString("|") { it.id } }) { rowItems ->
@@ -604,7 +612,7 @@ fun HomeScreen(
                 enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { -it }) + fadeIn(tween(160)),
                 exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { -it }) + fadeOut(tween(140))
             ) {
-                Row(Modifier.fillMaxWidth().height(40.dp).background(headerColor), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(44.dp).background(headerColor), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     state = categoryBarState,
                     modifier = Modifier.weight(1f),
@@ -790,9 +798,9 @@ private fun selectCategoryHeroMovies(vararg sources: List<MovieSubject>): List<M
 
 @Composable
 private fun CineflixHomeCategoryTab(label: String, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.height(40.dp).clickable(onClick = onClick).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.height(44.dp).clickable(onClick = onClick).padding(horizontal = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Text(label, fontSize = 12.sp, color = if (selected) Color.White else Color(0xFFBDBDBD),
+        Text(label, fontSize = 14.sp, color = if (selected) Color.White else Color(0xFFBDBDBD),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
         Spacer(Modifier.height(5.dp))
         Box(Modifier.width(20.dp).height(2.dp).background(if (selected) Color.White else Color.Transparent, RoundedCornerShape(2.dp)))
@@ -977,7 +985,7 @@ private fun CineflixFilteredCategory(
         }
         if (availableGenres.isNotEmpty()) item(key = "api_genres") {
             Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
-                Text("Categories", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp))
+                Text("Categories", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 14.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "all_genres") {
                         CineflixCompactTab("All", selectedGenre == null) { selectedGenre = null }

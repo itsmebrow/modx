@@ -218,9 +218,10 @@ fun UniversalDownloadSheet(
     ModalBottomSheet(
         onDismissRequest = { if (activePicker != null) activePicker = null else onDismiss() },
         sheetState = sheetState,
-        containerColor = com.example.ui.theme.CineflixPopupSurface,
-        contentColor = Color.White,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        containerColor = Color(0xFF141414),
+        contentColor = Color(0xFFF4F4F4),
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
             // Header
@@ -297,12 +298,12 @@ fun UniversalDownloadSheet(
                                         ?: options.durationMinutes?.takeIf { !options.isSeries }?.let { "≈ " + DownloadOptionsHelper.formatBytes(DownloadOptionsHelper.estimateBytes(value, it)) }
                                         ?: "Unknown"
                                     Column(Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(9.dp))
-                                        .background(if (checked) Color(0xFF363636) else Color(0xFF202020))
-                                        .border(1.dp, if (checked) Color.White else Color(0xFF303030), RoundedCornerShape(9.dp))
+                                        .background(if (checked) Color(0xFF2D2D2D) else Color(0xFF202020))
+                                        .border(1.dp, if (checked) Color(0xFFF1F1F1) else Color(0xFF2B2B2B), RoundedCornerShape(9.dp))
                                         .clickable(enabled = !loadingVariant) { manualQuality = value; quality = value },
                                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                         Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(size, color = TextSecondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(size, color = if (checked) Color(0xFFD7D7D7) else Color(0xFFA5A5A5), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -361,8 +362,8 @@ fun UniversalDownloadSheet(
                                 Box(
                                     Modifier.weight(1f).height(52.dp)
                                         .clip(RoundedCornerShape(9.dp))
-                                        .background(if (checked) Color(0xFF363636) else if (completed) Color(0xFF14241C) else Color(0xFF222222))
-                                        .border(1.dp, if (checked) Color.White else Color(0xFF303030), RoundedCornerShape(9.dp))
+                                        .background(if (checked) Color(0xFF2D2D2D) else Color(0xFF202020))
+                                        .border(1.dp, if (checked) Color(0xFFF1F1F1) else Color(0xFF2B2B2B), RoundedCornerShape(9.dp))
 
                                         .clickable {
                                             if (checked) selectedEpisodes.removeAll { it.id == ep.id }
@@ -371,10 +372,11 @@ fun UniversalDownloadSheet(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(ep.number.toString().padStart(2, '0'), color = if (completed && !checked) Color(0xFF76D6A1) else Color.White,
+                                        Text(ep.number.toString().padStart(2, '0'), color = Color(0xFFF1F1F1),
                                             fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                        if (checked || completed) Icon(Icons.Filled.Check, contentDescription = if (checked) "Selected" else "Previously downloaded", tint = if (checked) Color.White else Color(0xFF76D6A1), modifier = Modifier.size(12.dp))
+                                        if (completed) Icon(Icons.Filled.Check, contentDescription = "Previously downloaded", tint = Color(0xFF76D6A1), modifier = Modifier.size(12.dp))
                                     }
+                                    if (checked) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(6.dp).background(Color.White, CircleShape))
                                 }
                             }
                             repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -445,9 +447,10 @@ fun UniversalDownloadSheet(
                         .height(46.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = Color.Black,
-                        disabledContainerColor = Color(0xFF3F3F46)
+                        containerColor = Color(0xFFF2F2F2),
+                        contentColor = Color(0xFF111111),
+                        disabledContainerColor = Color(0xFF292929),
+                        disabledContentColor = Color(0xFF777777)
                     )
                 ) {
                     Icon(
@@ -469,7 +472,7 @@ fun UniversalDownloadSheet(
                     )
                 }
                 Button(onClick = { activePicker = "queue" }, modifier = Modifier.height(46.dp),
-                    shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292929), contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 12.dp)) {
                     Text("Queue ${activeQueue.size}", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
@@ -573,7 +576,8 @@ private fun rankedDownloadQualities(values: List<String>): List<String> =
 private fun DownloadSelectorTab(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier,
     enabled: Boolean = true, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
-        color = Color(0xFF202020), shape = RoundedCornerShape(9.dp)) {
+        color = Color(0xFF202020), shape = RoundedCornerShape(9.dp),
+        border = BorderStroke(1.dp, Color(0xFF2B2B2B)), tonalElevation = 0.dp) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -596,8 +600,8 @@ private fun DownloadPickerDialog(
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(26.dp), color = com.example.ui.theme.CineflixPopupSurface,
-            border = BorderStroke(1.dp, com.example.ui.theme.CineflixPopupBorder)) {
+        Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF141414), tonalElevation = 0.dp,
+            border = BorderStroke(1.dp, Color(0xFF2B2B2B))) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -657,13 +661,13 @@ private fun DownloadOptionRow(
     selectionRole: Role = Role.RadioButton,
     onSelect: () -> Unit
 ) {
-    val foreground = if (selected) Color.Black else Color.White
-    val secondary = if (selected) Color(0xFF454545) else Color(0xFFAAAAAA)
+    val foreground = Color(0xFFF4F4F4)
+    val secondary = if (selected) Color(0xFFD7D7D7) else Color(0xFFA5A5A5)
     Row(
         modifier = Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Color.White else Color(0xFF222222))
-
+            .background(if (selected) Color(0xFF2D2D2D) else Color(0xFF202020))
+            .border(1.dp, if (selected) Color(0xFFF1F1F1) else Color(0xFF2B2B2B), RoundedCornerShape(12.dp))
             .selectable(selected = selected, onClick = onSelect, role = selectionRole)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -675,7 +679,7 @@ private fun DownloadOptionRow(
         }
         if (trailing != null) Text(trailing, color = secondary, fontWeight = FontWeight.Medium, fontSize = 12.sp)
         if (selected) {
-            Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(20.dp))
+            Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(20.dp))
         } else {
             Box(Modifier.size(18.dp).border(1.5.dp, Color(0xFF777777), CircleShape))
         }
