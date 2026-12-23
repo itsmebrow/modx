@@ -105,6 +105,12 @@ fun HomeScreen(
     bottomChromePadding: Dp = 0.dp
 ) {
     var chromeHidden by remember { mutableStateOf(false) }
+    var heroHeaderVisible by remember { mutableStateOf(false) }
+    var heroHeaderColor by remember { mutableStateOf(Color.Black) }
+    val headerColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (heroHeaderVisible) androidx.compose.ui.graphics.lerp(heroHeaderColor, Color.Black, 0.45f) else Color.Black,
+        animationSpec = tween(160), label = "hero-header"
+    )
     val latestChromeCallback by rememberUpdatedState(onChromeHidden)
     val categoryBarState = rememberLazyListState()
     val setChromeHidden: (Boolean) -> Unit = { hidden ->
@@ -219,6 +225,7 @@ fun HomeScreen(
 
     // Keep the real catalog shelves from Trending Now onward on Home only.
     val homeSections = remember(validSections, trending) {
+        val splitTrending = { sections: List<CategorySection> -> splitMixedTrendingShelf(sections) }
         val exactTrending = validSections.indexOfFirst {
             it.title.trim().equals("Trending Now", ignoreCase = true)
         }
@@ -227,7 +234,7 @@ fun HomeScreen(
                 it.type.equals("TRENDING", ignoreCase = true)
         }
         if (trendingIndex >= 0) {
-            validSections.drop(trendingIndex)
+            splitTrending(validSections.drop(trendingIndex))
         } else {
             // Some providers do not label their trending shelf; use their existing
             // trending feed and keep regular catalog shelves, not shortcut chips.
@@ -235,7 +242,7 @@ fun HomeScreen(
                 it.cardShape.uppercase() !in setOf("CHIP", "STAR", "SQUARE", "WIDE", "TALL_CARD")
             }
             val trendingItems = trending.filter { it.id.isNotBlank() && it.id != "0" }.distinctBy { it.id }
-            if (trendingItems.isNotEmpty()) listOf(CategorySection("Trending Now", "TRENDING", trendingItems)) + catalog
+            if (trendingItems.isNotEmpty()) splitTrending(listOf(CategorySection("Trending Now", "TRENDING", trendingItems)) + catalog)
             else catalog
         }
     }
@@ -276,7 +283,7 @@ fun HomeScreen(
     } else {
         Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                modifier = Modifier.fillMaxWidth().background(headerColor).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -284,7 +291,7 @@ fun HomeScreen(
                         withStyle(SpanStyle(color = Color.White)) { append("Cine") }
                         withStyle(SpanStyle(color = CinematicRed)) { append("Flix") }
                     },
-                    fontSize = 23.sp, fontWeight = FontWeight.Black,
+                    fontSize = 20.sp, fontWeight = FontWeight.Black,
                     letterSpacing = (-0.8).sp
                 )
                 Spacer(Modifier.width(10.dp))
@@ -327,6 +334,12 @@ fun HomeScreen(
                 scrollStates.SaveableStateProvider("${viewModel.activeProvider}_${viewModel.selectedCategoryTab}") {
                     val listState = rememberLazyListState()
                     ObserveHomeChrome(listState, setChromeHidden)
+                    val headerThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 88.dp.roundToPx() }
+                    LaunchedEffect(listState, bannerMovies.isNotEmpty(), headerThresholdPx) {
+                        snapshotFlow { bannerMovies.isNotEmpty() && listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < headerThresholdPx }
+                            .distinctUntilChanged().collect { heroHeaderVisible = it }
+                    }
+                    DisposableEffect(listState) { onDispose { heroHeaderVisible = false } }
                     val nearEnd by remember(listState) { derivedStateOf {
                         val info = listState.layoutInfo
                         info.totalItemsCount > 0 &&
@@ -342,7 +355,7 @@ fun HomeScreen(
             // Every category begins with the same compact hero carousel.
             if (bannerMovies.isNotEmpty()) {
                 item(key = "category_hero") {
-                    CategoryHeroCarousel(bannerMovies, viewModel, listState)
+                    CategoryHeroCarousel(bannerMovies, viewModel, listState) { color -> heroHeaderColor = color }
                 }
             } else if (viewModel.isDashboardLoading || viewModel.isCategoryLoading) {
                 item(key = "category_hero") { CategoryHeroPlaceholder() }
@@ -570,9 +583,10 @@ fun HomeScreen(
                 enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { -it }) + fadeIn(tween(160)),
                 exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { -it }) + fadeOut(tween(140))
             ) {
+                Row(Modifier.fillMaxWidth().background(headerColor), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     state = categoryBarState,
-                    modifier = Modifier.fillMaxWidth().background(Color.Black),
+                    modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -591,6 +605,12 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+                if (viewModel.isMovieBox && selectedTab != 9 && selectedTab != 0) {
+                    TextButton(onClick = { openCategoryFilters(selectedTab) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Text("Filter", fontSize = 11.sp, color = Color.White)
+                    }
+                }
                 }
             }
             }
@@ -741,6 +761,22 @@ private fun ObserveHomeChrome(listState: LazyListState, onHidden: (Boolean) -> U
     }
 }
 
+// Preserve native ranking sections; split only a generic mixed shelf, in provider order.
+private fun splitMixedTrendingShelf(sections: List<CategorySection>): List<CategorySection> {
+    val hasMovieShelf = sections.any { it.title.contains("Trending", true) && it.title.contains("Movie", true) }
+    val hasSeriesShelf = sections.any { it.title.contains("Trending", true) && (it.title.contains("Series", true) || it.title.contains("TV", true)) }
+    if (hasMovieShelf || hasSeriesShelf) return sections
+    return sections.flatMap { section ->
+        val generic = section.title.trim().equals("Trending Now", true) || section.type.equals("TRENDING", true)
+        val movies = section.items.filter { !it.isTvShow && it.itemType.equals("SUBJECT", true) }
+        val series = section.items.filter { it.isTvShow && it.itemType.equals("SUBJECT", true) }
+        if (generic && movies.isNotEmpty() && series.isNotEmpty()) listOf(
+            CategorySection("Trending Movies", "TRENDING", movies, cardShape = "RANKED"),
+            CategorySection("Trending TV Series", "TRENDING", series, cardShape = "RANKED")
+        ) else listOf(section)
+    }
+}
+
 private fun selectCategoryHeroMovies(vararg sources: List<MovieSubject>): List<MovieSubject> =
     sources.asSequence().flatten().filter { movie ->
         movie.id.isNotBlank() && movie.id != "0" && movie.name.isNotBlank() &&
@@ -765,11 +801,16 @@ private fun CategoryHeroPlaceholder() {
 private fun CategoryHeroCarousel(
     bannerMovies: List<MovieSubject>,
     viewModel: MovieViewModel,
-    listState: LazyListState
+    listState: LazyListState,
+    onHeroColor: (Color) -> Unit = {}
 ) {
     if (bannerMovies.isEmpty()) return
     val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { bannerMovies.size })
     val heroContext = LocalContext.current
+    val currentHeroColor = rememberUpdatedState(onHeroColor)
+    LaunchedEffect(pagerState.currentPage, bannerMovies) {
+        currentHeroColor.value(com.example.util.ImageOptimizer.parseAverageHue(bannerMovies.getOrNull(pagerState.currentPage)?.averageHue))
+    }
     val favorites by viewModel.favoritesList.collectAsState()
     LaunchedEffect(pagerState, bannerMovies.map { it.id }) {
         while (bannerMovies.size > 1) {
@@ -1172,6 +1213,7 @@ fun AllCatalogScreen(
     }
 
     val screenTitle = section?.title?.ifBlank { "All Content" } ?: "All Content"
+    val localRanking = section?.let { it.cardShape.equals("RANKED", true) || it.type.equals("TRENDING", true) } == true
 
     Column(
         modifier = Modifier
@@ -1182,7 +1224,7 @@ fun AllCatalogScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
@@ -1218,7 +1260,7 @@ fun AllCatalogScreen(
                 // Left category sidebar
                 LazyColumn(
                     modifier = Modifier
-                        .width(104.dp)
+                        .width(86.dp)
                         .fillMaxHeight()
                         .background(Color(0xFF141418)),
                     contentPadding = PaddingValues(vertical = 8.dp)
@@ -1243,7 +1285,7 @@ fun AllCatalogScreen(
                                         }
                                     }
                                 }
-                                .padding(vertical = 14.dp, horizontal = 8.dp),
+                                .padding(vertical = 10.dp, horizontal = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -1251,14 +1293,14 @@ fun AllCatalogScreen(
                                     .width(3.dp)
                                     .height(18.dp)
                                     .background(
-                                        if (isSelected) Color(0xFF10B981) else Color.Transparent,
+                                        if (isSelected) Color.White else Color.Transparent,
                                         RoundedCornerShape(2.dp)
                                     )
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = englishUiText(cat.name, "Category"),
-                                color = if (isSelected) Color(0xFF10B981) else TextSecondary,
+                                color = if (isSelected) Color.White else TextSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 maxLines = 2,
@@ -1407,6 +1449,38 @@ fun AllCatalogScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (localRanking && displayList.isNotEmpty()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                itemsIndexed(displayList, key = { _, movie -> movie.id }) { index, movie ->
+                    Row(Modifier.fillMaxWidth().clickable { viewModel.selectSubject(movie) }
+                        .padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(60.dp, 86.dp).clip(RoundedCornerShape(4.dp))) {
+                            AsyncImage(model = com.example.util.ImageOptimizer.getOptimalUrl(movie.poster, 240),
+                                contentDescription = movie.englishUiTitle(), contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize())
+                            Text((index + 1).toString(), color = Color.White, fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold, modifier = Modifier.background(Color(0xCC26394A))
+                                    .padding(horizontal = 4.dp, vertical = 2.dp))
+                            PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd), compact = true)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(movie.englishUiTitle(), color = Color.White, fontSize = 13.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(5.dp))
+                            movie.rating?.takeIf { it.toDoubleOrNull()?.let { rating -> rating > 0 } == true }?.let {
+                                Text("★ $it", color = AccentAmber, fontSize = 12.sp)
+                            }
+                        }
+                        IconButton(onClick = { viewModel.selectSubject(movie) }) {
+                            Box(Modifier.size(32.dp).background(Color.White, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.PlayArrow, "Play", tint = Color.Black, modifier = Modifier.size(20.dp))
                             }
                         }
                     }

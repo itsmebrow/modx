@@ -164,13 +164,13 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     // Keep the same Details content under the existing Mini Player.
                     item(key = "detail_information") {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 
-                                Text(displayTitle, color = Color.White, fontSize = 20.sp, lineHeight = 24.sp,
+                                Text(displayTitle, color = Color.White, fontSize = 16.sp, lineHeight = 20.sp,
                                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2,
                                     overflow = TextOverflow.Ellipsis)
                                 TextButton(onClick = { showInfo = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
@@ -333,7 +333,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     val previewEpisodes = episodes.drop((currentIndex / 12) * 12).take(12)
                     item(key = "episode_preview") {
                         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                            val tileWidth = ((maxWidth - 40.dp) / 6).coerceAtLeast(36.dp)
+                            val tileWidth = ((maxWidth - 30.dp) / 6).coerceAtLeast(40.dp)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(previewEpisodes, key = { it.episodeId }) { ep ->
                                     val playing = ep.episodeId == viewModel.currentEpisode?.episodeId
@@ -387,28 +387,26 @@ fun DetailScreen(viewModel: MovieViewModel) {
             val recommendations = filterDetailRecommendations(subject, viewModel.originalSubjectDetail, viewModel.detailRecommendations)
             if (recommendations.isNotEmpty()) {
                 item(key = "for_you_heading") {
-                    DetailSectionHeading("For You", Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                    DetailSectionHeading("For You", Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                 }
-                item(key = "for_you_horizontal") {
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val posterWidth = ((maxWidth - 50.dp) / 3).coerceIn(96.dp, 144.dp)
-                        LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            itemsIndexed(recommendations, key = { index, movie -> "${movie.id}:$index" }) { _, movie ->
-                                Column(Modifier.width(posterWidth).clickable { viewModel.selectSubject(movie) }) {
-                                    AsyncImage(model = movie.poster, contentDescription = movie.englishUiTitle(),
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxWidth().aspectRatio(0.68f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF181818)))
-                                    Text(movie.englishUiTitle(),
-                                        color = Color.White, fontSize = 12.sp, lineHeight = 15.sp,
-                                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(top = 6.dp))
+                items(recommendations.chunked(3), key = { row -> "for_you:" + row.joinToString("|") { it.id } }) { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { movie ->
+                            Column(Modifier.weight(1f).clickable { viewModel.selectSubject(movie) }) {
+                                Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(4.dp))
+                                    .background(ObsidianCard)) {
+                                    AsyncImage(model = com.example.util.ImageOptimizer.getOptimalUrl(movie.poster, 360),
+                                        contentDescription = movie.englishUiTitle(), contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize())
+                                    com.example.ui.components.PosterAudioBadges(movie, Modifier.align(Alignment.TopEnd), compact = true)
                                 }
+                                Text(movie.englishUiTitle(), color = Color.White, fontSize = 11.sp,
+                                    lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 4.dp))
                             }
                         }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -463,12 +461,13 @@ private fun DetailResourceButton(label: String, icon: ImageVector, enabled: Bool
 
 @Composable
 private fun DetailEpisodeTile(number: Int, selected: Boolean, progress: Float, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.height(49.dp).clip(RoundedCornerShape(10.dp))
-        .background(if (selected) Color(0xFF30171A) else Color(0xFF1A1A1A))
-        .border(1.dp, if (selected) Color(0xFFE50914) else Color(0xFF303030), RoundedCornerShape(10.dp))
-        .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(number.toString().padStart(2, '0'), color = if (selected) Color.White else Color(0xFFB7B7B7),
-            fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    Box(modifier.heightIn(min = 44.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(5.dp))
+            .background(if (selected) Color(0xFF392225) else Color(0xFF242424)),
+            contentAlignment = Alignment.Center) {
+            Text(number.toString().padStart(2, '0'), color = if (selected) Color.White else Color(0xFFB7B7B7),
+                fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        }
         if (progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress.coerceIn(0f, 1f))
             .height(2.dp).background(Color(0xFFE50914)))
     }
@@ -478,7 +477,7 @@ private fun DetailEpisodeTile(number: Int, selected: Boolean, progress: Float, m
 private fun DetailSectionHeading(label: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         
-        Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

@@ -115,7 +115,30 @@ fun MovieBoxSectionRow(
             }
         }
 
-        val uniqueItems = section.items.distinctBy { it.id }
+        val uniqueItems = remember(section.items) { section.items.distinctBy { it.id } }
+        val rankedGenres = remember(uniqueItems, shape) {
+            if (shape == "RANKED") uniqueItems.flatMap { it.genres }.map(::englishCatalogLabel)
+                .filter { it.isNotBlank() && !it.equals("All", true) }.distinct().take(7) else emptyList()
+        }
+        var activeGenre by remember(section.title, rankedGenres) { mutableStateOf("All") }
+        val visibleItems = remember(uniqueItems, activeGenre) {
+            if (activeGenre == "All") uniqueItems else uniqueItems.filter { movie ->
+                movie.genres.any { englishCatalogLabel(it).equals(activeGenre, true) }
+            }
+        }
+        if (rankedGenres.isNotEmpty()) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(listOf("All") + rankedGenres, key = { it }) { genre ->
+                    Box(Modifier.heightIn(min = 36.dp).clickable { activeGenre = genre }, contentAlignment = Alignment.Center) {
+                        Text(genre, color = if (activeGenre == genre) Color.White else TextSecondary,
+                            fontSize = 11.sp, fontWeight = if (activeGenre == genre) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier.background(if (activeGenre == genre) Color(0xFF292929) else Color.Transparent,
+                                RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 3.dp))
+                    }
+                }
+            }
+        }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(if (shape == "CHIP") 8.dp else 8.dp)
@@ -326,7 +349,7 @@ fun MovieBoxSectionRow(
                 }
 
                 "RANKED" -> {
-                    itemsIndexed(uniqueItems, key = { _, it -> it.id }) { rankIdx, movie ->
+                    itemsIndexed(visibleItems, key = { _, it -> it.id }) { rankIdx, movie ->
                         Box(modifier = Modifier.width(110.dp)) {
                             MovieGridItem(movie, modifier = Modifier.fillMaxWidth()) { onItemClick(movie) }
                             Box(Modifier.fillMaxWidth().height(165.dp)) {
@@ -413,13 +436,15 @@ fun MovieBoxFilterSheet(
     var selectedYear by remember { mutableStateOf(initialYear.ifBlank { "All" }) }
     var selectedAudio by remember { mutableStateOf(initialAudio.ifBlank { "All" }) }
     var selectedSort by remember { mutableStateOf(if (initialSort.equals("ForYou", true)) "For You" else initialSort) }
-    val effectiveTab = if (sourceTab != 0) sourceTab else when (selectedChannel) { 1 -> 2; 2 -> 5; 1006 -> 8; else -> 0 }
+    val effectiveTab = if (sourceTab !in setOf(0, 2, 5, 8)) sourceTab else when (selectedChannel) { 1 -> 2; 2 -> 5; 1006 -> 8; else -> 0 }
     val nativeOnly = sourceTab !in setOf(0, 2, 5, 8, 20, -103)
     var results by remember { mutableStateOf<List<MovieSubject>>(emptyList()) }
     var observed by remember { mutableStateOf<List<MovieSubject>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    var showMoreFilters by remember { mutableStateOf(false) }
+    var minRating by remember { mutableFloatStateOf(0f) }
     fun options(defaults: List<String>, selected: String, discovered: List<String> = emptyList()): List<String> =
         (defaults + selected + discovered).filter { it.isNotBlank() && !it.equals("null", true) }.distinctBy { it.lowercase(java.util.Locale.ROOT) }
     val genres = options(listOf("All", "Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller"), selectedGenre, observed.flatMap { it.genres }.map(::englishCatalogLabel))
@@ -434,6 +459,7 @@ fun MovieBoxFilterSheet(
         if (selectedCountry != "All" && (nativeOnly || movie.productionCountries.isNotEmpty()) &&
             movie.productionCountries.none { englishCatalogLabel(it).equals(selectedCountry, true) }) return false
         if (selectedYear != "All" && (nativeOnly || !movie.year.isNullOrBlank()) && movie.year != selectedYear) return false
+        if (minRating > 0f && (movie.rating?.toFloatOrNull() ?: -1f) < minRating) return false
         if (selectedAudio == "All") return true
         val dubbed = selectedAudio.endsWith(" Dubbed", true)
         val language = selectedAudio.substringBefore(" Dubbed").let { if (it.equals("Bengali", true)) "Bangla" else it }
@@ -446,7 +472,7 @@ fun MovieBoxFilterSheet(
         }
         return labels.any { it.contains(language, true) || it.lowercase(java.util.Locale.ROOT).substringBefore('-') in codes }
     }
-    LaunchedEffect(selectedChannel, selectedGenre, selectedCountry, selectedYear, selectedAudio, selectedSort) {
+    LaunchedEffect(selectedChannel, selectedGenre, selectedCountry, selectedYear, selectedAudio, selectedSort, minRating) {
         loading = true
         loadingMore = false
         results = emptyList()
@@ -497,14 +523,25 @@ fun MovieBoxFilterSheet(
         Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
-                Text("CineFlix", color = CinematicRed, fontSize = 23.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                Text("Filter", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             }
-            Spacer(Modifier.height(4.dp))
-            CatalogFilterRow("Genre", genres, selectedGenre) { selectedGenre = it }
-            CatalogFilterRow("Country", if (sourceTab == 20) listOf("India") else countries, selectedCountry) { selectedCountry = it }
-            CatalogFilterRow("Year", years, selectedYear) { selectedYear = it }
-            CatalogFilterRow("Audio", audioOptions, selectedAudio) { selectedAudio = it }
-            CatalogFilterRow("Sort", options(listOf("For You", "Hottest", "Latest", "Rating"), selectedSort), selectedSort) { selectedSort = it }
+            if (sourceTab in setOf(0, 2, 5, 8)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(1006 to "Anime", 1 to "Movie", 2 to "TV").forEach { (channel, label) ->
+                        CineflixCompactTab(label, selectedChannel == channel) { selectedChannel = channel }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                CatalogCompactDropdown("Genre", genres, selectedGenre, Modifier.weight(1f)) { selectedGenre = it }
+                CatalogCompactDropdown("Country", if (sourceTab == 20) listOf("India") else countries,
+                    selectedCountry, Modifier.weight(1f)) { selectedCountry = it }
+                CatalogCompactDropdown("Year", years, selectedYear, Modifier.weight(0.8f)) { selectedYear = it }
+                TextButton(onClick = { showMoreFilters = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text("More", color = Color.White, fontSize = 12.sp)
+                }
+            }
             if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = CinematicRed)
             } else if (results.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -527,12 +564,85 @@ fun MovieBoxFilterSheet(
             }
         }
     }
+    if (showMoreFilters) {
+        var draftSort by remember { mutableStateOf(selectedSort) }
+        var draftAudio by remember { mutableStateOf(selectedAudio) }
+        var draftRating by remember { mutableFloatStateOf(minRating) }
+        Dialog(onDismissRequest = { showMoreFilters = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(Color(0xF5000000)).statusBarsPadding().navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("More filters", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showMoreFilters = false }) { Text("Close", color = Color.White) }
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item { Text("Sort by", fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Medium) }
+                    items(options(listOf("For You", "Hottest", "Latest", "Rating"), draftSort).chunked(2)) { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { choice -> Box(Modifier.weight(1f)) {
+                                CatalogFilterPill(choice, draftSort == choice, Modifier.fillMaxWidth()) { draftSort = choice }
+                            } }
+                            repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                    item {
+                        Text("Minimum rating: " + if (draftRating == 0f) "All" else draftRating.toInt().toString(),
+                            fontSize = 13.sp, color = Color.White)
+                        Slider(value = draftRating, onValueChange = { draftRating = it }, valueRange = 0f..10f,
+                            steps = 9, colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White))
+                    }
+                    item { Text("Language", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+                    items(audioOptions.chunked(2)) { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { choice -> Box(Modifier.weight(1f)) {
+                                CatalogFilterPill(choice, draftAudio == choice, Modifier.fillMaxWidth()) { draftAudio = choice }
+                            } }
+                            repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { draftSort = "For You"; draftAudio = "All"; draftRating = 0f },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("Reset") }
+                    Button(onClick = {
+                        selectedSort = draftSort
+                        selectedAudio = draftAudio
+                        minRating = draftRating
+                        showMoreFilters = false
+                    }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                        Text("Confirm")
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
-private fun CatalogFilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(6.dp), color = if (selected) Color.White else Color.Transparent) {
-        Box(Modifier.height(34.dp).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
+private fun CatalogCompactDropdown(label: String, options: List<String>, selected: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { expanded = true },
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(if (selected == "All") label else selected, color = Color.White, fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = "$label filter", tint = TextSecondary, modifier = Modifier.size(17.dp))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 320.dp), containerColor = Color(0xFF161616)) {
+            options.forEach { choice ->
+                DropdownMenuItem(text = { Text(choice, fontSize = 13.sp, color = if (choice == selected) Color.White else TextSecondary) },
+                    onClick = { expanded = false; onSelect(choice) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogFilterPill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(12.dp), color = if (selected) Color.White else Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF454545))) {
+        Box(Modifier.heightIn(min = 40.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
             Text(label, color = if (selected) Color.Black else Color(0xFFCCCCCC), fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
         }
