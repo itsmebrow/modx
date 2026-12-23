@@ -444,9 +444,9 @@ fun MainContent(viewModel: MovieViewModel) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             bottomBar = {
-                if (viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
+                if (viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying && activeTab != "search") {
                     // Keep bottom chrome measurement stable; Home consumes it as scroll padding.
-                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(56.dp).clipToBounds()) {
+                    Box(Modifier.fillMaxWidth().background(Color.Black).navigationBarsPadding().height(66.dp).clipToBounds()) {
                     AnimatedVisibility(
                         visible = activeTab != "home" || !homeChromeHidden || isForceUpdateActive,
                         modifier = Modifier.align(Alignment.BottomCenter),
@@ -454,8 +454,9 @@ fun MainContent(viewModel: MovieViewModel) {
                         exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { it }) + fadeOut(tween(140))
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().height(56.dp)
-                                .background(Color(0xFF171719))
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(56.dp)
+                                .clip(RoundedCornerShape(32.dp)).background(Color(0xFF111113))
+                                .border(1.dp, Color(0xFF343437), RoundedCornerShape(32.dp))
                                 .padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -495,7 +496,7 @@ fun MainContent(viewModel: MovieViewModel) {
                         onChromeHidden = { homeChromeHidden = it },
                         bottomChromePadding = innerPadding.calculateBottomPadding()
                     )
-                    "search" -> SearchScreen(viewModel)
+                    "search" -> SearchScreen(viewModel, onBack = { activeTab = "home" })
                     "livetv" -> LiveTvScreen(viewModel)
                     "watchlist" -> WatchlistScreen(
                         viewModel,

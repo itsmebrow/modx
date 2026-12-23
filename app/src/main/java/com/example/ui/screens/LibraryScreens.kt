@@ -97,101 +97,75 @@ import com.example.ui.player.*
 @Composable
 fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
     val favorites by viewModel.favoritesList.collectAsState()
-
-    BackHandler {
-        onBack()
+    val history by viewModel.historyList.collectAsState()
+    var filter by rememberSaveable { mutableStateOf("All") }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    val visible = favorites.filter { filter == "All" || (filter == "Series" && it.isTvShow) || (filter == "Movies" && !it.isTvShow) }
+    fun subject(movie: FavoriteEntity, remove: Boolean = false): MovieSubject {
+        val id = if (viewModel.isAniFam) {
+            if (movie.id.startsWith("anifam_")) movie.id else "anifam_${movie.id}"
+        } else if (remove) movie.id.removePrefix("moviebox_") else movie.id
+        return MovieSubject(id = id, name = movie.name, poster = movie.poster, isTvShow = movie.isTvShow, rating = movie.rating, year = movie.year)
     }
-
-    LaunchedEffect(Unit) {
-        viewModel.refreshWatchlist()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ObsidianDark)
-            .padding(16.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = 16.dp)
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("My Watchlist", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+    BackHandler { if (editing) { editing = false; selected = emptySet() } else onBack() }
+    LaunchedEffect(Unit) { viewModel.refreshWatchlist() }
+    Column(Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("My List", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (editing) TextButton(onClick = {
+                favorites.filter { it.id in selected }.forEach { viewModel.toggleFavorite(subject(it, true)) }
+                selected = emptySet(); editing = false
+            }, enabled = selected.isNotEmpty()) { Text("Remove (${selected.size})", color = Color.White) }
+            TextButton(onClick = { editing = !editing; selected = emptySet() }) { Text(if (editing) "Done" else "Edit", color = Color.White) }
         }
-
-        if (favorites.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Filled.BookmarkAdd, contentDescription = "Watchlist empty", tint = TextSecondary, modifier = Modifier.size(64.dp))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Your watchlist is empty", color = TextSecondary, fontSize = 15.sp)
-                }
-            }
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(favorites) { movie ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                // Maps entities back to subjects
-                                val subjectId = if (viewModel.isAniFam) {
-                                    if (movie.id.startsWith("anifam_")) movie.id else "anifam_${movie.id}"
-                                } else {
-                                    movie.id
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+            if (history.isNotEmpty() && !editing) {
+                item {
+                    Text("Continue Watching", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(history.distinctBy { it.subjectId }.take(15)) { entry ->
+                            Column(Modifier.width(136.dp).clickable {
+                                viewModel.selectSubject(MovieSubject(id = entry.subjectId, name = entry.name, poster = entry.poster, isTvShow = entry.isTvShow))
+                            }) {
+                                Box(Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(7.dp)).background(ObsidianCard), contentAlignment = Alignment.Center) {
+                                    AsyncImage(model = entry.poster, contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp))
                                 }
-                                val subject = MovieSubject(
-                                    id = subjectId,
-                                    name = movie.name,
-                                    poster = movie.poster,
-                                    isTvShow = movie.isTvShow,
-                                    rating = movie.rating,
-                                    year = movie.year
-                                )
-                                viewModel.selectSubject(subject)
+                                val progress = if (entry.totalTime > 0) (entry.seeTime.toFloat() / entry.totalTime.toFloat()).coerceIn(0f, 1f) else 0f
+                                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp), color = Color.White, trackColor = Color(0xFF343434))
+                                Text(englishUiText(entry.name, "Title unavailable"), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            .background(ObsidianCard, RoundedCornerShape(8.dp))
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AsyncImage(
-                            model = movie.poster,
-                            contentDescription = movie.name,
-                            contentScale = ContentScale.Crop, placeholder = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray), error = androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color.DarkGray),
-                            modifier = Modifier
-                                .size(width = 50.dp, height = 75.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(englishUiText(movie.name, "Title unavailable in English"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            Text((movie.year ?: "Not available") + " • " + if (movie.isTvShow) "TV Show" else "Movie", fontSize = 13.sp, color = TextSecondary)
-                        }
-                        IconButton(onClick = {
-                            val subjectId = if (viewModel.isAniFam) {
-                                if (movie.id.startsWith("anifam_")) movie.id else "anifam_${movie.id}"
-                            } else {
-                                movie.id.removePrefix("moviebox_")
-                            }
-                            val subject = MovieSubject(
-                                id = subjectId,
-                                name = movie.name,
-                                poster = movie.poster,
-                                isTvShow = movie.isTvShow,
-                                rating = movie.rating,
-                                year = movie.year
-                            )
-                            viewModel.toggleFavorite(subject)
-                        }) {
-                            Icon(Icons.Filled.BookmarkRemove, contentDescription = "Remove", tint = CinematicRed)
                         }
                     }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("All", "Movies", "Series").forEach { value -> CineflixCompactTab(value, filter == value) { filter = value } }
+                }
+            }
+            if (visible.isEmpty()) item { Text("No saved titles", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 24.dp)) }
+            items(visible.chunked(3)) { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { movie ->
+                        val checked = movie.id in selected
+                        Column(Modifier.weight(1f).clickable {
+                            if (editing) selected = if (checked) selected - movie.id else selected + movie.id
+                            else viewModel.selectSubject(subject(movie))
+                        }) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(ObsidianCard)) {
+                                AsyncImage(model = movie.poster, contentDescription = movie.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                if (editing) {
+                                    Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(23.dp).clip(CircleShape).background(if (checked) Color.White else Color(0xCC000000)).border(1.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                                        if (checked) Icon(Icons.Filled.Check, "Selected", tint = Color.Black, modifier = Modifier.size(15.dp))
+                                    }
+                                }
+                            }
+                            Text(englishUiText(movie.name, "Title unavailable"), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

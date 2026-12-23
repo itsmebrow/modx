@@ -171,7 +171,7 @@ fun MovieGridItem(
 }
 
 @Composable
-fun SearchScreen(viewModel: MovieViewModel) {
+fun SearchScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val rawResults by viewModel.searchResults.collectAsState()
@@ -232,7 +232,8 @@ fun SearchScreen(viewModel: MovieViewModel) {
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 12.dp)) {
-        Text("Search", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.Filled.ArrowBack, "Back", tint = Color.White) }
         OutlinedTextField(
             value = searchInput,
             onValueChange = { value ->
@@ -260,8 +261,10 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 cursorColor = Color.White
             ),
             shape = RoundedCornerShape(8.dp), singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("search_text_input")
+            modifier = Modifier.weight(1f).testTag("search_text_input")
         )
+        TextButton(onClick = { submit(searchInput) }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Search", color = Color.White, fontSize = 12.sp) }
+        }
         Spacer(Modifier.height(8.dp))
         if (!isSearchSubmitted) {
             LazyColumn(
@@ -276,22 +279,23 @@ fun SearchScreen(viewModel: MovieViewModel) {
                             TextButton(onClick = { saveRecent(emptyList()) }) { Text("Clear all", color = TextSecondary) }
                         }
                     }
-                    items(recentSearches, key = { "recent:$it" }) { query ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { submit(query) }.padding(start = 6.dp, end = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Filled.History, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(19.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text(query, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            IconButton(onClick = { saveRecent(recentSearches.filterNot { it == query }) }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Remove search", tint = TextSecondary, modifier = Modifier.size(17.dp))
+                    items(recentSearches.chunked(2)) { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { query ->
+                                Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF1B1B1B)).clickable { submit(query) }.padding(start = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(query, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    IconButton(onClick = { saveRecent(recentSearches.filterNot { it == query }) }, modifier = Modifier.size(40.dp)) {
+                                        Icon(Icons.Filled.Close, "Remove search", tint = TextSecondary, modifier = Modifier.size(14.dp))
+                                    }
+                                }
                             }
+                            repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
                 item {
-                    Text(if (searchInput.isBlank()) "Trending searches" else "Suggestions", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                    Text(if (searchInput.isBlank()) "Hot Searches" else "Suggestions", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 }
                 itemsIndexed(suggestions, key = { _, name -> "suggestion:$name" }) { index, name ->
                     Row(
@@ -336,7 +340,7 @@ fun SearchScreen(viewModel: MovieViewModel) {
                 contentPadding = PaddingValues(bottom = 20.dp), modifier = Modifier.fillMaxSize()
             ) {
                 items(results, key = { it.id }) { movie ->
-                    MovieGridItem(movie = movie, modifier = Modifier.fillMaxWidth(), titleMaxLines = 2, onClick = {
+                    MovieGridItem(movie = movie, modifier = Modifier.fillMaxWidth(), titleMaxLines = 1, onClick = {
                         focusManager.clearFocus()
                         viewModel.selectSubject(movie)
                     })

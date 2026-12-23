@@ -708,7 +708,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
     val favoriteEntities by viewModel.favoritesList.collectAsState()
     var expandedShows by remember { mutableStateOf(setOf<String>()) }
     var playerPickerFile by remember { mutableStateOf<java.io.File?>(null) }
-    var downloadFilter by rememberSaveable { mutableStateOf("All") }
+    var downloadFilter by rememberSaveable { mutableStateOf("Active") }
     var cancelTarget by remember { mutableStateOf<ActiveDownload?>(null) }
 
     LaunchedEffect(hasPermission) {
@@ -841,7 +841,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("All", "Active", "Completed").forEach { filter ->
+                    listOf("Active", "Completed").forEach { filter ->
                         val selected = downloadFilter == filter
                         CineflixCompactTab(filter, selected) { downloadFilter = filter }
                     }
@@ -900,7 +900,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(Color(0xFF171717), RoundedCornerShape(14.dp))
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (posterModel != null) {
@@ -910,13 +910,13 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                             .crossfade(100)
                                             .build(),
                                         contentDescription = "Poster",
-                                        modifier = Modifier.size(72.dp, 104.dp).clip(RoundedCornerShape(6.dp)),
+                                        modifier = Modifier.size(54.dp, 80.dp).clip(RoundedCornerShape(6.dp)),
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
                                     Box(
                                         modifier = Modifier
-                                            .size(72.dp, 104.dp)
+                                            .size(54.dp, 80.dp)
                                             .background(ObsidianDark, RoundedCornerShape(6.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -936,7 +936,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                     LinearProgressIndicator(
                                         progress = { (active.progress / 100f).coerceIn(0f, 1f) },
-                                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(4.dp)),
+                                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(4.dp)),
                                         color = Color.White,
                                         trackColor = Color(0xFF333333)
                                     )

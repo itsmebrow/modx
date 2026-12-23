@@ -607,11 +607,6 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (viewModel.isMovieBox && selectedTab != 9 && selectedTab != 0) {
-                    TextButton(onClick = { openCategoryFilters(selectedTab) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                        Text("Filter", fontSize = 11.sp, color = Color.White)
-                    }
-                }
                 }
             }
             }
@@ -826,10 +821,10 @@ private fun CategoryHeroCarousel(
     }
     Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val artHeight = (maxWidth * 0.64f).coerceIn(210.dp, 360.dp)
+            val artHeight = (maxWidth * 1.02f).coerceIn(280.dp, 440.dp)
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxWidth().height(artHeight + 54.dp)
+                modifier = Modifier.fillMaxWidth().height(artHeight)
             ) { page ->
                 val movie = bannerMovies.getOrNull(page) ?: return@HorizontalPager
                 val art = remember(movie.poster, movie.backdrop) {
@@ -847,40 +842,32 @@ private fun CategoryHeroCarousel(
                     coil.request.ImageRequest.Builder(heroContext).data(art).crossfade(true).build()
                 }
                 val isFav = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") }
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxWidth().height(artHeight).background(ObsidianCard)
-                        .clickable { viewModel.selectSubject(movie) }) {
-                        AsyncImage(model = request, contentDescription = movie.name,
-                            placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize())
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                            0f to Color.Transparent, 0.77f to Color.Transparent, 1f to Color(0x8C000000)
-                        )))
-                    }
-                    Row(Modifier.fillMaxWidth().height(54.dp).background(Color(0xFF171719))
-                        .padding(start = 10.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(model = movie.poster, contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(28.dp, 40.dp).clip(RoundedCornerShape(3.dp)))
-                        Spacer(Modifier.width(8.dp))
-                        Column(Modifier.weight(1f).clickable { viewModel.selectSubject(movie) }) {
-                            Text(movie.englishUiTitle(), color = Color.White, fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val meta = listOfNotNull(movie.year?.takeIf { it.isNotBlank() },
-                                movie.genres.firstOrNull()).joinToString(" · ")
-                            if (meta.isNotBlank()) Text(meta, color = TextSecondary, fontSize = 11.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        IconButton(onClick = { viewModel.toggleFavorite(movie) }, modifier = Modifier.size(48.dp)) {
-                            Icon(if (isFav) Icons.Filled.Check else Icons.Filled.Add,
-                                if (isFav) "Saved" else "Add to My List", tint = Color.White,
-                                modifier = Modifier.size(20.dp))
-                        }
-                        IconButton(onClick = { viewModel.selectSubject(movie) }, modifier = Modifier.size(48.dp)) {
-                            Box(Modifier.size(31.dp).background(Color.White, RoundedCornerShape(50)),
-                                contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.PlayArrow, "Play", tint = Color.Black, modifier = Modifier.size(21.dp))
+                Box(Modifier.fillMaxSize().background(ambient).clickable { viewModel.selectSubject(movie) }) {
+                    AsyncImage(model = request, contentDescription = movie.name,
+                        placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                        0f to ambient.copy(alpha = .75f), .22f to Color.Transparent, .48f to Color.Transparent, .78f to Color(0xB8000000), 1f to Color.Black
+                    )))
+                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(movie.englishUiTitle(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        val meta = listOfNotNull(movie.year?.takeIf { it.isNotBlank() }, movie.genres.firstOrNull(), movie.rating?.takeIf { it.isNotBlank() && it != "Not available" }).joinToString(" · ")
+                        if (meta.isNotBlank()) Text(meta, color = TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(.80f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { viewModel.selectSubject(movie) }, modifier = Modifier.weight(1f).height(40.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black), shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                                Text("Play", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                            Button(onClick = { viewModel.toggleFavorite(movie) }, modifier = Modifier.weight(1f).height(40.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White), shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Icon(if (isFav) Icons.Filled.Check else Icons.Filled.Add, null, modifier = Modifier.size(17.dp))
+                                Text("My List", fontSize = 13.sp, maxLines = 1)
                             }
                         }
                     }

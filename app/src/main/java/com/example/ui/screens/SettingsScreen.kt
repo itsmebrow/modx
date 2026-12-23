@@ -2259,13 +2259,13 @@ private fun saveCineflixPhoto(context: android.content.Context, uri: android.net
 
 @Composable
 private fun CineflixProfileRow(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF252525)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF252525)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text(description, color = Color(0xFFAAAAAA), fontSize = 12.sp)
         }
         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color(0xFF777777), modifier = Modifier.size(20.dp))
@@ -2382,24 +2382,24 @@ fun SettingsScreen(
         confirmButton = { TextButton(onClick = { showPremium = false }) { Text("Got it", color = Color.White) } }
     )
     Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp)) {
-        Text("Profile", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(16.dp))
+        Text("Profile", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFF242424), Color(0xFF111111))))
-            .border(1.dp, Color(0xFF333333), RoundedCornerShape(22.dp)).padding(18.dp),
+            .border(1.dp, Color(0xFF333333), RoundedCornerShape(22.dp)).padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF303030)).border(1.dp, Color(0xFF555555), CircleShape), contentAlignment = Alignment.Center) {
                     if (localPhoto != null) AsyncImage(model = localPhoto, contentDescription = "Profile picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else if (account?.photoUrl != null) AsyncImage(model = account.photoUrl.toString(), contentDescription = "Profile picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    else Text(name.take(1).uppercase(), fontSize = 34.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                    else Text(name.take(1).uppercase(), fontSize = 26.sp, color = Color.White, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.align(Alignment.BottomEnd).size(30.dp).clip(CircleShape).background(Color.White).clickable(enabled = !photoBusy) { showPhoto = true }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Edit, contentDescription = "Edit picture", tint = Color.Black, modifier = Modifier.size(16.dp))
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text(name, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(account?.email ?: "Guest profile", fontSize = 13.sp, color = Color(0xFFAAAAAA), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = { showAccount = true }, shape = RoundedCornerShape(10.dp),

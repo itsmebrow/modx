@@ -218,16 +218,6 @@ fun UniversalDownloadSheet(
                     .padding(horizontal = 18.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AsyncImage(
-                    model = options.poster,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(width = 56.dp, height = 80.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(ObsidianCard)
-                )
-                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = options.subjectTitle,
@@ -260,12 +250,10 @@ fun UniversalDownloadSheet(
                 else -> quality
             }
             val tabs = buildList {
-                if (options.isSeries) add(DownloadSelectorSpec("season", "Season", "Season $season", Icons.Filled.CalendarToday, availableSeasons.isNotEmpty()))
                 add(DownloadSelectorSpec("language", "Language", audio?.name?.takeIf { it.isNotBlank() } ?: "Original", Icons.Filled.GraphicEq, options.audios.isNotEmpty()))
                 add(DownloadSelectorSpec("subtitle", "Subtitle", subtitleLabel, Icons.Filled.Subtitles, !loadingVariant))
-                add(DownloadSelectorSpec("quality", "Quality", qualityLabel, Icons.Filled.HighQuality, !loadingVariant && qualities.isNotEmpty()))
             }
-            val tabColumns = if (options.isSeries) 2 else 3
+            val tabColumns = 2
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 tabs.chunked(tabColumns).forEach { row ->
@@ -286,6 +274,33 @@ fun UniversalDownloadSheet(
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                item(key = "quality_tiles") {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Quality", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        rankedDownloadQualities(qualities).asReversed().chunked(4).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { value ->
+                                    val checked = quality.equals(value, ignoreCase = true)
+                                    val size = parseReportedSize(streamSizes[value.lowercase(Locale.ROOT)])?.let { DownloadOptionsHelper.formatBytes(it) }
+                                        ?: options.durationMinutes?.takeIf { !options.isSeries }?.let { "≈ " + DownloadOptionsHelper.formatBytes(DownloadOptionsHelper.estimateBytes(value, it)) }
+                                        ?: "Unknown"
+                                    Column(Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(9.dp))
+                                        .background(if (checked) Color(0xFF363636) else Color(0xFF202020))
+                                        .border(1.dp, if (checked) Color.White else Color(0xFF303030), RoundedCornerShape(9.dp))
+                                        .clickable(enabled = !loadingVariant) { manualQuality = value; quality = value },
+                                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(size, color = TextSecondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                        if (options.isSeries && qualities.isNotEmpty()) TextButton(onClick = { activePicker = "quality" }, contentPadding = PaddingValues(0.dp)) {
+                            Text("Episode quality fallback", color = TextSecondary, fontSize = 11.sp)
+                        }
+                    }
+                }
                 // Series season & episode selector
                 if (options.isSeries && options.episodes.isNotEmpty()) {
                     item {
@@ -294,7 +309,7 @@ fun UniversalDownloadSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Episodes", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                            DownloadSelectorTab("Season", "Season $season", Icons.Filled.CalendarToday, Modifier.weight(1f), enabled = availableSeasons.isNotEmpty()) { activePicker = "season" }
                             TextButton(
                                 enabled = seasonEpisodes.isNotEmpty(),
                                 onClick = {
@@ -326,7 +341,7 @@ fun UniversalDownloadSheet(
                             }
                         }
                     }
-                    items(pageEpisodes.chunked(4)) { row ->
+                    items(pageEpisodes.chunked(5)) { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { ep ->
                                 val checked = selectedEpisodes.any { it.id == ep.id }
@@ -342,13 +357,13 @@ fun UniversalDownloadSheet(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("E${ep.number}", color = if (checked) Color.Black else Color.White,
+                                        Text(ep.number.toString().padStart(2, '0'), color = if (checked) Color.Black else Color.White,
                                             fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                         if (checked) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(14.dp))
                                     }
                                 }
                             }
-                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -541,7 +556,7 @@ private fun rankedDownloadQualities(values: List<String>): List<String> =
 private fun DownloadSelectorTab(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier,
     enabled: Boolean = true, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
-        color = Color.Transparent, shape = RoundedCornerShape(8.dp)) {
+        color = Color(0xFF202020), shape = RoundedCornerShape(9.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {

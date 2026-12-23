@@ -303,13 +303,13 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                     Text("Flix", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE50914))
                 }
                 TextButton(onClick = { leavePage() }, enabled = !busy) {
-                    Text(if (firstRun) "Skip" else "Close", color = Color(0xFFD2D2D2), fontSize = 13.sp)
+                    Text(if (firstRun) "Guest" else "Close", color = Color(0xFFD2D2D2), fontSize = 13.sp)
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
             if (account != null) {
                 CineflixAccountHeading("ACCOUNT", "Your account", "Manage your CineFlix sign-in.")
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().background(Color(0xFF151515), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF262626), RoundedCornerShape(18.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF272727)), contentAlignment = Alignment.Center) {
                         if (account.photoUrl != null) AsyncImage(model = account.photoUrl.toString(), contentDescription = "Profile photo", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -322,7 +322,7 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                         Text("Email verified", color = Color(0xFFBDBDBD), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(12.dp))
             OutlinedButton(enabled = !busy, onClick = {
                 busy = true
                 scope.launch {
@@ -334,17 +334,17 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                     finally { busy = false }
                     message = "Signed out"
                 }
-            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF404040))) { Text("Sign out", color = Color.White) }
+            }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF404040))) { Text("Sign out", color = Color.White) }
 
             } else if (pendingEmail != null) {
                 CineflixAccountHeading("ACCOUNT SECURITY", "Check your email", "Enter the six-digit verification code sent to your email.")
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth().background(Color(0xFF151515), RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Email, contentDescription = null, tint = Color(0xFFBDBDBD), modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(pendingEmail.orEmpty(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(12.dp))
                 Text("Verification code", color = Color(0xFFE3E3E3), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = otpCode, onValueChange = { otpCode = it.filter { ch -> ch in '0'..'9' }.take(6) },
@@ -356,7 +356,7 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = { otpRequest("verify") }, enabled = !busy && otpCode.length == 6,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                    shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(54.dp)) { Text("Verify email", fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
+                    shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(46.dp)) { Text("Verify email", fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Didn't get a code?", color = Color(0xFFA5A5A5), fontSize = 13.sp)
                     TextButton(onClick = { otpRequest("request") }, enabled = !busy && remaining == 0L) {
@@ -386,12 +386,22 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                 }
             } else {
                 CineflixAccountHeading("YOUR CINEMA. YOUR WAY.", if (registering) "Create your account" else "Welcome back", if (registering) "One account for your CineFlix experience." else "Sign in to your CineFlix account.")
-                Spacer(Modifier.height(20.dp))
-                Row(Modifier.fillMaxWidth().background(Color(0xFF191919), RoundedCornerShape(14.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CineflixAccountTab("Sign in", !registering, !busy, Modifier.weight(1f)) { registering = false; password = ""; confirmPassword = ""; message = "" }
-                    CineflixAccountTab("Create account", registering, !busy, Modifier.weight(1f)) { registering = true; password = ""; confirmPassword = ""; message = "" }
+                Spacer(Modifier.height(12.dp))
+                if (firstRun) {
+                    OutlinedButton(onClick = { finish() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(42.dp),
+                        shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF353535))) {
+                        Icon(Icons.Filled.Person, null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("Continue as Guest", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(10.dp))
                 }
-                Spacer(Modifier.height(20.dp))
+                Row(Modifier.fillMaxWidth().background(Color(0xFF191919), RoundedCornerShape(14.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CineflixAccountTab("Sign In", !registering, !busy, Modifier.weight(1f)) { registering = false; password = ""; confirmPassword = ""; message = "" }
+                    CineflixAccountTab("Sign Up", registering, !busy, Modifier.weight(1f)) { registering = true; password = ""; confirmPassword = ""; message = "" }
+                }
+                Spacer(Modifier.height(12.dp))
             OutlinedButton(enabled = !busy && auth != null, onClick = {
                 val a = auth ?: return@OutlinedButton
                 val activity = context.cineflixActivity()
@@ -432,36 +442,36 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                     catch (e: GetCredentialException) { busy = false; message = "Google account selection failed (${e.type}). Check Google Play services and retry." }
                     catch (e: Exception) { busy = false; message = "Google sign-in unavailable (${e.javaClass.simpleName}). Try again." }
                 }
-            }, colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFF5F5F5), contentColor = Color(0xFF101010)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E5E5)),
-                shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            }, colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFF171717), contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF353535)),
+                shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(46.dp)) {
                 Image(painterResource(R.drawable.cineflix_google_mark), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
 
-                Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     HorizontalDivider(Modifier.weight(1f), color = Color(0xFF2D2D2D))
                     Text("OR USE EMAIL", color = Color(0xFF999999), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
                     HorizontalDivider(Modifier.weight(1f), color = Color(0xFF2D2D2D))
                 }
                 if (registering) {
                     CineflixLoginField("Full name", displayName, { displayName = it }, "Your name", !busy, KeyboardOptions(imeAction = ImeAction.Next))
-                    Spacer(Modifier.height(13.dp))
+                    Spacer(Modifier.height(8.dp))
                 }
                 CineflixLoginField("Email address", email, { email = it }, "name@example.com", !busy, KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-                Spacer(Modifier.height(13.dp))
+                Spacer(Modifier.height(8.dp))
                 CineflixLoginField("Password", password, { password = it }, if (registering) "At least 6 characters" else "Enter your password", !busy,
                     KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (registering) ImeAction.Next else ImeAction.Done),
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailing = { IconButton(onClick = { passwordVisible = !passwordVisible }) { Icon(if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = if (passwordVisible) "Hide password" else "Show password", tint = Color(0xFFA5A5A5)) } })
                 if (registering) {
-                    Spacer(Modifier.height(13.dp))
+                    Spacer(Modifier.height(8.dp))
                     CineflixLoginField("Confirm password", confirmPassword, { confirmPassword = it }, "Re-enter your password", !busy, KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation())
                     if (password.isNotEmpty() && (password.length < 6 || confirmPassword.isNotEmpty() && password != confirmPassword)) {
                         Text("Use at least 6 characters and matching passwords.", color = Color(0xFFBDBDBD), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(10.dp))
                 }
             if (!registering) TextButton(enabled = !busy && auth != null && email.contains("@"), onClick = {
                 busy = true
@@ -497,22 +507,14 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                         }
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(if (registering) "Create account" else "Sign in", fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
+            }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(if (registering) "Continue & Verify Email" else "Sign In", fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
 
-                if (firstRun) {
-                    Spacer(Modifier.height(10.dp))
-                    TextButton(onClick = { finish() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                        Text("Continue as guest", color = Color(0xFFBDBDBD), fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                        Spacer(Modifier.width(7.dp))
-                        Icon(Icons.Filled.ArrowForward, contentDescription = null, tint = Color(0xFFBDBDBD), modifier = Modifier.size(15.dp))
-                    }
-                }
                 if (auth == null) Text("Account service is not configured. You can continue as a guest.", color = Color(0xFFAAAAAA), fontSize = 13.sp)
             }
             if (pendingEmail == null || account != null) {
                 if (busy || message.isNotBlank()) CineflixAccountStatus(busy, message)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -521,14 +523,14 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
 private fun CineflixAccountHeading(eyebrow: String, heading: String, description: String) {
     Text(eyebrow, color = Color(0xFF999999), fontSize = 10.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(9.dp))
-    Text(heading, color = Color.White, fontSize = 33.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
+    Text(heading, color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp)
     Spacer(Modifier.height(8.dp))
-    Text(description, color = Color(0xFFA5A5A5), fontSize = 14.sp, lineHeight = 20.sp)
+    Text(description, color = Color(0xFFA5A5A5), fontSize = 12.sp, lineHeight = 17.sp)
 }
 
 @Composable
 private fun CineflixAccountTab(label: String, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.height(43.dp), shape = RoundedCornerShape(11.dp),
+    Button(onClick = onClick, enabled = enabled, modifier = modifier.height(38.dp), shape = RoundedCornerShape(11.dp),
         contentPadding = PaddingValues(horizontal = 6.dp),
         colors = ButtonDefaults.buttonColors(containerColor = if (selected) Color(0xFF383838) else Color(0xFF191919), contentColor = if (selected) Color.White else Color(0xFFA5A5A5))) {
         Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
@@ -547,12 +549,12 @@ private fun cineflixLoginFieldColors() = OutlinedTextFieldDefaults.colors(
 private fun CineflixLoginField(label: String, value: String, onChange: (String) -> Unit, hint: String, enabled: Boolean,
     keyboardOptions: KeyboardOptions, visualTransformation: VisualTransformation = VisualTransformation.None, trailing: (@Composable () -> Unit)? = null) {
     Text(label, color = Color(0xFFE0E0E0), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-    Spacer(Modifier.height(7.dp))
+    Spacer(Modifier.height(4.dp))
     OutlinedTextField(value = value, onValueChange = onChange, placeholder = { Text(hint, fontSize = 14.sp) },
         enabled = enabled, singleLine = true, shape = RoundedCornerShape(14.dp),
-        colors = cineflixLoginFieldColors(), keyboardOptions = keyboardOptions,
+        colors = cineflixLoginFieldColors(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp), keyboardOptions = keyboardOptions,
         visualTransformation = visualTransformation, trailingIcon = trailing,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp))
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
 }
 
 @Composable

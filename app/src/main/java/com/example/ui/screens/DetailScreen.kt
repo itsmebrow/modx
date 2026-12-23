@@ -197,7 +197,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DetailActionButton(
-                                    label = if (isFav) "Saved" else "Wishlist",
+                                    label = if (isFav) "Saved" else "My List",
                                     icon = if (isFav) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                                     modifier = Modifier.weight(1f),
                                     onClick = { viewModel.toggleFavorite(subject) }
@@ -227,7 +227,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 .distinctBy { it.resourceId }.filter { it.resourceId.isNotBlank() && it.name.isNotBlank() }
                             val hasAudio = audioOptions.isNotEmpty() || subject.dubs.isNotEmpty() || !subject.originalLanguage.isNullOrBlank()
                             if (hasAudio || subject.isTvShow) {
-                                DetailSectionHeading("Resources", Modifier.padding(top = 6.dp))
+                                DetailSectionHeading("Resources", Modifier.padding(top = 2.dp))
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (hasAudio) {
                                         Box(Modifier.weight(1f, fill = false)) {
