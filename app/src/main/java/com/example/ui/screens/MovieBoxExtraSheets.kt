@@ -8,6 +8,7 @@ import com.example.ui.components.PosterAudioBadges
 import com.example.ui.components.MovieGridItem
 import com.example.ui.components.RankedMovieGridItem
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -127,20 +128,21 @@ fun MovieBoxSectionRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = if (index == 0) 6.dp else 18.dp)
+            .padding(top = if (index == 0) 5.dp else 13.dp)
     ) {
         if (showHeader) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = englishUiText(section.title, "Category"),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -156,8 +158,8 @@ fun MovieBoxSectionRow(
                     ) {
                         Text(
                             text = "All",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
                             color = TextSecondary
                         )
                         Spacer(modifier = Modifier.width(3.dp))
@@ -173,17 +175,11 @@ fun MovieBoxSectionRow(
         }
 
         if (tabs.size > 1) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(tabs, key = { it.rankingListId }) { tab ->
-                    val selected = tab.rankingListId == activeRankId
-                    Surface(onClick = { selectedRankId = tab.rankingListId },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (selected) Color(0xFF353535) else Color.Transparent) {
-                        Text(englishUiText(tab.name, "Category"),
-                            color = if (selected) Color.White else TextSecondary,
-                            fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                    CompactCategoryChip(englishUiText(tab.name, "Category"), tab.rankingListId == activeRankId) {
+                        selectedRankId = tab.rankingListId
                     }
                 }
             }
@@ -214,8 +210,8 @@ fun MovieBoxSectionRow(
                         val isAllChip = item.name.equals("All", ignoreCase = true)
                         Box(
                             modifier = Modifier
-                                .width(if (isAllChip) 72.dp else 108.dp)
-                                .height(if (isAllChip) 72.dp else 72.dp)
+                                .width(if (isAllChip) 54.dp else 88.dp)
+                                .height(54.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(ObsidianCard)
                                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
@@ -240,11 +236,12 @@ fun MovieBoxSectionRow(
                             Text(
                                 text = englishUiText(item.name, "Title"),
                                 color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.Medium,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)
                             )
                         }
                     }
@@ -626,14 +623,14 @@ fun MovieBoxFilterSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp)
+                    .padding(horizontal = 14.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 (if (sourceTab == 0) listOf(1 to "Movie", 1006 to "Anime", 2 to "TV") else emptyList()).forEach { (chId, label) ->
                     val isSel = selectedChannel == chId
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.width(IntrinsicSize.Max).clickable {
                             selectedChannel = chId
                             if (chId == 1006) selectedGenre = "All"
                         }
@@ -641,15 +638,16 @@ fun MovieBoxFilterSheet(
                         Text(
                             text = label,
                             color = if (isSel) Color.White else TextSecondary,
-                            fontSize = 16.sp,
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Box(
                             modifier = Modifier
-                                .width(32.dp)
-                                .height(3.dp)
-                                .background(if (isSel) Color(0xFF10B981) else Color.Transparent, RoundedCornerShape(2.dp))
+                                .fillMaxWidth()
+                                .height(1.5.dp)
+                                .background(if (isSel) Color.White else Color.Transparent, RoundedCornerShape(1.dp))
                         )
                     }
                 }
@@ -658,9 +656,9 @@ fun MovieBoxFilterSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 run {
                     FilterDropdownChip(
@@ -813,19 +811,36 @@ fun MovieBoxFilterSheet(
 }
 
 @Composable
+internal fun CompactCategoryChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(5.dp))
+            .background(if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .border(0.75.dp, if (selected) Color.White.copy(alpha = 0.42f) else Color.Transparent, RoundedCornerShape(5.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 7.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (selected) Color.White else TextSecondary,
+            fontSize = 11.sp, lineHeight = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+    }
+}
+
+@Composable
 private fun FilterDropdownChip(label: String, active: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(ObsidianCard)
-            .border(1.dp, if (active) Color(0xFF10B981) else Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (active) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .border(0.75.dp, if (active) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 7.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = englishUiText(label), color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = englishUiText(label), color = if (active) Color.White else TextSecondary,
+            fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(modifier = Modifier.width(2.dp))
-        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
     }
 }
 

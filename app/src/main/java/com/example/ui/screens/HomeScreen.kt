@@ -269,7 +269,7 @@ fun HomeScreen(
     }
 
     // Match the exact overlay height so the feed starts below it and scrolls behind it.
-    val categoryPadding = 50.dp + if (displayCategories.size > 1) 34.dp else 0.dp
+    val categoryPadding = 50.dp + if (displayCategories.size > 1) 30.dp else 0.dp
     if (selectedCatalogSection != null) {
         Box(Modifier.fillMaxSize().padding(bottom = bottomChromePadding)) {
         AllCatalogScreen(
@@ -603,15 +603,15 @@ fun HomeScreen(
                 if (displayCategories.size > 1) {
                     LazyRow(
                         state = categoryBarState,
-                        modifier = Modifier.fillMaxWidth().height(34.dp),
+                        modifier = Modifier.fillMaxWidth().height(30.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(19.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         items(displayCategories, key = { it.first }) { cat ->
                             val selected = selectedTab == cat.first
                             Box(
-                                modifier = Modifier.height(34.dp).clickable {
+                                modifier = Modifier.height(30.dp).clickable {
                                     if (!selected) {
                                         when (cat.first) {
                                             9 -> confirmAdult = true
@@ -625,14 +625,23 @@ fun HomeScreen(
                                 },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = englishUiText(cat.second, "Category"),
-                                    color = if (selected) Color.White else Color(0xFFB0B0B5),
-                                    fontSize = if (selected) 14.sp else 13.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Column(
+                                    Modifier.width(IntrinsicSize.Max),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = englishUiText(cat.second, "Category"),
+                                        color = if (selected) Color.White else Color(0xFFB0B0B5),
+                                        fontSize = 12.sp,
+                                        lineHeight = 15.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Box(Modifier.fillMaxWidth().height(1.5.dp)
+                                        .background(if (selected) Color.White else Color.Transparent, RoundedCornerShape(1.dp)))
+                                }
                             }
                         }
                     }
@@ -1021,13 +1030,13 @@ private fun CineflixFilteredCategory(
         }
         if (availableGenres.isNotEmpty()) item(key = "api_genres") {
             Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
-                Text("Categories", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp))
+                Text("Categories", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "all_genres") {
-                        FilterChip(selected = selectedGenre == null, onClick = { onOpenFilter("All") }, label = { Text("All") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
+                        CompactCategoryChip("All", selectedGenre == null) { onOpenFilter("All") }
                     }
                     items(availableGenres, key = { it.lowercase(java.util.Locale.ROOT) }) { genre ->
-                        FilterChip(selected = selectedGenre == genre, onClick = { onOpenFilter(genre) }, label = { Text(genre) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
+                        CompactCategoryChip(englishUiText(genre, "Category"), selectedGenre == genre) { onOpenFilter(genre) }
                     }
                 }
             }
