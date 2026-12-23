@@ -396,8 +396,7 @@ private fun CineflixUpdatePanel(
 @Composable
 fun MainContent(viewModel: MovieViewModel) {
     var activeTab by remember { mutableStateOf("home") } // home, search, watchlist, history, account
-    var homeChromeHidden by remember { mutableStateOf(false) }
-    LaunchedEffect(activeTab) { if (activeTab != "home") { homeChromeHidden = false; viewModel.lockAdultCategory() } }
+    LaunchedEffect(activeTab) { if (activeTab != "home") viewModel.lockAdultCategory() }
     val updateInfo = viewModel.availableUpdateInfo
     val isForceUpdateActive = updateInfo?.isForceUpdate == true
     var forceUpdateAllowDownloadsOnly by remember { mutableStateOf(false) }
@@ -447,14 +446,8 @@ fun MainContent(viewModel: MovieViewModel) {
                 if (viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying && activeTab != "search") {
                     // Keep bottom chrome measurement stable; Home consumes it as scroll padding.
                     Box(Modifier.fillMaxWidth().background(Color.Black).navigationBarsPadding().height(66.dp).clipToBounds()) {
-                    AnimatedVisibility(
-                        visible = activeTab != "home" || !homeChromeHidden || isForceUpdateActive,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                        enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { it }) + fadeIn(tween(160)),
-                        exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { it }) + fadeOut(tween(140))
-                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(56.dp)
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(56.dp)
                                 .clip(RoundedCornerShape(32.dp)).background(Color(0xFF111113))
                                 .border(1.dp, Color(0xFF343437), RoundedCornerShape(32.dp))
                                 .padding(horizontal = 6.dp),
@@ -475,7 +468,6 @@ fun MainContent(viewModel: MovieViewModel) {
                             }
                         }
                     }
-                    }
                 }
             }
         ) { innerPadding ->
@@ -493,7 +485,6 @@ fun MainContent(viewModel: MovieViewModel) {
                         viewModel,
                         onSearch = { activeTab = "search" },
                         onLiveTv = { activeTab = "livetv" },
-                        onChromeHidden = { homeChromeHidden = it },
                         bottomChromePadding = innerPadding.calculateBottomPadding()
                     )
                     "search" -> SearchScreen(viewModel, onBack = { activeTab = "home" })
