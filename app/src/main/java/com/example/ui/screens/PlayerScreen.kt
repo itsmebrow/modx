@@ -334,6 +334,7 @@ fun PlayerScreen(
     val legacyEngine = true
 
     val selectedStream = viewModel.selectedStream
+    var preparedAutoQuality by remember(subject.id, viewModel.currentEpisode?.episodeId, viewModel.selectedResource?.resourceId) { mutableStateOf<CineflixPreparedQuality?>(null) }
     val rawUrl = selectedStream?.url ?: ""
     val streamUrl = if (rawUrl == "https://macdn.aoneroom.com/other/2026/09/04/b164fbfb4347792950bdfbfb563d39d9.mp4") "" else rawUrl
     val selectedCookie = selectedStream?.cookie ?: ""
@@ -751,43 +752,10 @@ fun PlayerScreen(
         }
         if (streamUrl.isNotEmpty()) {
             val diagnosticAttempt = CineflixPlaybackDiagnostics.beginMedia(Uri.parse(streamUrl).host, selectedStream?.quality, if (legacyEngine) "Legacy" else "Current", internalPlayerSources.firstOrNull { it.sourceNumber != null && it.stream.url == streamUrl }?.sourceNumber)
-            val defaultUa = when {
-                viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
-                viewModel.isAniFam -> "okhttp/4.12.0"
-                else -> "MovieBoxPro/16.2.1 (Android 14; com.community.mbox.in)"
-            }
-            val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                .setUserAgent(defaultUa)
-                .setConnectTimeoutMs(if (legacyEngine) 7_000 else 15_000)
-                .setReadTimeoutMs(if (legacyEngine) 12_000 else 20_000)
-                .setAllowCrossProtocolRedirects(true)
-            
-            val requestHeaders = mutableMapOf<String, String>()
-            if (viewModel.isAniFam || streamUrl.contains("dramahot.top") || streamUrl.contains("zokoanime")) {
-                requestHeaders["Referer"] = "https://zokoanime.video/"
-                requestHeaders["Origin"] = "https://zokoanime.video"
-            }
-            if (selectedCookie.isNotEmpty()) {
-                if (selectedCookie.contains("=") && (selectedCookie.contains("Referer=") || selectedCookie.contains("Origin=") || selectedCookie.contains("User-Agent="))) {
-                    selectedCookie.split(";").forEach { pair ->
-                        val parts = pair.split("=", limit = 2)
-                        if (parts.size == 2) {
-                            requestHeaders[parts[0].trim()] = parts[1].trim()
-                        }
-                    }
-                    requestHeaders["User-Agent"]?.let { ua ->
-                        httpDataSourceFactory.setUserAgent(ua)
-                    }
-                } else {
-                    requestHeaders["Cookie"] = selectedCookie
-                }
-            }
-            if (requestHeaders.isNotEmpty()) {
-                httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
-            }
-
+            val httpDataSourceFactory = cineflixStreamHttpFactory(streamUrl, selectedCookie, viewModel.isCastle, viewModel.isAniFam, legacyEngine)
             val measuredHttp = cineflixMeasuredHttpFactory(httpDataSourceFactory, diagnosticAttempt)
-            val effectiveFactory = if (legacyEngine) measuredHttp else {
+            val warmed = preparedAutoQuality?.takeIf { it.stream == selectedStream }
+            val effectiveFactory = if (legacyEngine) (warmed?.factory(measuredHttp, false) ?: measuredHttp) else {
             // 1. Wrap base HTTP DataSource with on-disk LRU media cache for zero-stutter seeks and zero repeated downloads
             val cacheDataSourceFactory = androidx.media3.datasource.cache.CacheDataSource.Factory()
                 .setCache(VideoCacheManager.getCache(context))
@@ -1190,6 +1158,14 @@ fun PlayerScreen(
         subjectId = subject.id, episodeId = viewModel.currentEpisode?.episodeId,
         resourceId = viewModel.selectedResource?.resourceId,
         deviceCap = deviceQualityCap, enabled = pinnedTestSource == null && autoQuality && !isCastConnected && !isSeeking && !viewModel.isPlaybackLoading,
+        prepareQualitySwitch = { previous, target ->
+            val ready = cineflixPrepareQuality(context, exoPlayer, target, viewModel.isCastle, viewModel.isAniFam) {
+                viewModel.selectedStream == previous && viewModel.defaultStreamQuality.equals("Auto", true) &&
+                    !viewModel.isPlaybackLoading && !isSeeking && !isCastConnected && pinnedTestSource == null
+            }
+            if (ready != null) preparedAutoQuality = ready
+            ready != null
+        },
         onQualitySwitch = { previous, target ->
             // A successful startup URL remains eligible if a higher resolution fails.
             smartTried.remove(previous.url)

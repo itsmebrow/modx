@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.upstream.BandwidthMeter
@@ -88,6 +89,7 @@ private class AutoPlaybackState {
     var lastDowngrade = 0L
     var firstPlayingAt = 0L
     var earlyUpgradeUsed = false
+    var lastWarmFailure = 0L
     var visitedQualityUrls = mutableSetOf<String>()
 }
 
@@ -97,9 +99,12 @@ private class AutoPlaybackState {
 internal fun CineflixAdaptivePlayback(
     player: ExoPlayer, meter: DefaultBandwidthMeter, viewModel: MovieViewModel,
     subjectId: String, episodeId: String?, resourceId: String?, deviceCap: Int, enabled: Boolean,
+    prepareQualitySwitch: suspend (StreamItem, StreamItem) -> Boolean = { _, _ -> false },
     onQualitySwitch: (StreamItem, StreamItem) -> Unit = { _, _ -> }
 ) {
     val state = remember(player, subjectId, episodeId, resourceId) { AutoPlaybackState() }
+    val prepareLatest = rememberUpdatedState(prepareQualitySwitch)
+    val switchLatest = rememberUpdatedState(onQualitySwitch)
     DisposableEffect(meter, state) {
         val listener = BandwidthMeter.EventListener { elapsedMs, bytes, estimate ->
             if (elapsedMs > 0 && bytes > 0 && estimate > 0) {
@@ -151,7 +156,7 @@ internal fun CineflixAdaptivePlayback(
                 var target: StreamItem? = null
                 if (canDown) {
                     target = nextAutoPlaybackStream(streams, current, deviceCap, if (fresh) state.bitrate else 0L, true)
-                } else if (player.isPlaying && fresh && bufferedMs >= 3_000L && earlyWindow &&
+                } else if (player.isPlaying && fresh && bufferedMs >= 6_000L && earlyWindow &&
                     now - state.firstPlayingAt >= 2_000L && state.sampleCount >= 2 && state.lastDowngrade == 0L) {
                     // Jump directly to the highest sustainable real resolution once.
                     val budget = (state.bitrate * 0.8).toLong()
@@ -169,14 +174,28 @@ internal fun CineflixAdaptivePlayback(
                 } else stableSamples = 0
                 lastCount = state.sampleCount
                 if (target != null) {
-                    // The existing media effect rebuilds only the new URL, from this position.
-                    state.lastSwitch = now
+                    val upgrading = (playbackHeight(target.quality) ?: currentHeight) > currentHeight
+                    // Fixed URLs must be warmed before voluntary upgrades. Native adaptive
+                    // manifests continue using Media3 ABR; emergency downgrades may still rebuffer.
+                    if (upgrading) {
+                        if (state.lastWarmFailure != 0L && now - state.lastWarmFailure < 30_000L) continue
+                        if (!prepareLatest.value(current, target)) {
+                            state.lastWarmFailure = SystemClock.elapsedRealtime()
+                            stableSamples = 0
+                            continue
+                        }
+                        if (!player.isPlaying || viewModel.selectedStream != current ||
+                            !viewModel.defaultStreamQuality.equals("Auto", true) ||
+                            viewModel.currentEpisode?.episodeId != episodeId ||
+                            viewModel.selectedResource?.resourceId != resourceId) break
+                    }
+                    state.lastSwitch = SystemClock.elapsedRealtime()
                     if ((playbackHeight(target.quality) ?: currentHeight) < currentHeight) state.lastDowngrade = now
                     // A new URL must not inherit stale speed samples from the previous one.
                     state.lastSampleAt = 0L
                     state.bitrate = 0L
                     viewModel.playbackProgressMs = player.currentPosition.coerceAtLeast(0L)
-                    onQualitySwitch(current, target)
+                    switchLatest.value(current, target)
                     viewModel.selectedStream = target
                     break
                 }
