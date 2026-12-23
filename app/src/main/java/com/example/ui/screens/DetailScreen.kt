@@ -432,7 +432,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
             }
         )
 
-        if (showInfo) {
+        if (showInfo && !viewModel.isInAppPlayerMinimized) {
             com.example.ui.theme.CineflixAlertDialog(onDismissRequest = { showInfo = false }, containerColor = com.example.ui.theme.CineflixPopupSurface,
                 title = { Text(displayTitle, color = Color.White, fontWeight = FontWeight.Bold) },
                 text = {
@@ -443,7 +443,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     }
                 }, confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Close", color = Color.White) } })
         }
-        downloadOptions?.let { options ->
+        downloadOptions?.takeUnless { viewModel.isInAppPlayerMinimized }?.let { options ->
             UniversalDownloadSheet(
                 options = options,
                 resolveVariant = { opts, resId, ep -> viewModel.resolveDownloadVariant(opts, resId, ep) },

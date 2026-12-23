@@ -303,6 +303,7 @@ fun PlayerScreen(
 ) {
     val playInfo = viewModel.playInfo ?: com.example.data.model.PlayInfo()
     val subject = viewModel.selectedSubject ?: return
+    val minimized = viewModel.isInAppPlayerMinimized
     val context = LocalContext.current
     // Keep the verified Legacy player active even if an earlier test saved another engine.
     val legacyEngine = true
@@ -570,20 +571,32 @@ fun PlayerScreen(
         setCineflixPlayerImmersive(activity, fullscreen)
     }
 
-    BackHandler {
+    fun minimizeOrCloseDetails() {
+        if (exoPlayer.duration > 0) {
+            viewModel.updatePlaybackProgress(exoPlayer.currentPosition.coerceAtLeast(0L), exoPlayer.duration)
+        }
+        if (detailContent != null && !isCastConnected && streamUrl.isNotBlank() && viewModel.minimizeInAppPlayer()) {
+            activeSheet = null
+            isControllerVisible = false
+            isScreenLocked = false
+            pinchZoom = 1f
+            return
+        }
+        if (viewModel.activeW2GRoom != null) viewModel.leaveActiveW2GRoom()
+        viewModel.closeDetails()
+        (context as? android.app.Activity)?.let { activity ->
+            activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            setCineflixPlayerImmersive(activity, false)
+        }
+    }
+
+    BackHandler(enabled = !minimized) {
         when {
             activeSheet != null -> activeSheet = null
             isDownloadSelectionMode -> isDownloadSelectionMode = false
             requestedFullscreen != null -> Unit
             isFullscreen -> changePlayerFullscreen(false)
-            else -> {
-                if (viewModel.activeW2GRoom != null) viewModel.leaveActiveW2GRoom()
-                viewModel.closeDetails()
-                (context as? android.app.Activity)?.let { activity ->
-                    activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                    setCineflixPlayerImmersive(activity, false)
-                }
-            }
+            else -> minimizeOrCloseDetails()
         }
     }
 
@@ -1269,8 +1282,12 @@ fun PlayerScreen(
         host?.addOnPictureInPictureModeChangedListener(listener)
         onDispose { host?.removeOnPictureInPictureModeChangedListener(listener) }
     }
-    LaunchedEffect(isFullscreen, requestedFullscreen, isInPip) {
-        if (!isInPip) setCineflixPlayerImmersive(activity, requestedFullscreen ?: isFullscreen)
+    LaunchedEffect(isFullscreen, requestedFullscreen, isInPip, minimized) {
+        if (!isInPip) setCineflixPlayerImmersive(activity, !minimized && (requestedFullscreen ?: isFullscreen))
+        if (minimized) {
+            activeSheet = null
+            isControllerVisible = false
+        }
     }
 
     PlayerLayoutBox(
@@ -1294,11 +1311,11 @@ fun PlayerScreen(
         PlayerLayoutColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (!isFullscreen && !isInPip) Modifier.statusBarsPadding() else Modifier)
+                .then(if (!isFullscreen && !isInPip && !minimized) Modifier.statusBarsPadding() else Modifier)
         ) {
 
             // Top Bar in Portrait W2G Mode (matches AniFam official W2G UI)
-            if (!isFullscreen && !isInPip && viewModel.isAniFam && viewModel.activeW2GRoom != null) {
+            if (!minimized && !isFullscreen && !isInPip && viewModel.isAniFam && viewModel.activeW2GRoom != null) {
                 val room = viewModel.activeW2GRoom!!
                 Row(
                     modifier = Modifier
@@ -1359,7 +1376,7 @@ fun PlayerScreen(
 
             // Player Container (Always present in tree at index 0)
         PlayerLayoutBox(
-            modifier = if (isFullscreen || isInPip) {
+            modifier = if (isFullscreen || isInPip || minimized) {
                 Modifier.fillMaxSize()
             } else {
                 Modifier
@@ -1393,9 +1410,10 @@ fun PlayerScreen(
                     },
                     update = { view ->
                         mainPlayerViewRef = view
-                        view.resizeMode = if (isFullscreen && !isInPip) currentResizeMode else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        view.videoSurfaceView?.apply { scaleX = pinchZoom; scaleY = pinchZoom }
+                        view.resizeMode = if (isFullscreen && !isInPip && !minimized) currentResizeMode else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        view.videoSurfaceView?.apply { scaleX = if (minimized) 1f else pinchZoom; scaleY = if (minimized) 1f else pinchZoom }
                         val bottomSubPadDp = when {
+                            minimized -> 2
                             isControllerVisible && isFullscreen -> 88
                             isControllerVisible -> 52
                             else -> 8
@@ -1428,6 +1446,38 @@ fun PlayerScreen(
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
             }
 
+            if (minimized && !isInPip) {
+                Box(Modifier.fillMaxSize().clickable { viewModel.expandInAppPlayer() }) {
+                    if (isBuffering || viewModel.isPlaybackLoading) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp,
+                            modifier = Modifier.align(Alignment.Center).size(22.dp))
+                    }
+                    Row(Modifier.align(Alignment.TopEnd).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IconButton(onClick = { viewModel.expandInAppPlayer() }, modifier = Modifier.size(30.dp).background(Color.Black.copy(alpha = 0.64f), CircleShape)) {
+                            Icon(Icons.Filled.Fullscreen, "Expand player", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = {
+                            if (exoPlayer.duration > 0) viewModel.updatePlaybackProgress(exoPlayer.currentPosition.coerceAtLeast(0L), exoPlayer.duration)
+                            exoPlayer.pause()
+                            viewModel.closeDetails()
+                        }, modifier = Modifier.size(30.dp).background(Color.Black.copy(alpha = 0.64f), CircleShape)) {
+                            Icon(Icons.Filled.Close, "Close floating player", tint = Color.White, modifier = Modifier.size(17.dp))
+                        }
+                    }
+                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f)))).padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(subject.englishUiTitle(), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        IconButton(onClick = {
+                            if (exoPlayer.playWhenReady) exoPlayer.pause() else exoPlayer.play()
+                        }, modifier = Modifier.size(30.dp)) {
+                            Icon(if (viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (viewModel.isPlaying) "Pause" else "Play", tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    if (durationMs > 0) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.25f))) {
+                        Box(Modifier.fillMaxWidth((currentProgressMs.toFloat() / durationMs).coerceIn(0f, 1f)).fillMaxHeight().background(CinematicRed))
+                    }
+                }
+            } else if (!minimized) {
             if (isNightMode) {
                     Box(
                         modifier = Modifier
@@ -2418,6 +2468,11 @@ fun PlayerScreen(
                                         }
                                     }
 
+                                    if (detailContent != null && viewModel.selectedCategoryTab != 9 && !isCastConnected && viewModel.activeW2GRoom == null && streamUrl.isNotBlank() && !viewModel.isPlaybackLoading) {
+                                        IconButton(onClick = { minimizeOrCloseDetails() }, modifier = Modifier.size(32.dp)) {
+                                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Minimize in app", tint = Color.White, modifier = Modifier.size(22.dp))
+                                        }
+                                    }
                                     // Fullscreen Toggle Button
                                     IconButton(
                                         onClick = {
@@ -2540,10 +2595,11 @@ fun PlayerScreen(
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     )
                 }
+            } // Expanded player controls
         }
 
         // Portrait Details panel scroll container at bottom (only in portrait mode)
-        if (!isFullscreen && !isInPip && requestedFullscreen != true) {
+        if (!minimized && !isFullscreen && !isInPip && requestedFullscreen != true) {
             PlayerLayoutBox(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3800,7 +3856,7 @@ fun PlayerScreen(
 
 
         // Custom Slide-Up 2-Column Grid Bottom Sheet Overlay (Root Level)
-        if (activeSheet != null && !isInPip) {
+        if (!minimized && activeSheet != null && !isInPip) {
             PlayerLayoutBox(
                 modifier = Modifier
                     .fillMaxSize()
@@ -4327,7 +4383,7 @@ fun PlayerScreen(
         }
     }
 }
-    if (showPlayerDownloadQualitySheet) {
+    if (showPlayerDownloadQualitySheet && !minimized) {
         val playerDownloadQualities = remember(playInfo.streamList) {
             viewModel.filterDownloadableStreams(playInfo.streamList)
         }

@@ -400,6 +400,7 @@ fun MainContent(viewModel: MovieViewModel) {
     LaunchedEffect(activeTab) { if (activeTab != "home") { homeChromeHidden = false; viewModel.lockAdultCategory() } }
     val updateInfo = viewModel.availableUpdateInfo
     val isForceUpdateActive = updateInfo?.isForceUpdate == true
+    val minimized = viewModel.isInAppPlayerMinimized
     var forceUpdateAllowDownloadsOnly by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -427,13 +428,14 @@ fun MainContent(viewModel: MovieViewModel) {
     // Double-tap back on home screen to exit app safely
     BackHandler(
         enabled = activeTab == "home" &&
-            viewModel.selectedSubject == null &&
-            viewModel.playInfo == null &&
+            (viewModel.selectedSubject == null || minimized) &&
+            (viewModel.playInfo == null || minimized) &&
             viewModel.playingDownloadedFile == null &&
             !viewModel.isPlaybackLoading
     ) {
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastBackPressTime < 2000L) {
+            if (minimized) viewModel.closeDetails()
             (context as? android.app.Activity)?.finish()
         } else {
             lastBackPressTime = currentTime
@@ -444,7 +446,7 @@ fun MainContent(viewModel: MovieViewModel) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             bottomBar = {
-                if (viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
+                if ((viewModel.playInfo == null || minimized) && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
                     // Keep bottom chrome measurement stable; Home consumes it as scroll padding.
                     Box(Modifier.fillMaxWidth().navigationBarsPadding().height(76.dp).clipToBounds()) {
                     AnimatedVisibility(
@@ -537,7 +539,18 @@ fun MainContent(viewModel: MovieViewModel) {
 
         // Single Details surface. Stream readiness never opens a second overlay.
         if (viewModel.selectedSubject != null) {
-            key(viewModel.detailsSession) { DetailScreen(viewModel) }
+            // Keep the same keyed Details composition when changing its bounds.
+            val playerModifier = if (minimized) {
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
+                    .padding(end = 12.dp, bottom = 84.dp)
+                    .width(200.dp).aspectRatio(16f / 9f)
+                    .shadow(8.dp, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(12.dp))
+            } else Modifier.fillMaxSize()
+            key(viewModel.detailsSession) {
+                Box(playerModifier) { DetailScreen(viewModel) }
+            }
         }
 
         // Offline Download Video Player overlay

@@ -97,6 +97,18 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         set(value) { homeViewModel.selectedCategoryTab = value }
 
     var selectedSubject by mutableStateOf<MovieSubject?>(null)
+    var isInAppPlayerMinimized by mutableStateOf(false)
+        private set
+
+    fun minimizeInAppPlayer(): Boolean {
+        if (selectedSubject == null || selectedStream?.url.isNullOrBlank() || playInfo == null ||
+            isPlaybackLoading || selectedCategoryTab == 9 || activeW2GRoom != null ||
+            isLiveTvPlaying || playingDownloadedFile != null) return false
+        isInAppPlayerMinimized = true
+        return true
+    }
+
+    fun expandInAppPlayer() { isInAppPlayerMinimized = false }
     var detailsSession by mutableStateOf(0)
         private set
     var isLoadingDetails by mutableStateOf(false)
@@ -106,6 +118,7 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
     private var playbackGeneration = 0
 
     fun closeDetails() {
+        isInAppPlayerMinimized = false
         detailsSession++
         playbackGeneration++
         detailRequest?.cancel()
@@ -178,7 +191,10 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     var isLiveTvPlaying: Boolean
         get() = playerViewModel.isLiveTvPlaying
-        set(value) { playerViewModel.isLiveTvPlaying = value }
+        set(value) {
+            if (value && isInAppPlayerMinimized) closeDetails()
+            playerViewModel.isLiveTvPlaying = value
+        }
 
     // Home / Feed Delegations
     val trendingMovies: StateFlow<List<MovieSubject>> get() = homeViewModel.trendingMovies
@@ -480,7 +496,10 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
         set(value) { downloadsViewModel.isDownloadScanLoaded = value }
     var playingDownloadedFile: java.io.File?
         get() = downloadsViewModel.playingDownloadedFile
-        set(value) { downloadsViewModel.playingDownloadedFile = value }
+        set(value) {
+            if (value != null && isInAppPlayerMinimized) closeDetails()
+            downloadsViewModel.playingDownloadedFile = value
+        }
 
     // App In-App Update Delegations
     var availableUpdateInfo: AppUpdateInfo?
@@ -1421,6 +1440,11 @@ class MovieViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectSubject(subject: MovieSubject) {
         if (subject.isNigeriaCatalogTitle()) return
+        if (isInAppPlayerMinimized && selectedSubject?.id == subject.id) {
+            expandInAppPlayer()
+            return
+        }
+        isInAppPlayerMinimized = false
         seasonRequest?.cancel()
         detailRequest?.cancel()
         playbackRequest?.cancel()
