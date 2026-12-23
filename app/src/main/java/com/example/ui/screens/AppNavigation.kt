@@ -446,29 +446,17 @@ fun MainContent(viewModel: MovieViewModel) {
             bottomBar = {
                 if (viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying) {
                     // Keep bottom chrome measurement stable; Home consumes it as scroll padding.
-                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(76.dp).clipToBounds()) {
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(56.dp).clipToBounds()) {
                     AnimatedVisibility(
                         visible = activeTab != "home" || !homeChromeHidden || isForceUpdateActive,
                         modifier = Modifier.align(Alignment.BottomCenter),
                         enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { it }) + fadeIn(tween(160)),
                         exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { it }) + fadeOut(tween(140))
                     ) {
-                        val glassShape = RoundedCornerShape(36.dp)
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 7.dp)
-                                .height(63.dp)
-                                .shadow(6.dp, glassShape, clip = false)
-                                .clip(glassShape)
-                                .background(Brush.verticalGradient(listOf(
-                                    Color(0xE63A3A3E),
-                                    Color(0xDA242428),
-                                    Color(0xEB18181C)
-                                )))
-                                .border(1.dp, Brush.verticalGradient(listOf(
-                                    Color.White.copy(alpha = 0.28f),
-                                    Color.White.copy(alpha = 0.08f)
-                                )), glassShape)
-                                .padding(horizontal = 5.dp, vertical = 5.dp),
+                            modifier = Modifier.fillMaxWidth().height(56.dp)
+                                .background(Color(0xFF171719))
+                                .padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
@@ -591,19 +579,13 @@ private fun CineflixBottomTab(
     onClick: () -> Unit
 ) {
     val tint = if (selected) Color.White else Color(0xFFBDBDC3)
-    val tabShape = RoundedCornerShape(28.dp)
-    val selection = if (selected) Modifier
-        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.19f), Color.White.copy(alpha = 0.09f))), tabShape)
-        .border(1.dp, Color.White.copy(alpha = 0.09f), tabShape)
-        else Modifier
     Column(
-        modifier = modifier.fillMaxHeight()
-            .clip(tabShape).then(selection).clickable(onClick = onClick)
+        modifier = modifier.fillMaxHeight().clickable(onClick = onClick)
             .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(imageVector = image, contentDescription = label, tint = tint, modifier = Modifier.size(23.dp))
+        Icon(imageVector = image, contentDescription = label, tint = tint, modifier = Modifier.size(21.dp))
         Spacer(Modifier.height(3.dp))
         Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, color = tint, fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,

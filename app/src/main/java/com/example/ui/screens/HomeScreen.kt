@@ -372,27 +372,6 @@ fun HomeScreen(
                 }
             }
 
-            // 2. OTT Platform Icons row (MovieBox & Castle separated)
-            if (isHomeTab && viewModel.isMovieBox) {
-                item(key = "ott_platforms") {
-                    OttPlatformRow(
-                        platforms = TmdbOttService.movieBoxPlatforms,
-                        onPlatformClick = { platform ->
-                            selectedOttPlatform = platform
-                        }
-                    )
-                }
-            } else if (isHomeTab && viewModel.isCastle) {
-                item(key = "ott_platforms") {
-                    OttPlatformRow(
-                        platforms = TmdbOttService.castlePlatforms,
-                        onPlatformClick = { platform ->
-                            selectedOttPlatform = platform
-                        }
-                    )
-                }
-            }
-
             // Category Content & Thematic Sections
             // Every native tab shows its own API sections, not only Home or empty grids.
             if (isHomeTab || validSections.isNotEmpty()) {
@@ -803,16 +782,14 @@ private fun CategoryHeroCarousel(
             }
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val heroHeight = (maxWidth * 0.66f).coerceIn(220.dp, 350.dp)
+            val artHeight = (maxWidth * 0.64f).coerceIn(210.dp, 360.dp)
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxWidth().height(heroHeight)
-                    .clip(RoundedCornerShape(18.dp)).background(ObsidianCard)
+                modifier = Modifier.fillMaxWidth().height(artHeight + 54.dp)
             ) { page ->
                 val movie = bannerMovies.getOrNull(page) ?: return@HorizontalPager
-                val shape = RoundedCornerShape(18.dp)
                 val art = remember(movie.poster, movie.backdrop) {
                     com.example.util.ImageOptimizer.getOptimalUrl(
                         movie.backdrop?.takeIf { it.isNotBlank() } ?: movie.poster, 1080)
@@ -825,71 +802,57 @@ private fun CategoryHeroCarousel(
                         ?: androidx.compose.ui.graphics.painter.ColorPainter(ambient)
                 }
                 val request = remember(art, heroContext) {
-                    coil.request.ImageRequest.Builder(heroContext).data(art)
-                        .crossfade(true).build()
+                    coil.request.ImageRequest.Builder(heroContext).data(art).crossfade(true).build()
                 }
-                Box(Modifier.fillMaxSize().clip(shape).background(ObsidianCard)
-                    .clickable { viewModel.selectSubject(movie) }) {
-                    AsyncImage(model = request, contentDescription = movie.name,
-                        placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
-                        alignment = Alignment.CenterEnd, modifier = Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                        0f to Color(0xF2000000),
-                        0.37f to Color(0xB3000000),
-                        0.70f to Color(0x18000000),
-                        1f to Color.Transparent
-                    )))
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.60f to Color.Transparent,
-                        1f to Color(0xD9000000)
-                    )))
-                    val isFav = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") }
-                    Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f)
-                        .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                        horizontalAlignment = Alignment.Start) {
-                        Text(movie.englishUiTitle(),
-                            color = Color.White, fontSize = 17.sp, lineHeight = 20.sp,
-                            fontWeight = FontWeight.Bold, maxLines = 2,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                            overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.wrapContentWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Button(onClick = { viewModel.selectSubject(movie) },
-                                modifier = Modifier.height(34.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
-                                Icon(Icons.Filled.PlayArrow, "Play", modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("Play", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(onClick = { viewModel.toggleFavorite(movie) },
-                                modifier = Modifier.height(34.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, Color(0xFF5A5A5A)),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xD92A2A2A), contentColor = Color.White),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
-                                Icon(if (isFav) Icons.Filled.Check else Icons.Filled.Add,
-                                    if (isFav) "Saved" else "Add to My List", modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("My List", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                val isFav = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") }
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxWidth().height(artHeight).background(ObsidianCard)
+                        .clickable { viewModel.selectSubject(movie) }) {
+                        AsyncImage(model = request, contentDescription = movie.name,
+                            placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize())
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                            0f to Color.Transparent, 0.77f to Color.Transparent, 1f to Color(0x8C000000)
+                        )))
+                    }
+                    Row(Modifier.fillMaxWidth().height(54.dp).background(Color(0xFF171719))
+                        .padding(start = 10.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(model = movie.poster, contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(28.dp, 40.dp).clip(RoundedCornerShape(3.dp)))
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f).clickable { viewModel.selectSubject(movie) }) {
+                            Text(movie.englishUiTitle(), color = Color.White, fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val meta = listOfNotNull(movie.year?.takeIf { it.isNotBlank() },
+                                movie.genres.firstOrNull()).joinToString(" · ")
+                            if (meta.isNotBlank()) Text(meta, color = TextSecondary, fontSize = 11.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { viewModel.toggleFavorite(movie) }, modifier = Modifier.size(48.dp)) {
+                            Icon(if (isFav) Icons.Filled.Check else Icons.Filled.Add,
+                                if (isFav) "Saved" else "Add to My List", tint = Color.White,
+                                modifier = Modifier.size(20.dp))
+                        }
+                        IconButton(onClick = { viewModel.selectSubject(movie) }, modifier = Modifier.size(48.dp)) {
+                            Box(Modifier.size(31.dp).background(Color.White, RoundedCornerShape(50)),
+                                contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.PlayArrow, "Play", tint = Color.Black, modifier = Modifier.size(21.dp))
                             }
                         }
                     }
-                    Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.12f), shape))
                 }
             }
         }
         if (bannerMovies.size > 1) {
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+            Row(Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 5.dp),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 repeat(bannerMovies.size) { index ->
                     val selected = pagerState.currentPage == index
-                    Box(Modifier.padding(horizontal = 3.dp).height(5.dp)
-                        .width(if (selected) 20.dp else 5.dp).clip(RoundedCornerShape(5.dp))
-                        .background(if (selected) CinematicRed else Color(0xFF505050)))
+                    Box(Modifier.padding(horizontal = 2.dp).height(3.dp)
+                        .width(if (selected) 14.dp else 3.dp).clip(RoundedCornerShape(3.dp))
+                        .background(if (selected) Color.White else Color(0xFF555555)))
                 }
             }
         }

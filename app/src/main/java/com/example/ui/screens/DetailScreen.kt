@@ -230,7 +230,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 DetailSectionHeading("Resources", Modifier.padding(top = 6.dp))
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (hasAudio) {
-                                        Box(Modifier.weight(1f)) {
+                                        Box(Modifier.weight(1f, fill = false)) {
                                             DetailResourceButton(
                                                 label = englishDetailLabel(viewModel.selectedResource?.name ?: subject.originalLanguage ?: subject.dubs.firstOrNull() ?: "Original Audio"),
                                                 icon = Icons.Filled.GraphicEq,
@@ -257,7 +257,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                         }
                                     }
                                     if (subject.isTvShow) {
-                                        Box(Modifier.weight(1f)) {
+                                        Box(Modifier.weight(1f, fill = false)) {
                                             DetailResourceButton(
                                                 label = "Season ${viewModel.selectedSeason}",
                                                 icon = Icons.Filled.Layers,
@@ -447,17 +447,16 @@ fun DetailScreen(viewModel: MovieViewModel) {
 
 @Composable
 private fun DetailResourceButton(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(50.dp),
-        shape = RoundedCornerShape(13.dp), color = Color(0xFF191919),
-        border = BorderStroke(1.dp, Color(0xFF333333))) {
-        Row(Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(32.dp).background(Color(0xFF292929), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color(0xFFE50914), modifier = Modifier.size(21.dp))
-            }
-            Spacer(Modifier.width(7.dp))
-            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Icon(Icons.Filled.KeyboardArrowDown, null, tint = Color(0xFFAAAAAA), modifier = Modifier.size(17.dp))
+    Surface(onClick = onClick, enabled = enabled,
+        modifier = Modifier.widthIn(max = 220.dp).heightIn(min = 48.dp),
+        shape = RoundedCornerShape(6.dp), color = Color.Transparent) {
+        Row(Modifier.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(3.dp))
+            Icon(Icons.Filled.KeyboardArrowDown, null, tint = TextSecondary, modifier = Modifier.size(15.dp))
         }
     }
 }
