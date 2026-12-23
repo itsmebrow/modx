@@ -388,7 +388,10 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
         mutableStateOf(prefs.getString("selected_country_code", "IN_GEO") ?: "IN_GEO")
     }
     var selectedCountryName by remember {
-        mutableStateOf(prefs.getString("selected_country_name", "India Geo-Locked") ?: "India Geo-Locked")
+        mutableStateOf(
+            if (selectedCountryCode == "AF") "CineFlix TV"
+            else prefs.getString("selected_country_name", "India Geo-Locked") ?: "India Geo-Locked"
+        )
     }
     var selectedCountryFlag by remember {
         mutableStateOf(prefs.getString("selected_country_flag", "🇮🇳") ?: "🇮🇳")
@@ -701,7 +704,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
 
                     mergedChannels
                 } else if (selectedCountryCode == "AF") {
-                    // AnyFilm TV (Global Channels + verified FAST TV categories)
+                    // CineFlix TV (Global Channels + verified FAST TV categories)
                     val primaryDeferred = async {
                         val urls = listOf(
                             "https://tv-api.isplay.my.id/api/v1/playlist.m3u",
@@ -716,7 +719,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                                 val resp = liveHttpClient.newCall(req).execute()
                                 if (resp.isSuccessful) {
                                     val body = resp.body?.string().orEmpty()
-                                    val parsed = parseAnyFilmTvM3u(body)
+                                    val parsed = parseCineFlixTvM3u(body)
                                     if (parsed.isNotEmpty()) return@async parsed
                                 }
                             } catch (_: Exception) {}
@@ -733,7 +736,7 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                             val resp = liveHttpClient.newCall(req).execute()
                             if (resp.isSuccessful) {
                                 val body = resp.body?.string().orEmpty()
-                                parseAnyFilmTvM3u(body).map { it.copy(category = catName) }
+                                parseCineFlixTvM3u(body).map { it.copy(category = catName) }
                             } else emptyList()
                         } catch (_: Exception) {
                             emptyList()
@@ -873,8 +876,8 @@ fun LiveTvScreen(viewModel: com.example.ui.viewmodel.MovieViewModel? = null) {
                 ) {
                     if (selectedCountryCode == "AF") {
                         AsyncImage(
-                            model = appIcon ?: com.example.R.mipmap.ic_launcher_fg,
-                            contentDescription = "AnyFilm TV",
+                            model = appIcon ?: com.example.R.drawable.cineflix_splash_mark,
+                            contentDescription = "CineFlix TV",
                             modifier = Modifier.size(16.dp).clip(CircleShape),
                             contentScale = ContentScale.Crop
                         )
@@ -1370,9 +1373,9 @@ fun SelectCountryDialog(
                     val rawList = adapter.fromJson(body) ?: emptyList()
 
                     // Build list with exact requested names:
-                    // 'AnyFilm TV' for ISTV 1088+ catalog, 'India' for in.m3u, and 'India Geo-Locked' for Jio TV
+                    // 'CineFlix TV' for ISTV 1088+ catalog, 'India' for in.m3u, and 'India Geo-Locked' for Jio TV
                     val result = mutableListOf<CountryItem>()
-                    result.add(CountryItem(name = "AnyFilm TV", code = "AF", flag = "🎬"))
+                    result.add(CountryItem(name = "CineFlix TV", code = "AF", flag = "🎬"))
                     rawList.forEach { c ->
                         if (c.code.equals("IN", ignoreCase = true)) {
                             result.add(CountryItem(name = "India", code = "IN", flag = "🇮🇳"))
@@ -1381,10 +1384,10 @@ fun SelectCountryDialog(
                             result.add(c)
                         }
                     }
-                    // Sort other countries alphabetically, keeping AnyFilm TV pinned at the top
-                    val anyFilmItem = result.first { it.code == "AF" }
+                    // Sort other countries alphabetically, keeping CineFlix TV pinned at the top
+                    val cineFlixItem = result.first { it.code == "AF" }
                     val othersSorted = result.filter { it.code != "AF" }.sortedBy { it.name }
-                    listOf(anyFilmItem) + othersSorted
+                    listOf(cineFlixItem) + othersSorted
                 }
                 cachedCountries = list
                 countries = list
@@ -1474,8 +1477,8 @@ fun SelectCountryDialog(
                                 ) {
                                     if (country.code == "AF") {
                                         AsyncImage(
-                                            model = appIcon ?: com.example.R.mipmap.ic_launcher_fg,
-                                            contentDescription = "AnyFilm TV",
+                                            model = appIcon ?: com.example.R.drawable.cineflix_splash_mark,
+                                            contentDescription = "CineFlix TV",
                                             modifier = Modifier.size(24.dp).clip(CircleShape),
                                             contentScale = ContentScale.Crop
                                         )
@@ -2781,9 +2784,9 @@ fun UnifiedLiveTvPlayerDialog(
     }
 
 /**
- * M3U Parser for AnyFilm TV (1,088+ Global Channels) supporting ClearKey DRM, Pipe Headers, and EXTVLCOPT
+ * M3U Parser for CineFlix TV (1,088+ Global Channels) supporting ClearKey DRM, Pipe Headers, and EXTVLCOPT
  */
-private fun parseAnyFilmTvM3u(content: String): List<UnifiedChannel> {
+private fun parseCineFlixTvM3u(content: String): List<UnifiedChannel> {
     val channels = mutableListOf<UnifiedChannel>()
     val lines = content.lines()
     var currentName = ""

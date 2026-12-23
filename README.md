@@ -1,112 +1,39 @@
+<img src="assets/cineflix.svg" alt="CineFlix icon" width="88" />
 
+# CineFlix for Android
 
-## 🌟 Key Features
+CineFlix brings browsing, video playback, offline downloads and Live TV together in one Android app. This branch uses MovieBox for the main catalogue. Channel availability depends on the configured sources.
 
-### 🎬 Multi-Source Provider Ecosystem
-* **Multi-Provider Switching**: Effortlessly toggle between **MovieBox**, **Castle**, and **AniFam** directly from settings with zero configuration.
-* **Regional & Localization Controls**: Full regional support (Indonesia, United States, United Kingdom, India, and more) to access region-tailored catalogues.
-* **Local Micro-Engine**: Built-in on-device proxy server that handles dynamic token handshakes, feed routing, and encrypted streaming endpoints seamlessly.
+## Build and test
 
-### 📺 OTT Hub & Category Discovery
-* **Unified OTT Explorer**: Browse trending and popular titles curated across **Netflix, Prime Video, Disney+, Apple TV+, HBO Max, Crunchyroll, and MX Player**.
-* **Personalized Category Management**: Fully customize, reorder, or toggle genre and category rows on your Home screen.
-* **Rich Search & Filmography**: Instant search with trending keywords, category filters, actor filmographies, and multi-provider results.
+Use JDK 17, Android SDK platform 36.1 and Build Tools 36.0.0. Set ANDROID_HOME to your SDK location or configure sdk.dir in local.properties.
 
-### 📡 Live TV & Live Sports
-* **Live TV Channels**: High-availability HLS/DASH streaming across categories: *Sports, Movies, Entertainment, News, Kids, Music, and Documentaries*.
-* **Live Sports Hub**: Up-to-the-minute sports match listings, event schedules, and direct low-latency live streams for football, cricket, basketball, and more.
+    git clone --branch cineflix-stable https://github.com/itsmebrow/modx.git
+    cd modx
+    bash ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
-### ⚡ Advanced Media3 Video Player
-* **Intuitive Touch Gestures**: Swipe vertical left/right for smooth brightness and volume control; horizontal swipe for high-precision time seeking.
-* **Resolution & Stream Control**: Switch between multiple stream qualities (360p, 480p, 720p, 1080p, and 4K UHD).
-* **Multi-Audio & Dubs**: Seamless switching between native audio tracks and localized dubs (Hindi, English, etc.).
-* **Canvas-Rendered Subtitles**: Native anti-aliased canvas subtitles with crisp typography and sync offset adjustment.
-* **Cast & PiP**: Full Picture-in-Picture (PiP) multitasking and Google Cast / DLNA background streaming support.
+Windows users can run the same tasks with gradlew.bat. The APK is at
+<code>app/build/outputs/apk/debug/app-debug.apk</code> in the working tree after the build.
+The test report is at <code>app/build/reports/tests/testDebugUnitTest/index.html</code>.
 
-### 📥 High-Speed Segmented Download Engine
-* **Parallel Downloads**: Concurrently download multiple episodes and movies (customizable 1–10 simultaneous downloads).
-* **Segmented Connections**: Multi-thread chunked connection accelerator (1–32 connections) for maximum bandwidth saturation.
-* **Offline Library**: Integrated in-app downloads library with background progress notifications, pause/resume, and instant offline playback.
+## Try it alongside an existing installation
 
-### 🎨 Design & Personalization
-* **Dark Cinematic Theme**: Deep OLED-optimized dark theme with accent customizations (Cinematic Red, Obsidian, Amber, Neon Emerald).
-* **Watchlist & Millisecond History**: Automatically saves playback down to the exact millisecond using Room Database for uninterrupted resumption.
+Android requires matching signing certificates for an in-place update. To keep an existing installation and test a separately signed build, run the following command.
 
----
+    bash ./gradlew -PcineflixPreview=true :app:assembleDebug
 
-## 🛠️ Technology Stack
+The resulting **CineFlix Test** APK uses a separate application ID and its own private data. It writes to the same build output path as the standard debug APK. Shared Movies folders may be visible to both apps if Android grants access. Keep existing media in place during testing.
 
-| Layer | Technologies |
-|---|---|
-| **UI & Architecture** | 100% Kotlin, Jetpack Compose, Material 3, MVVM + Coroutines & Flow |
-| **Media & Playback** | AndroidX Media3 ExoPlayer, Canvas Subtitle Engine, Picture-in-Picture |
-| **Networking & HTTP** | Retrofit 2, OkHttp 4, Local In-App HTTP Proxy Server (`LocalMovieBoxServer`) |
-| **Local Persistence** | AndroidX Room Database, AndroidX Preferences DataStore |
-| **Image Loading** | Coil Compose |
-| **Security & Optimization** | R8 Minification, Resource Shrinking, Runtime Integrity Checks |
+## Downloads and updates
 
----
+New downloads use the CineFlix folder in the selected storage location. The scanner also checks earlier AnyFilm and Genga World locations without moving files. Existing background work, notification channel settings and download records retain their identifiers.
 
----
+For official builds, keep the existing application ID and signing key. Follow the [update guide](UPDATES.md) for versioning, APK naming and [GitHub Releases](https://github.com/itsmebrow/modx/releases).
 
-## 🔨 Build from Source (Generate APK)
+## Report a problem
 
-### Prerequisites
-* **JDK 11+** (or Android Studio's bundled JBR)
-* **Android SDK** (API 36)
+Under **Settings → About & Community**, tap **Share a support report**. Choose an app and a recipient, add the steps that caused the problem and review the message before sending. The template includes the app and Android versions. Leave out passwords, account details and private URLs.
 
-### 1. Clone the Repository
-```bash
-git clone https://github.com/solo12345689/AnyFilm.git
-cd AnyFilm
-```
+## Credits
 
-### 2. Generate Debug APK
-* **Windows (PowerShell / CMD):**
-  ```powershell
-  .\gradlew.bat assembleDebug
-  ```
-* **macOS / Linux:**
-  ```bash
-  ./gradlew assembleDebug
-  ```
-The generated APK will be at:
-`app/build/outputs/apk/debug/app-debug.apk`
-
-### 3. Generate Release APK
-1. Create a `key.properties` file in the root directory with your keystore details:
-   ```properties
-   storeFile=release-key.jks
-   storePassword=YOUR_STORE_PASSWORD
-   keyAlias=YOUR_KEY_ALIAS
-   keyPassword=YOUR_KEY_PASSWORD
-   ```
-2. Run the release build:
-   * **Windows:**
-     ```powershell
-     .\gradlew.bat assembleRelease
-     ```
-   * **macOS / Linux:**
-     ```bash
-     ./gradlew assembleRelease
-     ```
-The signed release APK will be at:
-`app/build/outputs/apk/release/app-release.apk`
-
----
-
-## 📊 Star History
-
-<a href="https://www.star-history.com/?repos=solo12345689%2FAnyFilm&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=solo12345689/AnyFilm&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=solo12345689/AnyFilm&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=solo12345689/AnyFilm&type=date&legend=top-left" />
- </picture>
-</a>
-
----
-
-<p align="center">
-  Made with ❤️ by <a href="https://github.com/solo12345689">solo12345689</a>
-</p>
+CineFlix builds on [AnyFilm](https://github.com/solo12345689/AnyFilm) by [solo12345689](https://github.com/solo12345689). Additional upstream references are recorded in the source files.

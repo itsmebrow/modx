@@ -99,7 +99,7 @@ class CastForegroundService : Service() {
 
         try {
             val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
-            wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AnyFilm:CastWakeLock")?.apply {
+            wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CineFlix:CastWakeLock")?.apply {
                 setReferenceCounted(false)
                 acquire(10 * 60 * 60 * 1000L) // Max 10 hours
             }
@@ -111,7 +111,7 @@ class CastForegroundService : Service() {
                 @Suppress("DEPRECATION")
                 WifiManager.WIFI_MODE_FULL_HIGH_PERF
             }
-            wifiLock = wifiManager?.createWifiLock(lockMode, "AnyFilm:CastWifiLock")?.apply {
+            wifiLock = wifiManager?.createWifiLock(lockMode, "CineFlix:CastWifiLock")?.apply {
                 setReferenceCounted(false)
                 acquire()
             }
@@ -151,9 +151,10 @@ class CastForegroundService : Service() {
 
     private fun buildNotification(title: String): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("AnyFilm")
+            .setContentTitle("CineFlix")
             .setContentText("Casting $title to TV")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_cineflix)
+            .setColor(0xFFE50914.toInt())
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)

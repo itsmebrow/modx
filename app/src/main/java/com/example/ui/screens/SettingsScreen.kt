@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.CineFlixShare
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
@@ -1013,7 +1014,7 @@ fun SettingsScreen(
                                                     fontSize = 14.sp,
                                                     fontWeight = if (isPhoneSelected) FontWeight.SemiBold else FontWeight.Normal
                                                 )
-                                                val sub = if (internalFree.isNotEmpty()) "Movies/AnyFilm ($internalFree)" else "Movies/AnyFilm"
+                                                val sub = if (internalFree.isNotEmpty()) "Movies/CineFlix ($internalFree)" else "Movies/CineFlix"
                                                 Text(sub, color = TextSecondary, fontSize = 11.sp)
                                             }
                                         }
@@ -1575,15 +1576,6 @@ fun SettingsScreen(
                 )
 
                 // Group 3: Community & Updates
-                var showSettingsTelegramDialog by remember { mutableStateOf(false) }
-
-                if (showSettingsTelegramDialog) {
-                    TelegramJoinDialog(
-                        onDismiss = { showSettingsTelegramDialog = false },
-                        telegramUrl = "https://t.me/AnyFilmOfficial"
-                    )
-                }
-
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = ObsidianCard),
@@ -1591,34 +1583,32 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
 
-                        // Join Telegram Row
+                        // Let the user choose where to send the report.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { showSettingsTelegramDialog = true }
+                                .clickable { CineFlixShare.report(context) }
                                 .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    imageVector = Icons.Filled.Send,
-                                    contentDescription = "Telegram",
-                                    tint = Color(0xFF0EA2DE),
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .rotate(-25f)
+                                    imageVector = Icons.Filled.Feedback,
+                                    contentDescription = null,
+                                    tint = CinematicRed,
+                                    modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
-                                        text = "Join Telegram Channel",
+                                        text = "Share a support report",
                                         fontSize = 15.sp,
                                         color = TextPrimary,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = "Get early access, requests & updates",
+                                        text = "Choose an app to share the details",
                                         fontSize = 12.sp,
                                         color = TextSecondary
                                     )
@@ -1638,7 +1628,7 @@ fun SettingsScreen(
                             modifier = Modifier.padding(horizontal = 14.dp)
                         )
 
-                        // Official Website Row
+                        // Project repository
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1646,11 +1636,13 @@ fun SettingsScreen(
                                     try {
                                         val intent = android.content.Intent(
                                             android.content.Intent.ACTION_VIEW,
-                                            android.net.Uri.parse("https://anyfilm.pages.dev/")
+                                            android.net.Uri.parse(com.example.update.GitHubUpdates.SOURCE)
                                         )
                                         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                         context.startActivity(intent)
-                                    } catch (_: Exception) { }
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                                 .padding(horizontal = 14.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1664,13 +1656,13 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Official Website",
+                                    text = "CineFlix on GitHub",
                                     color = TextPrimary,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Visit anyfilm.pages.dev",
+                                    text = "Source code and build instructions",
                                     color = TextSecondary,
                                     fontSize = 12.sp
                                 )
@@ -1717,11 +1709,7 @@ fun SettingsScreen(
                                         color = TextPrimary,
                                         fontWeight = FontWeight.SemiBold
                                     )
-                                    val appVersion = remember {
-                                        try {
-                                            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "4.8"
-                                        } catch (e: Exception) { "4.8" }
-                                    }
+                                    val appVersion = com.example.BuildConfig.VERSION_NAME
                                     Text(
                                         text = if (viewModel.isCheckingUpdate) "Checking latest version..." else "Current: v$appVersion",
                                         fontSize = 12.sp,

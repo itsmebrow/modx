@@ -20,6 +20,7 @@ android {
     targetSdk = 36
     versionCode = 15
     versionName = "4.10"
+    manifestPlaceholders["appLabel"] = "@string/app_name"
   }
 
   val keystorePropertiesFile = rootProject.file("key.properties")
@@ -54,6 +55,11 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      // Opt-in companion install for phones with a differently signed build.
+      if (providers.gradleProperty("cineflixPreview").orNull == "true") {
+        applicationIdSuffix = ".preview"
+        manifestPlaceholders["appLabel"] = "CineFlix Test"
+      }
     }
   }
   lint {

@@ -93,9 +93,10 @@ object AppNotificationHelper {
         )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_RECOMMENDATIONS)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Welcome to AnyFilm!")
-            .setContentText("Stream movies, anime, series & live TV for free — tap to start watching.")
+            .setSmallIcon(R.drawable.ic_stat_cineflix)
+            .setColor(0xFFE50914.toInt())
+            .setContentTitle("Welcome to CineFlix!")
+            .setContentText("Explore movies, series and live TV.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
@@ -131,7 +132,8 @@ object AppNotificationHelper {
             ?: "Tap to download and install the latest version."
 
         val builder = NotificationCompat.Builder(context, CHANNEL_UPDATES)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_cineflix)
+            .setColor(0xFFE50914.toInt())
             .setContentTitle("CineFlix v$versionName Update Available")
             .setContentText(summary)
             .setStyle(
@@ -178,7 +180,8 @@ object AppNotificationHelper {
         val typeLabel = if (isTvShow) "Series / Anime" else "Movie"
 
         val builder = NotificationCompat.Builder(context, CHANNEL_RECOMMENDATIONS)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_cineflix)
+            .setColor(0xFFE50914.toInt())
             .setContentTitle("Now Available: $title")
             .setContentText(subtitle.ifBlank { "New $typeLabel matching your taste — tap to watch" })
             .setPriority(NotificationCompat.PRIORITY_HIGH)

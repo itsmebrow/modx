@@ -13,19 +13,36 @@ import androidx.core.app.ActivityCompat
 import java.io.File
 
 /**
- * Shared download storage resolution + runtime permission helpers for AnyFilm.
+ * Shared download storage resolution + runtime permission helpers for CineFlix.
  *
- * Android 11+ refuses writes into the shared Movies/AnyFilm folder until the app holds
+ * Android 11+ refuses writes into the shared Movies/CineFlix folder until the app holds
  * All-files access (MANAGE_EXTERNAL_STORAGE). Android 6..10 need the legacy
  * WRITE_EXTERNAL_STORAGE runtime grant. Every directory is verified with a real
  * create probe because scoped storage can report exists()/canWrite() while still
  * failing file creation with EPERM.
  */
 object DownloadStorageAccess {
-    const val APP_FOLDER = "AnyFilm"
+    const val APP_FOLDER = "CineFlix"
     const val REQUEST_WRITE_STORAGE = 102
 
-    /** Public Movies/AnyFilm folder only when writable; otherwise app-specific, then internal. */
+    /** Scan both generations without creating, moving or renaming existing media. */
+    fun candidateDirs(context: Context): List<File> {
+        val publicMovies = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
+        val external = try {
+            context.getExternalFilesDirs(Environment.DIRECTORY_MOVIES).filterNotNull()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        return mediaRoots(publicMovies, external, context.filesDir)
+    }
+
+    internal fun mediaRoots(publicMovies: File, external: List<File>, internalDir: File): List<File> {
+        val bases = (listOf(publicMovies) + external + internalDir).distinctBy { it.absolutePath }
+        return bases.map { File(it, APP_FOLDER) } +
+            bases.map { File(it, "AnyFilm") } + File(publicMovies, "Genga World")
+    }
+
+    /** Public Movies/CineFlix folder only when writable; otherwise app-specific, then internal. */
     fun directory(context: Context, storageMode: String): File {
         if (storageMode == "sdcard") {
             try {

@@ -29,7 +29,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@drawable/cineflix_launcher"
-        android:label="@string/app_name"
+        android:label="${appLabel}"
         android:roundIcon="@drawable/cineflix_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication"
@@ -39,7 +39,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
+            android:label="${appLabel}"
             android:theme="@style/Theme.MyApplication"
             android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|screenSize|smallestScreenSize|orientation|keyboard|keyboardHidden|navigation">

@@ -11,7 +11,9 @@ data class Release(val version: String, val code: Int, val notes: String, val ur
 
 /** Only stable releases published by this repository are eligible. */
 object GitHubUpdates {
-    const val RELEASES = "https://github.com/itsmebrow/modx/releases"
+    private const val PROJECT = "https://github.com/itsmebrow/modx"
+    const val SOURCE = "$PROJECT/tree/cineflix-stable"
+    const val RELEASES = "$PROJECT/releases"
     private const val LATEST = "https://api.github.com/repos/itsmebrow/modx/releases/latest"
     private const val MAX_APK_BYTES = 512L * 1024 * 1024
     private val tagPattern = Regex("""v[0-9]+(?:\.[0-9]+){1,3}""")

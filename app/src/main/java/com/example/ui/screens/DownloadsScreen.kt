@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.download.OfflineMedia
+import com.example.download.DownloadStorageAccess
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -61,7 +62,6 @@ import com.example.data.model.MovieSubject
 import com.example.data.model.StreamItem
 import com.example.data.model.SubtitleItem
 import com.example.ui.theme.*
-import com.example.ui.components.SupportUnlockDialog
 import com.example.ui.viewmodel.MovieViewModel
 import com.example.ui.viewmodel.ActiveDownload
 import kotlinx.coroutines.isActive
@@ -146,8 +146,8 @@ fun downloadVideo(
             } else ""
         }
         val storageMode = com.example.data.preferences.PreferencesManager(context).downloadStorageMode
-        val anyFilmDir = com.example.download.DownloadStorageAccess.directory(context, storageMode)
-        val showDir = java.io.File(anyFilmDir, safeShowPrefix)
+        val mediaDir = DownloadStorageAccess.directory(context, storageMode)
+        val showDir = java.io.File(mediaDir, safeShowPrefix)
         if (!showDir.exists()) showDir.mkdirs()
         val epDir = java.io.File(showDir, safeTitle)
         if (!epDir.exists()) epDir.mkdirs()
@@ -303,24 +303,24 @@ fun downloadVideo(
             android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES)
         } catch (_: Throwable) { null }
         val usingPublicDir = publicBase != null &&
-            anyFilmDir.absolutePath == java.io.File(publicBase, com.example.download.DownloadStorageAccess.APP_FOLDER).absolutePath &&
-            com.example.download.DownloadStorageAccess.hasPublicStorageAccess()
+            mediaDir.absolutePath == java.io.File(publicBase, DownloadStorageAccess.APP_FOLDER).absolutePath &&
+            DownloadStorageAccess.hasPublicStorageAccess()
         val appExtMovies = try {
             context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)
         } catch (_: Throwable) { null }
         val usingAppExternalDir = appExtMovies != null &&
-            anyFilmDir.absolutePath == java.io.File(appExtMovies, com.example.download.DownloadStorageAccess.APP_FOLDER).absolutePath
-        if (sdRoot != null && anyFilmDir.absolutePath.startsWith(sdRoot.absolutePath)) {
-            val destFile = java.io.File(java.io.File(anyFilmDir, "$safeShowPrefix/$safeTitle"), fileName)
+            mediaDir.absolutePath == java.io.File(appExtMovies, DownloadStorageAccess.APP_FOLDER).absolutePath
+        if (sdRoot != null && mediaDir.absolutePath.startsWith(sdRoot.absolutePath)) {
+            val destFile = java.io.File(java.io.File(mediaDir, "$safeShowPrefix/$safeTitle"), fileName)
             destFile.parentFile?.mkdirs()
             request.setDestinationUri(android.net.Uri.fromFile(destFile))
         } else if (usingPublicDir) {
-            request.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "AnyFilm/$safeShowPrefix/$safeTitle/$fileName")
+            request.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_MOVIES, "${DownloadStorageAccess.APP_FOLDER}/$safeShowPrefix/$safeTitle/$fileName")
         } else if (usingAppExternalDir) {
             request.setDestinationInExternalFilesDir(
                 context,
                 android.os.Environment.DIRECTORY_MOVIES,
-                "AnyFilm/$safeShowPrefix/$safeTitle/$fileName"
+                "${DownloadStorageAccess.APP_FOLDER}/$safeShowPrefix/$safeTitle/$fileName"
             )
         } else {
             val destFile = java.io.File(epDir, fileName)
@@ -756,14 +756,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                     } catch (e: Exception) { }
                 }
 
-                val candidateDirs = buildList {
-                    add(java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES), "AnyFilm"))
-                    context.getExternalFilesDirs(android.os.Environment.DIRECTORY_MOVIES)?.forEach { extDir ->
-                        if (extDir != null) add(java.io.File(extDir, "AnyFilm"))
-                    }
-                    add(java.io.File(context.filesDir, "AnyFilm"))
-                    add(java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES), "Genga World"))
-                }.distinctBy { it.absolutePath }
+                val candidateDirs = DownloadStorageAccess.candidateDirs(context)
                 val scanned = candidateDirs
                     .filter { it.exists() && it.isDirectory }
                     .flatMap { dir ->
@@ -886,22 +879,13 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             Text("Active downloads · ${activeDownloads.size}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
                         }
                         items(activeDownloads, key = { "active:${it.id}" }) { active ->
-                            val anyFilmDir = remember {
-                                val base = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES)
-                                val primary = java.io.File(base, "AnyFilm")
-                                if (primary.exists()) primary else java.io.File(base, "Genga World")
-                            }
                             val safeActiveTitle = remember(active.title) { active.title.replace(Regex("[^a-zA-Z0-9.-]"), "_") }
                             val safeShowPrefix = remember(active.title) {
                                 val match = Regex("(.*?)(_S\\d+E\\d+.*|$)").find(safeActiveTitle)
                                 match?.groupValues?.get(1)?.trim() ?: safeActiveTitle
                             }
                             val activePosterFile = remember(active.title) {
-                                val searchDirs = mutableListOf<java.io.File>()
-                                searchDirs.add(anyFilmDir)
-                                context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)?.let { searchDirs.add(java.io.File(it, "AnyFilm")) }
-                                searchDirs.add(java.io.File(context.filesDir, "AnyFilm"))
-
+                                val searchDirs = DownloadStorageAccess.candidateDirs(context)
                                 val extensions = listOf("jpg", "webp", "png", "jpeg")
                                 for (d in searchDirs.distinct()) {
                                     for (ext in extensions) {
@@ -1052,21 +1036,18 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             val filesForShow = groupedFiles.getValue(groupKey)
                             val showName = OfflineMedia.showTitle(filesForShow.first())
                             val isExpanded = expandedShows.contains(groupKey)
-                            val anyFilmDir = remember {
-                                val base = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES)
-                                val primary = java.io.File(base, "AnyFilm")
-                                if (primary.exists()) primary else java.io.File(base, "Genga World")
-                            }
+                            val downloadRoots = remember(filesForShow) { DownloadStorageAccess.candidateDirs(context) }
+                            val mediaDir = downloadRoots.firstOrNull { filesForShow.first().startsWith(it) }
+                                ?: filesForShow.first().parentFile ?: downloadRoots.first()
                             val safeShowPrefix = remember(showName) { OfflineMedia.component(showName) }
 
                             val posterFile = remember(showName, filesForShow) {
                                 val searchDirs = mutableListOf<java.io.File>()
                                 filesForShow.firstOrNull()?.parentFile?.let { searchDirs.add(it) }
                                 filesForShow.firstOrNull()?.parentFile?.parentFile?.let { searchDirs.add(it) }
-                                searchDirs.add(anyFilmDir)
-                                java.io.File(anyFilmDir, safeShowPrefix).let { if (it.exists()) searchDirs.add(it) }
-                                context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)?.let { searchDirs.add(java.io.File(it, "AnyFilm")) }
-                                searchDirs.add(java.io.File(context.filesDir, "AnyFilm"))
+                                searchDirs.add(mediaDir)
+                                searchDirs.add(java.io.File(mediaDir, safeShowPrefix))
+                                searchDirs.addAll(downloadRoots)
 
                                 val extensions = listOf("jpg", "webp", "png", "jpeg")
 
@@ -1161,7 +1142,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                             }
                                             r.release()
                                             if (bmp != null) {
-                                                val targetShowDir = firstVid.parentFile?.parentFile ?: firstVid.parentFile ?: java.io.File(anyFilmDir, safeShowPrefix)
+                                                val targetShowDir = firstVid.parentFile?.parentFile ?: firstVid.parentFile ?: java.io.File(mediaDir, safeShowPrefix)
                                                 if (!targetShowDir.exists()) targetShowDir.mkdirs()
                                                 try {
                                                     val saveFile = java.io.File(targetShowDir, "poster.jpg")
@@ -1180,7 +1161,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             LaunchedEffect(matchedPosterUrl, posterFile) {
                                 if (posterFile == null && !matchedPosterUrl.isNullOrBlank()) {
                                     val targetShowDir = filesForShow.firstOrNull()?.parentFile?.parentFile
-                                        ?: java.io.File(anyFilmDir, safeShowPrefix)
+                                        ?: java.io.File(mediaDir, safeShowPrefix)
                                     if (!targetShowDir.exists()) targetShowDir.mkdirs()
                                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                         try {
@@ -1320,9 +1301,9 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                         showMenuExpanded = false
                                                         coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                                             filesForShow.forEach { f -> f.delete() }
-                                                            val showPoster = java.io.File(anyFilmDir, "$safeShowPrefix.jpg")
+                                                            val showPoster = java.io.File(mediaDir, "$safeShowPrefix.jpg")
                                                             if (showPoster.exists()) showPoster.delete()
-                                                            anyFilmDir.listFiles()?.filter { it.extension.equals("jpg", ignoreCase = true) && it.nameWithoutExtension.startsWith(safeShowPrefix) }?.forEach { it.delete() }
+                                                            mediaDir.listFiles()?.filter { it.extension.equals("jpg", ignoreCase = true) && it.nameWithoutExtension.startsWith(safeShowPrefix) }?.forEach { it.delete() }
                                                             PosterDownloadTracker.markFailed(safeShowPrefix)
                                                             viewModel.scanDownloadedFiles()
                                                         }
@@ -1337,11 +1318,11 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                             iconSize = 20.dp,
                                             onDelete = {
                                                 coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                                    val singlePoster = java.io.File(anyFilmDir, "${singleFile.nameWithoutExtension}.jpg")
+                                                    val singlePoster = java.io.File(mediaDir, "${singleFile.nameWithoutExtension}.jpg")
                                                     if (singlePoster.exists()) singlePoster.delete()
-                                                    val showPoster = java.io.File(anyFilmDir, "$safeShowPrefix.jpg")
+                                                    val showPoster = java.io.File(mediaDir, "$safeShowPrefix.jpg")
                                                     if (showPoster.exists()) showPoster.delete()
-                                                    anyFilmDir.listFiles()?.filter { it.extension.equals("jpg", ignoreCase = true) && it.nameWithoutExtension.startsWith(safeShowPrefix) }?.forEach { it.delete() }
+                                                    mediaDir.listFiles()?.filter { it.extension.equals("jpg", ignoreCase = true) && it.nameWithoutExtension.startsWith(safeShowPrefix) }?.forEach { it.delete() }
                                                     PosterDownloadTracker.markFailed(safeShowPrefix)
                                                     singleFile.delete()
                                                     viewModel.scanDownloadedFiles()
@@ -1379,11 +1360,11 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                                                         coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                                             if (filesForShow.size <= 1) {
                                                                 // Last episode remaining: clean up posters
-                                                                val epPoster = java.io.File(anyFilmDir, "${file.nameWithoutExtension}.jpg")
+                                                                val epPoster = java.io.File(mediaDir, "${file.nameWithoutExtension}.jpg")
                                                                 if (epPoster.exists()) epPoster.delete()
-                                                                val showPoster = java.io.File(anyFilmDir, "$safeShowPrefix.jpg")
+                                                                val showPoster = java.io.File(mediaDir, "$safeShowPrefix.jpg")
                                                                 if (showPoster.exists()) showPoster.delete()
-                                                                anyFilmDir.listFiles()?.filter { it.extension.equals("jpg", ignoreCase = true) && it.nameWithoutExtension.startsWith(safeShowPrefix) }?.forEach { it.delete() }
+                                                                mediaDir.listFiles()?.filter { it.extension.equals("jpg", ignoreCase = true) && it.nameWithoutExtension.startsWith(safeShowPrefix) }?.forEach { it.delete() }
                                                                 PosterDownloadTracker.markFailed(safeShowPrefix)
                                                             }
                                                             // When multiple episodes exist, ONLY delete the video file, preserving posters for the remaining episodes
@@ -1469,7 +1450,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                         modifier = Modifier.padding(top = 2.dp, bottom = 16.dp)
                     )
 
-                    // 1. AnyFilm Internal Player
+                    // 1. CineFlix Internal Player
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1485,7 +1466,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                         if (appIcon != null) {
                             AsyncImage(
                                 model = appIcon,
-                                contentDescription = "AnyFilm",
+                                contentDescription = "CineFlix",
                                 modifier = Modifier
                                     .size(46.dp)
                                     .clip(RoundedCornerShape(10.dp)),

@@ -471,7 +471,6 @@ fun MusicRootShell(
                                     movieViewModel.switchProvider(prov.first)
                                     showProviderDialog = false
                                 } else {
-                                    movieViewModel.pendingProviderSwitch = prov.first
                                     movieViewModel.showSupportDialog = true
                                     showProviderDialog = false
                                 }
@@ -497,9 +496,9 @@ fun MusicRootShell(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
                                         Text(prov.second, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                        if (!isMovieBox && movieViewModel.remoteAdsEnabled) {
+                                        if (!isMovieBox) {
                                             Text(
-                                                text = if (isUnlocked) "Unlocked (${movieViewModel.getRemainingUnlockTimeFormatted()})" else "12h Pass (Free)",
+                                                text = if (isUnlocked) "Unlocked (${movieViewModel.getRemainingUnlockTimeFormatted()})" else "Unavailable",
                                                 fontSize = 11.sp,
                                                 color = if (isUnlocked) SpotifyGreen else Color.White.copy(alpha = 0.6f)
                                             )

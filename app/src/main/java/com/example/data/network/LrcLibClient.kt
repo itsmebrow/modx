@@ -35,7 +35,7 @@ object LrcLibClient {
 
             val req = Request.Builder()
                 .url(url)
-                .header("User-Agent", "AnyFilm/4.8 (Android)")
+                .header("User-Agent", "CineFlix/${com.example.BuildConfig.VERSION_NAME} (Android)")
                 .build()
 
             client.newCall(req).execute().use { resp ->

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.util.CineFlixShare
 import com.example.util.tryEnterPlayerPip
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -61,7 +62,6 @@ import com.example.data.model.StreamItem
 import com.example.data.model.SubtitleItem
 import com.example.ui.theme.*
 import com.example.ui.components.DownloadQualityPickerSheet
-import com.example.ui.components.SupportUnlockDialog
 import com.example.ui.viewmodel.MovieViewModel
 import com.example.ui.viewmodel.ActiveDownload
 import kotlinx.coroutines.isActive
@@ -3312,14 +3312,7 @@ fun PlayerScreen(
 
                             Button(
                                 onClick = {
-                                    val send = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "Watching ${subject.name} on AnyFilm\nDownload AnyFilm: https://anyfilm.pages.dev/"
-                                        )
-                                    }
-                                    context.startActivity(Intent.createChooser(send, "Share"))
+                                    CineFlixShare.video(context, subject.name)
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF222227)),
                                 shape = RoundedCornerShape(24.dp),

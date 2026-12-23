@@ -296,7 +296,7 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val app = getApplication<Application>()
-                val candidateDirs = getAllDownloadCandidateDirs(app)
+                val candidateDirs = com.example.download.DownloadStorageAccess.candidateDirs(app)
                 val files = candidateDirs
                     .filter { it.exists() && it.isDirectory }
                     .flatMap { dir ->
@@ -317,42 +317,6 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
                     isDownloadScanLoaded = true
                 }
             }
-        }
-    }
-
-    fun getAllDownloadCandidateDirs(context: Context): List<File> {
-        val dirs = mutableListOf<File>()
-        dirs.add(File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES), "AnyFilm"))
-        try {
-            context.getExternalFilesDirs(android.os.Environment.DIRECTORY_MOVIES)?.forEach { extDir ->
-                if (extDir != null) {
-                    dirs.add(File(extDir, "AnyFilm"))
-                }
-            }
-        } catch (_: Throwable) {}
-        dirs.add(File(context.filesDir, "AnyFilm"))
-        dirs.add(File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES), "Genga World"))
-        return dirs.distinctBy { it.absolutePath }
-    }
-
-    fun getSdCardAnyFilmDir(context: Context): File? {
-        return try {
-            val extDirs = context.getExternalFilesDirs(android.os.Environment.DIRECTORY_MOVIES)
-            if (extDirs != null && extDirs.size > 1) {
-                for (i in 1 until extDirs.size) {
-                    val sdRoot = extDirs[i] ?: continue
-                    val state = android.os.Environment.getExternalStorageState(sdRoot)
-                    if (state == android.os.Environment.MEDIA_MOUNTED) {
-                        val sdDir = File(sdRoot, "AnyFilm")
-                        if (sdDir.exists() || sdDir.mkdirs()) {
-                            return sdDir
-                        }
-                    }
-                }
-            }
-            null
-        } catch (_: Throwable) {
-            null
         }
     }
 

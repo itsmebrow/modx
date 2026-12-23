@@ -1,6 +1,6 @@
 package com.example.ui.music
 
-import android.content.Intent
+import com.example.util.CineFlixShare
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -32,17 +32,9 @@ import com.example.music.MusicPlayerController
 val SpotifyGreen = Color(0xFF1DB954)
 val MusicSurfaceDark = Color(0xFF121212)
 val MusicCardDark = Color(0xFF1E1E24)
-const val ANYFILM_DOWNLOAD_URL = "https://anyfilm.pages.dev/"
 
 fun shareMusicTrack(context: android.content.Context, track: MusicTrack) {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(
-            Intent.EXTRA_TEXT,
-            "Listening to ${track.title} by ${track.artist} on AnyFilm\nDownload AnyFilm: $ANYFILM_DOWNLOAD_URL"
-        )
-    }
-    context.startActivity(Intent.createChooser(send, "Share track"))
+    CineFlixShare.music(context, track.title, track.artist)
 }
 
 fun formatDurationMs(ms: Long): String {

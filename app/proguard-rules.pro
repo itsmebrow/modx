@@ -1,4 +1,4 @@
-# ProGuard / R8 Rules for AnyFilm
+# ProGuard / R8 Rules for CineFlix
 
 # Preserve line numbers and source files for clean crash logs
 -keepattributes SourceFile,LineNumberTable
