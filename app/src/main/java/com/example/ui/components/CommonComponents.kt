@@ -243,20 +243,21 @@ fun MovieGridItem(
             val placeholderColor = androidx.compose.runtime.remember(movie.averageHue) {
                 com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue)
             }
-            val placeholderPainter = androidx.compose.runtime.remember(movie.blurHash, placeholderColor) {
-                com.example.util.ImageOptimizer.getBlurHashPainter(movie.blurHash, 20, 20)
-                    ?: androidx.compose.ui.graphics.painter.ColorPainter(placeholderColor)
-            }
-
-            AsyncImage(
-                model = coil.request.ImageRequest.Builder(LocalContext.current)
+            val placeholderPainter = com.example.util.rememberCineflixBlurHashPainter(movie.blurHash, 20, 20, placeholderColor)
+            val imageContext = LocalContext.current
+            val posterRequest = androidx.compose.runtime.remember(imageContext, optimalPosterUrl) {
+                coil.request.ImageRequest.Builder(imageContext)
                     .data(optimalPosterUrl)
                     .memoryCacheKey(optimalPosterUrl)
                     .diskCacheKey(optimalPosterUrl)
                     .size(width = 330, height = 480)
                     .precision(coil.size.Precision.INEXACT)
                     .crossfade(false)
-                    .build(),
+                    .build()
+            }
+
+            AsyncImage(
+                model = posterRequest,
                 contentDescription = movie.name,
                 contentScale = ContentScale.Crop,
                 placeholder = placeholderPainter,

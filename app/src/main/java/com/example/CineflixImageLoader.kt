@@ -11,8 +11,8 @@ internal object CineflixImageLoader {
         val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         val lowRam = activityManager.isLowRamDevice || activityManager.memoryClass <= 128
         val imageDispatcher = okhttp3.Dispatcher().apply {
-            maxRequests = if (lowRam) 12 else 32
-            maxRequestsPerHost = if (lowRam) 6 else 12
+            maxRequests = if (lowRam) 6 else 16
+            maxRequestsPerHost = if (lowRam) 3 else 6
         }
 
         // Dedicated high-speed OkHttpClient for image/poster loading with parallel connection pool

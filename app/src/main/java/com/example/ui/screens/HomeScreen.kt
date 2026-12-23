@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
@@ -117,8 +118,14 @@ fun HomeScreen(
     var heroHeaderColor by remember { mutableStateOf(Color.Black) }
     var heroArtwork by remember { mutableStateOf<String?>(null) }
     val headerFadeDistance = with(androidx.compose.ui.platform.LocalDensity.current) { 100.dp.toPx() }
-    val ambientAlpha = if (heroHeaderVisible && heroArtwork != null) (1f - heroScrollOffsetPx / headerFadeDistance).coerceIn(0f, 1f) else 0f
-    val headerColor = Color.Black.copy(alpha = 1f - ambientAlpha)
+    val ambientAlpha by remember(headerFadeDistance) { derivedStateOf {
+        if (heroHeaderVisible && heroArtwork != null) (1f - heroScrollOffsetPx / headerFadeDistance).coerceIn(0f, 1f) else 0f
+    } }
+    val homeContext = LocalContext.current
+    val lowRam = remember(homeContext) {
+        val am = homeContext.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        am?.let { it.isLowRamDevice || it.memoryClass <= 128 } ?: true
+    }
     val latestChromeCallback by rememberUpdatedState(onChromeHidden)
     val categoryBarState = rememberLazyListState()
     val setChromeHidden: (Boolean) -> Unit = { hidden ->
@@ -290,17 +297,20 @@ fun HomeScreen(
         }
     } else {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
-            if (heroArtwork != null && ambientAlpha > 0.01f) {
+            if (heroArtwork != null && heroHeaderVisible) {
                 val ambientContext = LocalContext.current
                 val ambientRequest = remember(heroArtwork, ambientContext) {
-                    coil.request.ImageRequest.Builder(ambientContext).data(heroArtwork).size(128, 128).crossfade(false).build()
+                    coil.request.ImageRequest.Builder(ambientContext).data(heroArtwork).size(64, 64).crossfade(false).build()
                 }
                 val ambientHeight = 92.dp + (maxWidth * 0.56f).coerceIn(190.dp, 330.dp)
                 Box(Modifier.fillMaxWidth().height(ambientHeight)
-                    .offset { androidx.compose.ui.unit.IntOffset(0, -heroScrollOffsetPx) }
-                    .clipToBounds().alpha(ambientAlpha)) {
+                    .graphicsLayer {
+                        translationY = -heroScrollOffsetPx.toFloat()
+                        alpha = ambientAlpha
+                        clip = true
+                    }) {
                     AsyncImage(model = ambientRequest, contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().blur(24.dp))
+                        modifier = Modifier.fillMaxSize().blur(if (lowRam) 10.dp else 16.dp))
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                         0f to Color(0x80000000), .45f to Color(0x45000000), .72f to Color(0x99000000), 1f to Color.Black
                     )))
@@ -308,7 +318,7 @@ fun HomeScreen(
             }
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().background(headerColor).padding(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().drawBehind { drawRect(Color.Black.copy(alpha = 1f - ambientAlpha)) }.padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -612,7 +622,7 @@ fun HomeScreen(
                 enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { -it }) + fadeIn(tween(160)),
                 exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { -it }) + fadeOut(tween(140))
             ) {
-                Row(Modifier.fillMaxWidth().height(44.dp).background(headerColor), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(44.dp).drawBehind { drawRect(Color.Black.copy(alpha = 1f - ambientAlpha)) }, verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     state = categoryBarState,
                     modifier = Modifier.weight(1f),
@@ -860,12 +870,9 @@ private fun CategoryHeroCarousel(
                 val ambient = remember(movie.averageHue) {
                     com.example.util.ImageOptimizer.parseAverageHue(movie.averageHue)
                 }
-                val placeholder = remember(movie.blurHash, ambient) {
-                    com.example.util.ImageOptimizer.getBlurHashPainter(movie.blurHash, 30, 20)
-                        ?: androidx.compose.ui.graphics.painter.ColorPainter(ambient)
-                }
+                val placeholder = com.example.util.rememberCineflixBlurHashPainter(movie.blurHash, 30, 20, ambient)
                 val request = remember(art, heroContext) {
-                    coil.request.ImageRequest.Builder(heroContext).data(art).crossfade(true).build()
+                    coil.request.ImageRequest.Builder(heroContext).data(art).crossfade(false).build()
                 }
                 val isFav = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") }
                 Box(Modifier.fillMaxSize().clickable { viewModel.selectSubject(movie) }) {

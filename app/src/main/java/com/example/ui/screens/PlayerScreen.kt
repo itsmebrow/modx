@@ -1446,8 +1446,8 @@ fun PlayerScreen(
                         .crossfade(false).build(),
                     contentDescription = subject.name,
                     contentScale = ContentScale.Crop,
-                    placeholder = com.example.util.ImageOptimizer.getBlurHashPainter(subject.blurHash, 30, 20)
-                        ?: androidx.compose.ui.graphics.painter.ColorPainter(com.example.util.ImageOptimizer.parseAverageHue(subject.averageHue)),
+                    placeholder = com.example.util.rememberCineflixBlurHashPainter(subject.blurHash, 30, 20,
+                        com.example.util.ImageOptimizer.parseAverageHue(subject.averageHue)),
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))

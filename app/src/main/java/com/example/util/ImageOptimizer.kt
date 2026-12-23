@@ -9,6 +9,14 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.withSign
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.Painter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * High-performance image optimization utility reverse-engineered from MovieBox's
@@ -25,6 +33,9 @@ object ImageOptimizer {
 
     // In-memory cache for decoded BlurHash bitmaps (20x20 bitmaps take < 2KB each)
     private val blurHashCache = LruCache<String, Bitmap>(150)
+
+    internal fun cachedBlurHashPainter(hash: String?, width: Int, height: Int): BitmapPainter? =
+        hash?.let { blurHashCache.get("${it}_${width}x${height}_1.0") }?.let { BitmapPainter(it.asImageBitmap()) }
 
     /**
      * Transforms an original poster/cover URL into an edge-optimized WebP thumbnail
@@ -97,7 +108,7 @@ object ImageOptimizer {
     fun decodeBlurHash(blurHash: String?, width: Int = 20, height: Int = 20, punch: Float = 1.0f): Bitmap? {
         if (blurHash == null || blurHash.length < 6) return null
 
-        val cacheKey = "${blurHash}_${width}x$height"
+        val cacheKey = "${blurHash}_${width}x${height}_$punch"
         blurHashCache.get(cacheKey)?.let { return it }
 
         return try {
@@ -121,6 +132,8 @@ object ImageOptimizer {
                 }
             }
 
+            val xBasis = Array(width) { x -> FloatArray(numX) { i -> cos(Math.PI * x * i / width).toFloat() } }
+            val yBasis = Array(height) { y -> FloatArray(numY) { j -> cos(Math.PI * y * j / height).toFloat() } }
             val pixels = IntArray(width * height)
             for (y in 0 until height) {
                 for (x in 0 until width) {
@@ -130,7 +143,7 @@ object ImageOptimizer {
 
                     for (j in 0 until numY) {
                         for (i in 0 until numX) {
-                            val basis = (cos((Math.PI * x * i) / width) * cos((Math.PI * y * j) / height)).toFloat()
+                            val basis = xBasis[x][i] * yBasis[y][j]
                             val color = colors[i + j * numX]
                             r += color[0] * basis
                             g += color[1] * basis
@@ -201,3 +214,17 @@ object ImageOptimizer {
     }
 }
 
+
+/** Render the hue immediately; decode only uncached hashes away from the UI thread. */
+@Composable
+fun rememberCineflixBlurHashPainter(hash: String?, width: Int, height: Int, hue: Color): Painter {
+    val fallback = remember(hue) { ColorPainter(hue) }
+    val cached = remember(hash, width, height) { ImageOptimizer.cachedBlurHashPainter(hash, width, height) }
+    val decoded by produceState<BitmapPainter?>(cached, hash, width, height) {
+        value = cached
+        if (cached == null && !hash.isNullOrBlank()) {
+            value = withContext(Dispatchers.Default) { ImageOptimizer.getBlurHashPainter(hash, width, height) }
+        }
+    }
+    return decoded ?: fallback
+}

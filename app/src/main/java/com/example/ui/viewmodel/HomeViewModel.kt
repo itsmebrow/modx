@@ -262,9 +262,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         warmupJob?.cancel()
         val provider = currentProviderKey
         warmupJob = viewModelScope.launch {
-            delay(700)
+            // Let the foreground feed and its posters finish before opportunistic requests.
+            delay(2000)
+            while (provider == currentProviderKey && (isDashboardLoading || isCategoryLoading)) delay(300)
+            val am = getApplication<Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            val lowRam = am?.let { it.isLowRamDevice || it.memoryClass <= 128 } ?: true
             val otherTabs = _activeCategories.value.map { it.first }
-                .filter { it != currentTab && it != 9 }.take(2)
+                .filter { it != currentTab && it != 9 }.take(if (lowRam) 0 else 1)
             for (tabId in otherTabs) {
                 if (provider != currentProviderKey) break
                 prefetchCategory(tabId)
@@ -436,7 +440,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 val app = getApplication<Application>()
                 val imgLoader = coil.Coil.imageLoader(app)
                 val am = app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-                val prefetchCount = if (am.isLowRamDevice || am.memoryClass <= 128) 3 else 5
+                val prefetchCount = if (am.isLowRamDevice || am.memoryClass <= 128) 1 else 3
                 (trending.take(prefetchCount) + categories.take(prefetchCount)).distinctBy { it.id }.forEach { item ->
                     if (item.poster.isNotEmpty()) {
                         val optimalUrl = com.example.util.ImageOptimizer.getOptimalUrl(item.poster, 360)

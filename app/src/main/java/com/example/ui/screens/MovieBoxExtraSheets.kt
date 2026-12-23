@@ -399,16 +399,17 @@ private fun OptimizedSectionImage(
     val hueColor = remember(averageHue) {
         com.example.util.ImageOptimizer.parseAverageHue(averageHue, ObsidianCard)
     }
-    val placeholderPainter = remember(blurHash, hueColor) {
-        com.example.util.ImageOptimizer.getBlurHashPainter(blurHash, 20, 20) ?: ColorPainter(hueColor)
-    }
-    AsyncImage(
-        model = ImageRequest.Builder(context)
+    val placeholderPainter = com.example.util.rememberCineflixBlurHashPainter(blurHash, 20, 20, hueColor)
+    val request = remember(context, optimalUrl) {
+        ImageRequest.Builder(context)
             .data(optimalUrl)
             .memoryCacheKey(optimalUrl)
             .diskCacheKey(optimalUrl)
-            .crossfade(120)
-            .build(),
+            .crossfade(false)
+            .build()
+    }
+    AsyncImage(
+        model = request,
         placeholder = placeholderPainter,
         error = placeholderPainter,
         contentDescription = contentDescription,

@@ -121,11 +121,6 @@ fun SplashScreen(
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun MovieBoxApp(viewModel: MovieViewModel) {
-    val trending by viewModel.trendingMovies.collectAsState()
-    val categoryMovies by viewModel.categoryMovies.collectAsState()
-    val isContentReady = remember(trending, categoryMovies, viewModel.isDashboardLoading) {
-        (trending.isNotEmpty() || categoryMovies.isNotEmpty()) && !viewModel.isDashboardLoading
-    }
 
     val context = androidx.compose.ui.platform.LocalContext.current
     var route by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("splash") }
@@ -152,7 +147,7 @@ fun MovieBoxApp(viewModel: MovieViewModel) {
             label = "cineflix_entry_transition"
         ) { page ->
             when (page) {
-                "splash" -> SplashScreen(isReady = isContentReady, onFinish = {
+                "splash" -> SplashScreen(isReady = true, onFinish = {
                     route = CineflixEntryAccount.nextRoute(context)
                 })
                 "account" -> CineflixAccountPage(firstRun = true, onClose = { route = "home" })
