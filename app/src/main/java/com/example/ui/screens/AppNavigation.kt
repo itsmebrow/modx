@@ -1147,12 +1147,13 @@ private fun CineflixBottomTab(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(imageVector = image, contentDescription = label, tint = tint, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        Box(Modifier.size(width = 24.dp, height = 2.dp).clip(RoundedCornerShape(2.dp))
-            .background(if (selected) Color.White else Color.Transparent))
+        Icon(imageVector = image, contentDescription = label, tint = tint, modifier = Modifier.size(23.dp))
+        Spacer(Modifier.height(3.dp))
+        Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+            Spacer(Modifier.height(3.dp))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) Color.White else Color.Transparent))
+        }
     }
 }
 

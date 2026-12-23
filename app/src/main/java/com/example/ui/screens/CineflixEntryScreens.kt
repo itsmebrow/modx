@@ -145,7 +145,7 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
         }
         Image(painterResource(R.drawable.cineflix_splash_mark), "CineFlix", Modifier.size(88.dp))
         Spacer(Modifier.height(24.dp))
-        Text(if (account != null) "Your CineFlix account" else "Welcome to CineFlix", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(if (account != null) "Your CineFlix account" else "Welcome to CineFlix", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         if (account != null) {
             Text(account.displayName ?: account.email.orEmpty(), color = Color.White, fontSize = 17.sp)

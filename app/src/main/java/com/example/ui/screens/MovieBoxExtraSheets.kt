@@ -633,10 +633,9 @@ private fun FilterDropdownChip(label: String, active: Boolean, onClick: () -> Un
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(ObsidianCard)
-            .border(1.dp, if (active) Color(0xFF10B981) else Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
+            .background(if (active) Color(0xFF252525) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text = label, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
