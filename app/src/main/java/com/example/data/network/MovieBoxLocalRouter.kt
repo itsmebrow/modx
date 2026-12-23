@@ -884,7 +884,9 @@ class MovieBoxLocalRouter(private val context: Context) {
                         val responseMap = parseJsonToMap(rawResponse)
                         val dataMap = responseMap["data"] as? Map<String, Any?>
                         val list = (dataMap?.get("subjects") ?: dataMap?.get("list") ?: dataMap?.get("items")) as? List<Map<String, Any?>> ?: emptyList()
-                        val mapped = list.mapNotNull { mapItem(it) }
+                        val mapped = list.map { ((it["subject"] ?: it["info"]) as? Map<String, Any?>) ?: it }
+                            .filterNot { tabId != "9" && isAdultOr18PlusItem(it) }
+                            .mapNotNull { mapItem(it) }
                         val rawCats = dataMap?.get("categoryList") as? List<Map<String, Any?>> ?: emptyList()
                         val categories = rawCats.mapNotNull { cat ->
                             val cName = cat["name"]?.toString()?.trim().orEmpty()
@@ -3052,6 +3054,17 @@ class MovieBoxLocalRouter(private val context: Context) {
             val customOrdered = mutableListOf<Map<String, Any?>>()
             val isCustomRow = rowType.equals("CUSTOM", ignoreCase = true)
             var detectedShape = "PORTRAIT"
+            // Preserve the real names and ranking IDs instead of discarding every tab after the first.
+            val rankData = row["rankingListData"] as? Map<*, *>
+            val rankingTabs = (rankData?.get("items") as? List<*>).orEmpty().mapNotNull { raw ->
+                val tab = raw as? Map<*, *> ?: return@mapNotNull null
+                val id = (tab["rankingListId"] ?: tab["id"])?.toString()?.trim().orEmpty()
+                val name = (tab["title"] ?: tab["name"] ?: tab["label"] ?: tab["tabName"])?.toString()?.trim().orEmpty()
+                if (id.isBlank() || id == "0" || name.isBlank() || name.equals("null", true) ||
+                    com.example.data.model.isNigeriaCatalogLabel(name) || name.contains("18+") ||
+                    name.contains("Adult", true)) null
+                else mapOf("name" to name, "rankingListId" to id)
+            }.distinctBy { it["rankingListId"] }
 
             val isFilterRow = rowType.contains("FILTER", ignoreCase = true) ||
                 (row["filters"] is List<*> && (row["filters"] as List<*>).isNotEmpty())
@@ -3101,7 +3114,8 @@ class MovieBoxLocalRouter(private val context: Context) {
                         directSubjects
                     } else {
                         val subTabs = ranking["items"] as? List<Map<String, Any?>> ?: emptyList()
-                        val firstSubId = (subTabs.firstOrNull()?.get("id") ?: subTabs.firstOrNull()?.get("rankingListId") ?: row["rankingListId"])?.toString() ?: ""
+                        val firstSubId = rankingTabs.firstOrNull()?.get("rankingListId")
+                            ?: (subTabs.firstOrNull()?.get("rankingListId") ?: subTabs.firstOrNull()?.get("id") ?: row["rankingListId"])?.toString().orEmpty()
                         if (firstSubId.isNotBlank()) {
                             try {
                                 val rRaw = makeOfficialRequest("GET", "/wefeed-mobile-bff/tab/ranking-list", mapOf("rankingListId" to firstSubId, "page" to "1", "perPage" to "15"))
@@ -3283,14 +3297,15 @@ class MovieBoxLocalRouter(private val context: Context) {
 
             if (mapped.isNotEmpty()) {
                 val dl = (row["deepLink"] ?: row["url"] ?: "").toString()
-                val rId = (row["rankingListId"] ?: "").toString()
+                val rId = (row["rankingListId"] ?: rankingTabs.firstOrNull()?.get("rankingListId") ?: "").toString()
                 val sectionData = mapOf(
                     "title" to title,
                     "type" to (if (isBannerRow) "BANNER" else (row["subjectType"] ?: row["type"] ?: "SUBJECTS_MOVIE")),
                     "items" to mapped,
                     "deepLink" to dl,
                     "rankingListId" to rId,
-                    "cardShape" to detectedShape
+                    "cardShape" to detectedShape,
+                    "rankingTabs" to rankingTabs
                 )
                 if (isBannerRow) {
                     sections.add(0, sectionData)

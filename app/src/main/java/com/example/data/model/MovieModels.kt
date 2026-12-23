@@ -191,7 +191,14 @@ data class CategorySection(
     val items: List<MovieSubject> = emptyList(),
     val deepLink: String = "",
     val rankingListId: String = "",
-    val cardShape: String = "PORTRAIT"
+    val cardShape: String = "PORTRAIT",
+    val rankingTabs: List<RankingShelfTab> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class RankingShelfTab(
+    val name: String = "",
+    val rankingListId: String = ""
 )
 
 data class StaffProfile(

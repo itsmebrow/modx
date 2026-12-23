@@ -392,6 +392,9 @@ fun HomeScreen(
                         MovieBoxSectionRow(
                             section = section,
                             index = index + 1,
+                            rankingViewModel = if (viewModel.isMovieBox) viewModel else null,
+                            sourceTab = selectedTab,
+                            onOpenRanking = { selectedCatalogSection = it },
                             onSeeAll = {
                                 if (viewModel.isMovieBox && selectedTab != 9 && (section.cardShape.equals("CHIP", true) || section.title.equals("Categories", true))) {
                                     openCategoryFilters(selectedTab)

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,16 +62,64 @@ fun MovieBoxSectionRow(
     section: CategorySection,
     index: Int,
     onSeeAll: () -> Unit,
-    onItemClick: (MovieSubject) -> Unit
+    onItemClick: (MovieSubject) -> Unit,
+    rankingViewModel: MovieViewModel? = null,
+    sourceTab: Int = 0,
+    onOpenRanking: ((CategorySection) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val tabs = if (rankingViewModel != null && sourceTab != 9) section.rankingTabs else emptyList()
+    val firstTabId = tabs.firstOrNull()?.rankingListId.orEmpty()
+    var selectedRankId by rememberSaveable(section.title, section.deepLink, firstTabId) { mutableStateOf(firstTabId) }
+    val activeRankTab = tabs.firstOrNull { it.rankingListId == selectedRankId } ?: tabs.firstOrNull()
+    val activeRankId = activeRankTab?.rankingListId.orEmpty()
+    val rankCache = remember(section.title, section.deepLink, sourceTab, firstTabId) { mutableStateMapOf<String, List<MovieSubject>>() }
+    var retryRank by remember { mutableIntStateOf(0) }
+    var rankLoading by remember { mutableStateOf(false) }
+    var rankFailed by remember { mutableStateOf(false) }
+    val selectedRankingSection = activeRankTab?.let { tab ->
+        section.copy(
+            title = tab.name,
+            type = "RANKING",
+            items = if (activeRankId == firstTabId) section.items else rankCache[activeRankId].orEmpty(),
+            deepLink = "cineflix://ranking?tabId=$sourceTab&rankingListId=${tab.rankingListId}",
+            rankingListId = tab.rankingListId,
+            cardShape = "RANKED",
+            rankingTabs = emptyList()
+        )
+    }
+    LaunchedEffect(activeRankId, retryRank, sourceTab) {
+        rankFailed = false
+        rankLoading = false
+        if (activeRankId.isBlank() || activeRankId == firstTabId || rankCache.containsKey(activeRankId)) return@LaunchedEffect
+        val target = selectedRankingSection ?: return@LaunchedEffect
+        val vm = rankingViewModel ?: return@LaunchedEffect
+        rankLoading = true
+        try {
+            val fetched = vm.getRankingListForSection(target.copy(items = emptyList()))
+                .filterNot { it.isNigeriaCatalogTitle() }
+                .distinctBy { it.id }
+            rankCache[activeRankId] = fetched
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            rankFailed = true
+        } finally {
+            rankLoading = false
+        }
+    }
+    val openActiveShelf: () -> Unit = {
+        if (selectedRankingSection != null && onOpenRanking != null) onOpenRanking(selectedRankingSection)
+        else onSeeAll()
+    }
     val isRankedShelf = section.type.contains("RANKING", true) ||
         section.type.contains("TRENDING", true) ||
         section.title.contains("Trending", true) ||
         section.title.trim().equals("Top Movies", true) ||
         section.title.trim().equals("Top Series", true) ||
         section.title.trim().equals("Top TV Series", true)
-    val shape = if (section.cardShape.equals("CHIP", true) || section.items.all { it.itemType.equals("FILTER", true) }) "CHIP"
+    val shape = if (tabs.isNotEmpty()) "RANKED"
+        else if (section.cardShape.equals("CHIP", true) || section.items.all { it.itemType.equals("FILTER", true) }) "CHIP"
         else if (isRankedShelf && section.cardShape.equals("PORTRAIT", true)) "RANKED"
         else section.cardShape.uppercase()
     val showHeader = (index > 0 || shape == "CHIP" || shape == "STAR" || shape == "SQUARE" || shape == "WIDE" || shape == "TALL_CARD") && section.title.isNotBlank()
@@ -102,7 +151,7 @@ fun MovieBoxSectionRow(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onSeeAll)
+                            .clickable(onClick = openActiveShelf)
                             .padding(horizontal = 6.dp, vertical = 4.dp)
                     ) {
                         Text(
@@ -123,8 +172,39 @@ fun MovieBoxSectionRow(
             }
         }
 
-        val uniqueItems = section.items.distinctBy { it.id.ifBlank { it.name + "|" + it.deepLink } }
+        if (tabs.size > 1) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(tabs, key = { it.rankingListId }) { tab ->
+                    val selected = tab.rankingListId == activeRankId
+                    Surface(onClick = { selectedRankId = tab.rankingListId },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (selected) Color(0xFF353535) else Color.Transparent) {
+                        Text(englishUiText(tab.name, "Category"),
+                            color = if (selected) Color.White else TextSecondary,
+                            fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+                    }
+                }
+            }
+        }
+        val displayedItems = if (activeRankId.isNotBlank() && activeRankId != firstTabId) rankCache[activeRankId].orEmpty() else section.items
+        val uniqueItems = displayedItems.distinctBy { it.id.ifBlank { it.name + "|" + it.deepLink } }
+        if (uniqueItems.isEmpty() && activeRankId.isNotBlank()) {
+            Box(Modifier.fillMaxWidth().height(165.dp), contentAlignment = Alignment.Center) {
+                if (rankLoading || (!rankFailed && !rankCache.containsKey(activeRankId))) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
+                    TextButton(onClick = { rankCache.remove(activeRankId); retryRank++ }) {
+                        Text("No titles available · Retry", color = TextSecondary)
+                    }
+                }
+            }
+        }
+        val shelfState = rememberLazyListState()
+        LaunchedEffect(activeRankId) { if (uniqueItems.isNotEmpty()) shelfState.scrollToItem(0) }
         LazyRow(
+            state = shelfState,
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(if (shape == "CHIP") 10.dp else 12.dp)
         ) {
@@ -362,7 +442,7 @@ fun MovieBoxSectionRow(
                         else -> 165.dp
                     }
                     Surface(
-                        onClick = onSeeAll,
+                        onClick = openActiveShelf,
                         modifier = Modifier.width(cardWidth).height(cardHeight),
                         shape = RoundedCornerShape(10.dp),
                         color = Color(0xFF1A1A1A),
