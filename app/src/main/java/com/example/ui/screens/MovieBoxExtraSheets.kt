@@ -48,6 +48,7 @@ import com.example.data.model.CategorySection
 import com.example.data.model.CollectionDetail
 import com.example.data.model.MovieSubject
 import com.example.data.model.englishCatalogLabel
+import com.example.data.model.englishCountryLabel
 import com.example.data.model.matchesCineflixTab
 import com.example.data.model.isNigeriaCatalogTitle
 import com.example.data.model.StaffProfile
@@ -433,7 +434,7 @@ fun MovieBoxFilterSheet(
 ) {
     var selectedChannel by remember { mutableIntStateOf(initialChannelId) }
     var selectedGenre by remember { mutableStateOf(initialGenre.ifBlank { "All" }) }
-    var selectedCountry by remember { mutableStateOf(if (sourceTab == 20) "India" else initialCountry.ifBlank { "All" }) }
+    var selectedCountry by remember { mutableStateOf(if (sourceTab == 20) "India" else englishCountryLabel(initialCountry).ifBlank { "All" }) }
     var selectedYear by remember { mutableStateOf(initialYear.ifBlank { "All" }) }
     var selectedAudio by remember { mutableStateOf(initialAudio.ifBlank { "All" }) }
     var selectedSort by remember { mutableStateOf(if (initialSort.equals("ForYou", true)) "For You" else initialSort) }
@@ -449,7 +450,7 @@ fun MovieBoxFilterSheet(
     fun options(defaults: List<String>, selected: String, discovered: List<String> = emptyList()): List<String> =
         (defaults + selected + discovered).filter { it.isNotBlank() && !it.equals("null", true) }.distinctBy { it.lowercase(java.util.Locale.ROOT) }
     val genres = options(listOf("All", "Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller"), selectedGenre, observed.flatMap { it.genres }.map(::englishCatalogLabel))
-    val countries = options(listOf("All", "India", "United States", "United Kingdom", "Japan", "China", "Korea", "France", "Bangladesh", "Thailand", "Turkey"), selectedCountry, observed.flatMap { it.productionCountries }.map(::englishCatalogLabel))
+    val countries = options(listOf("All", "India", "United States", "United Kingdom", "Japan", "China", "Korea", "France", "Bangladesh", "Thailand", "Turkey"), selectedCountry, observed.flatMap { it.productionCountries }.map(::englishCountryLabel))
         .filterNot { it.equals("Nigeria", true) }
     val years = options(listOf("All") + (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) downTo 1980).map { it.toString() }, selectedYear)
     val audioOptions = options(listOf("All", "Hindi Dubbed", "English Dubbed", "Bengali Dubbed", "Hindi", "English", "Bangla", "Japanese", "Korean", "Chinese"), selectedAudio)
@@ -458,7 +459,7 @@ fun MovieBoxFilterSheet(
         if (movie.itemType.uppercase() in setOf("FILTER", "STAFF", "COLLECTION")) return false
         if (selectedGenre != "All" && movie.genres.none { englishCatalogLabel(it).equals(selectedGenre, true) }) return false
         if (selectedCountry != "All" && (nativeOnly || movie.productionCountries.isNotEmpty()) &&
-            movie.productionCountries.none { englishCatalogLabel(it).equals(selectedCountry, true) }) return false
+            movie.productionCountries.none { englishCountryLabel(it).equals(selectedCountry, true) || (selectedCountry == "Korea" && englishCountryLabel(it) in setOf("South Korea", "North Korea")) }) return false
         if (selectedYear != "All" && (nativeOnly || !movie.year.isNullOrBlank()) && movie.year != selectedYear) return false
         if (minRating > 0f && (movie.rating?.toFloatOrNull() ?: -1f) < minRating) return false
         if (selectedAudio == "All") return true
@@ -626,14 +627,14 @@ private fun CatalogCompactDropdown(label: String, options: List<String>, selecte
     Box(modifier) {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { expanded = true },
             verticalAlignment = Alignment.CenterVertically) {
-            Text(if (selected == "All") label else selected, color = Color.White, fontSize = 12.sp,
+            Text(if (selected == "All") label else englishUiText(selected, label), color = Color.White, fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(Icons.Filled.ArrowDropDown, contentDescription = "$label filter", tint = TextSecondary, modifier = Modifier.size(17.dp))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
             modifier = Modifier.heightIn(max = 320.dp), containerColor = Color(0xFF161616)) {
             options.forEach { choice ->
-                DropdownMenuItem(text = { Text(choice, fontSize = 13.sp, color = if (choice == selected) Color.White else TextSecondary) },
+                DropdownMenuItem(text = { Text(englishUiText(choice, "Unknown"), fontSize = 13.sp, color = if (choice == selected) Color.White else TextSecondary) },
                     onClick = { expanded = false; onSelect(choice) })
             }
         }

@@ -735,12 +735,57 @@ internal fun MovieSubject.isNigeriaCatalogTitle(): Boolean =
         (itemType != "SUBJECT" && isNigeriaCatalogLabel(name))
 
 
+// Resolve country names separately from genres and languages so that codes like
+// IN, US and JP do not affect unrelated catalog text. Keep raw metadata intact.
+private val countryNameAliases by lazy {
+    val aliases = mutableMapOf<String, String>()
+    val root = java.util.Locale.ROOT
+    val locales = listOf(java.util.Locale.ENGLISH, java.util.Locale("bn"), java.util.Locale("hi"),
+        java.util.Locale("zh"), java.util.Locale("ja"), java.util.Locale("ko"))
+    for (code in java.util.Locale.getISOCountries()) {
+        val country = java.util.Locale("", code)
+        val english = country.getDisplayCountry(java.util.Locale.ENGLISH)
+        if (english.isBlank()) continue
+        aliases[code.lowercase(root)] = english
+        runCatching { country.isO3Country }.getOrNull()?.let { aliases[it.lowercase(root)] = english }
+        locales.forEach { locale ->
+            country.getDisplayCountry(locale).takeIf { it.isNotBlank() }?.let {
+                aliases[it.lowercase(root)] = english
+            }
+        }
+    }
+    aliases.putAll(mapOf(
+        "সব" to "All", "সকল" to "All", "সমস্ত" to "All", "all" to "All",
+        "ভারত" to "India", "বাংলাদেশ" to "Bangladesh", "আমেরিকা" to "United States",
+        "মার্কিন যুক্তরাষ্ট্র" to "United States", "যুক্তরাষ্ট্র" to "United States",
+        "মার্কিন যুক্তরাজ্য" to "United Kingdom", "যুক্তরাজ্য" to "United Kingdom",
+        "uk" to "United Kingdom", "usa" to "United States", "জাপান" to "Japan",
+        "চীন" to "China", "চায়না" to "China", "কোরিয়া" to "Korea", "কোরিয়া" to "Korea",
+        "দক্ষিণ কোরিয়া" to "South Korea", "দক্ষিণ কোরিয়া" to "South Korea",
+        "উত্তর কোরিয়া" to "North Korea", "পাকিস্তান" to "Pakistan",
+        "থাইল্যান্ড" to "Thailand", "তুরস্ক" to "Turkey", "তুর্কিয়ে" to "Turkey",
+        "ফ্রান্স" to "France", "জার্মানি" to "Germany", "রাশিয়া" to "Russia",
+        "ইন্দোনেশিয়া" to "Indonesia", "ফিলিপাইন" to "Philippines", "মালয়েশিয়া" to "Malaysia",
+        "অস্ট্রেলিয়া" to "Australia", "নাইজেরিয়া" to "Nigeria", "নাইজেরিয়া" to "Nigeria",
+        "korea" to "Korea", "kr" to "South Korea", "kor" to "South Korea",
+        "republic of korea" to "South Korea", "korea, republic of" to "South Korea"
+    ))
+    aliases
+}
+
+internal fun englishCountryLabel(raw: String): String {
+    val label = raw.trim()
+    if (label.isBlank() || label.equals("null", true)) return ""
+    val key = label.lowercase(java.util.Locale.ROOT)
+    return countryNameAliases[key] ?: label.takeIf { isLatinDisplayText(it) }.orEmpty()
+}
+
 // Shared catalog label normalization for localized API metadata.
 internal fun englishCatalogLabel(raw: String): String {
     val label = raw.trim()
     return when (label.lowercase(java.util.Locale.ROOT)) {
         "অ্যানিমেশন", "এনিমেশন", "animation", "animated" -> "Animation"
-        "অ্যানিমে", "এনিমে", "anime" -> "Anime"
+        "অ্যানিমে", "এনিমে", "আনিমে", "anime", "japanese anime", "অ্যানিমে anime", "anime অ্যানিমে", "এনিমে anime", "anime এনিমে" -> "Anime"
         "কমেডি", "হাস্যরস", "comedy" -> "Comedy"
         "ক্রীড়া", "ক্রীড়া", "খেলাধুলা", "sports", "sport" -> "Sports"
         "অ্যাডভেঞ্চার", "অভিযান", "adventure" -> "Adventure"

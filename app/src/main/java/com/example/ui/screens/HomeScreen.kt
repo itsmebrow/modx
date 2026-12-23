@@ -91,6 +91,7 @@ import com.example.data.network.TmdbOttService
 import com.example.data.model.CategorySection
 import com.example.data.model.MovieSubject
 import com.example.data.model.englishCatalogLabel
+import com.example.data.model.englishCountryLabel
 import com.example.data.model.matchesCineflixTab
 import com.example.data.model.isNigeriaCatalogTitle
 import com.example.data.model.isAudioLanguageCategory
@@ -171,6 +172,8 @@ fun HomeScreen(
             -103 to "Animation", 23 to "Kids Movies"
         ) else emptyList()
         val combined = (ordered + categories).distinctBy { it.first }
+            .map { (id, name) -> id to englishCatalogLabel(name) }
+            .distinctBy { it.second.lowercase(java.util.Locale.ROOT) }
         if (viewModel.isMovieBox) combined.filterNot { it.first in setOf(9, 13, 28, 15, 22, -102) || it.second.trim().equals("Drama", true) || it.second.trim().equals("Short TV", true) } + (9 to "18+")
         else combined
     }
@@ -351,7 +354,7 @@ fun HomeScreen(
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (specialTab != null) {
                 val tab = specialTab!!
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().padding(top = categoryPadding).clipToBounds()) {
                     scrollStates.SaveableStateProvider("${viewModel.activeProvider}_special_$tab") {
                         CineflixFilteredCategory(
                             tab = tab, viewModel = viewModel,
@@ -359,7 +362,7 @@ fun HomeScreen(
                             onOpenFilter = { genre -> openCategoryFilters(tab); filterSheetConfig = Triple(1, if (genre == "All") "Animation" else genre, "All") },
                             onCache = { specialCache[tab] = it },
                             onChromeHidden = setChromeHidden,
-                            contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)
+                            contentPadding = PaddingValues(bottom = bottomChromePadding)
                         )
                     }
                 }
@@ -391,8 +394,8 @@ fun HomeScreen(
                             viewModel.loadNextFeedPage()
                         }
                     }
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(top = categoryPadding).clipToBounds(),
+                        contentPadding = PaddingValues(bottom = bottomChromePadding)) {
             // Every category begins with the same compact hero carousel.
             if (bannerMovies.isNotEmpty()) {
                 item(key = "category_hero") {
@@ -512,7 +515,7 @@ fun HomeScreen(
                                         uri?.getQueryParameter("year")?.takeIf { it.isNotBlank() }?.let { filterInitialYear = it }
                                         (uri?.getQueryParameter("audio") ?: uri?.getQueryParameter("language"))?.takeIf { it.isNotBlank() }?.let { filterInitialAudio = it }
                                         uri?.getQueryParameter("sort")?.takeIf { it.isNotBlank() }?.let { filterInitialSort = it }
-                                        filterSheetConfig = Triple(chId, englishCatalogLabel(genre), englishCatalogLabel(country))
+                                        filterSheetConfig = Triple(chId, englishCatalogLabel(genre), englishCountryLabel(country).ifBlank { "All" })
                                     }
                                     secShape == "STAR" || iType == "STAFF" -> selectedStaffItem = clicked
                                     isCategoryCollection || iType == "COLLECTION" ||
@@ -808,10 +811,10 @@ private fun selectCategoryHeroMovies(vararg sources: List<MovieSubject>): List<M
 
 @Composable
 private fun CineflixHomeCategoryTab(label: String, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.height(44.dp).clickable(onClick = onClick).padding(horizontal = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.height(44.dp).widthIn(min = 48.dp).clipToBounds().clickable(onClick = onClick).padding(horizontal = 7.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         Text(label, fontSize = 14.sp, color = if (selected) Color.White else Color(0xFFBDBDBD),
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(5.dp))
         Box(Modifier.width(20.dp).height(2.dp).background(if (selected) Color.White else Color.Transparent, RoundedCornerShape(2.dp)))
     }
