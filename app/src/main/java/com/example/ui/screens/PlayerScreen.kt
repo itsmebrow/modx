@@ -1694,8 +1694,8 @@ fun PlayerScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(Color.Black.copy(alpha = 0.75f))
-                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
-                            .padding(horizontal = 16.dp, vertical = 7.dp),
+
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1730,8 +1730,8 @@ fun PlayerScreen(
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
                     .background(Color.Black.copy(alpha = 0.75f))
-                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
+
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1979,7 +1979,7 @@ fun PlayerScreen(
                                         .clip(RoundedCornerShape(24.dp))
                                         .background(Color(0xFFB40712))
                                         .clickable { viewModel.playNextEpisode() }
-                                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
@@ -2489,12 +2489,12 @@ fun PlayerScreen(
                             .padding(end = 24.dp, bottom = skipBottomPadding)
                             .clip(RoundedCornerShape(24.dp))
                             .background(Color.Black.copy(alpha = 0.85f))
-                            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
+
                             .clickable {
                                 exoPlayer.seekTo(introEndSec * 1000L)
                                 currentProgressMs = introEndSec * 1000L
                             }
-                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -3108,7 +3108,7 @@ fun PlayerScreen(
                                         }
                                     },
                                     shape = RoundedCornerShape(8.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         containerColor = Color.Transparent,
                                         contentColor = Color.White
@@ -3762,7 +3762,7 @@ fun PlayerScreen(
                                                     selectedDownloadEpisodes.clear()
                                                 }
                                             }
-                                            .padding(horizontal = 16.dp, vertical = 7.dp),
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -3926,7 +3926,7 @@ fun PlayerScreen(
                                             Box(
                                                 modifier = Modifier.fillMaxWidth().height(82.dp)
                                                     .clip(RoundedCornerShape(8.dp)).background(ObsidianCard)
-                                                    .then(if (isCurrentEp) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
+                                                    .then(if (isCurrentEp) Modifier.border(1.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 coil.compose.AsyncImage(
@@ -4232,7 +4232,7 @@ fun PlayerScreen(
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
                                         color = if (isCurrent) Color(0xFF252525) else Color(0xFF1C1C1C),
-                                        border = if (isCurrent) BorderStroke(1.5.dp, Color.White) else null,
+                                        border = if (isCurrent) BorderStroke(1.dp, Color.White) else null,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(10.dp))
@@ -5539,8 +5539,8 @@ fun OfflinePlayerScreen(
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
                     .background(Color.Black.copy(alpha = 0.75f))
-                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
+
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -5697,11 +5697,11 @@ fun OfflinePlayerScreen(
                                 .padding(end = 24.dp, bottom = 96.dp)
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(Color.Black.copy(alpha = 0.85f))
-                                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
+
                                 .clickable {
                                     activeFileToPlay = nextOfflineEpisodeFile
                                 }
-                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(

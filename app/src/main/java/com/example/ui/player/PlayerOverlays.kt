@@ -228,7 +228,7 @@ fun SeekPreviewPopup(
                         .size(previewWidthDp, previewHeightDp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color(0xFF16161A))
-                        .border(1.5.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(8.dp)),
+                        .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (previewBitmap != null) {
@@ -443,7 +443,7 @@ fun GestureIndicatorHud(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color.Black.copy(alpha = 0.78f))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
+                .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
                 .padding(horizontal = 14.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center
         ) {
