@@ -12,6 +12,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
@@ -303,7 +305,7 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                     Text("Flix", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE50914))
                 }
                 TextButton(onClick = { leavePage() }, enabled = !busy) {
-                    Text(if (firstRun) "Guest" else "Close", color = Color(0xFFD2D2D2), fontSize = 13.sp)
+                    Text(if (firstRun && account == null && pendingEmail == null) "Guest Login" else "Close", color = Color(0xFFD2D2D2), fontSize = 13.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -347,12 +349,25 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text("Verification code", color = Color(0xFFE3E3E3), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = otpCode, onValueChange = { otpCode = it.filter { ch -> ch in '0'..'9' }.take(6) },
-                    placeholder = { Text("000000", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, letterSpacing = 9.sp, fontSize = 25.sp, color = Color(0xFF777777)) },
-                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, letterSpacing = 9.sp),
-                    singleLine = true, enabled = !busy, colors = cineflixLoginFieldColors(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp))
+                BasicTextField(value = otpCode, onValueChange = { otpCode = it.filter { ch -> ch in '0'..'9' }.take(6) },
+                    enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.Transparent, fontSize = 1.sp),
+                    cursorBrush = SolidColor(Color.Transparent), modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { innerTextField ->
+                        Box(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                repeat(6) { index ->
+                                    Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(9.dp))
+                                        .background(Color(0xFF171717)).border(1.dp, if (index == otpCode.length) Color.White else Color(0xFF303030), RoundedCornerShape(9.dp)),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(otpCode.getOrNull(index)?.toString() ?: "–", color = if (index < otpCode.length) Color.White else Color(0xFF555555),
+                                            fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            Box(Modifier.matchParentSize()) { innerTextField() }
+                        }
+                    })
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = { otpRequest("verify") }, enabled = !busy && otpCode.length == 6,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
@@ -387,16 +402,6 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
             } else {
                 CineflixAccountHeading("YOUR CINEMA. YOUR WAY.", if (registering) "Create your account" else "Welcome back", if (registering) "One account for your CineFlix experience." else "Sign in to your CineFlix account.")
                 Spacer(Modifier.height(12.dp))
-                if (firstRun) {
-                    OutlinedButton(onClick = { finish() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(42.dp),
-                        shape = RoundedCornerShape(11.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF353535))) {
-                        Icon(Icons.Filled.Person, null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(7.dp))
-                        Text("Continue as Guest", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
                 Row(Modifier.fillMaxWidth().background(Color(0xFF191919), RoundedCornerShape(14.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     CineflixAccountTab("Sign In", !registering, !busy, Modifier.weight(1f)) { registering = false; password = ""; confirmPassword = ""; message = "" }
                     CineflixAccountTab("Sign Up", registering, !busy, Modifier.weight(1f)) { registering = true; password = ""; confirmPassword = ""; message = "" }
@@ -465,6 +470,16 @@ fun CineflixAccountPage(firstRun: Boolean, onClose: () -> Unit) {
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailing = { IconButton(onClick = { passwordVisible = !passwordVisible }) { Icon(if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = if (passwordVisible) "Hide password" else "Show password", tint = Color(0xFFA5A5A5)) } })
                 if (registering) {
+                    val score = listOf(password.length >= 6, password.length >= 10, password.any { it.isDigit() }, password.any { !it.isLetterOrDigit() }).count { it }
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        repeat(4) { index ->
+                            Box(Modifier.weight(1f).height(3.dp).background(if (index < score) Color(0xFFB5B5B5) else Color(0xFF303030), RoundedCornerShape(3.dp)))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Password strength", color = Color(0xFF999999), fontSize = 10.sp)
+                        Text(when { password.isEmpty() -> "Enter password"; score <= 1 -> "Weak"; score <= 2 -> "Medium"; else -> "Strong" }, color = Color(0xFFAAAAAA), fontSize = 10.sp)
+                    }
                     Spacer(Modifier.height(8.dp))
                     CineflixLoginField("Confirm password", confirmPassword, { confirmPassword = it }, "Re-enter your password", !busy, KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation())

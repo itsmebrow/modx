@@ -100,7 +100,10 @@ fun UniversalDownloadSheet(
     options: DownloadOptions,
     resolveVariant: suspend (DownloadOptions, String?, DownloadEpisode?) -> PlayInfo,
     onDismiss: () -> Unit,
-    onConfirm: (DownloadChoice) -> Unit
+    onConfirm: (DownloadChoice) -> Unit,
+    activeQueue: List<Pair<String, Int>> = emptyList(),
+    completedNames: Set<String> = emptySet(),
+    availableBytes: Long = 0L
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -198,10 +201,19 @@ fun UniversalDownloadSheet(
     }
 
     val reportedSizeBytes = parseReportedSize(streamSizes[quality.lowercase(Locale.ROOT)])
+    val activeNames = activeQueue.map { it.first.replace(Regex("[^a-zA-Z0-9.-]"), "_") }.toSet()
+    val completedEpisodes = remember(options, completedNames, activeNames) {
+        options.episodes.filter { ep ->
+            val file = ("${options.subject.name} S${ep.season}E${ep.number.toString().padStart(2, '0')}").replace(Regex("[^a-zA-Z0-9.-]"), "_")
+            file in completedNames && file !in activeNames
+        }.map { it.id }.toSet()
+    }
     val estimatedBytes = reportedSizeBytes ?: options.durationMinutes
         ?.takeIf { !options.isSeries && quality.isNotBlank() }
         ?.let { DownloadOptionsHelper.estimateBytes(quality, it) }
         ?: 0L
+
+    val totalEstimate = if (options.isSeries) estimatedBytes * selectedEpisodes.size else estimatedBytes
 
     ModalBottomSheet(
         onDismissRequest = { if (activePicker != null) activePicker = null else onDismiss() },
@@ -228,7 +240,7 @@ fun UniversalDownloadSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (options.isSeries) "Download episodes · Offline viewing" else "Download movie · Offline viewing",
+                        text = listOfNotNull(if (options.isSeries) "Series" else "Movie", options.subject.year?.takeIf { it.isNotBlank() && it != "Not available" }, options.subject.rating?.takeIf { it.isNotBlank() && it != "Not available" }?.let { "★ $it" }).joinToString(" · "),
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -345,10 +357,12 @@ fun UniversalDownloadSheet(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { ep ->
                                 val checked = selectedEpisodes.any { it.id == ep.id }
+                                val completed = ep.id in completedEpisodes
                                 Box(
-                                    Modifier.weight(1f).height(44.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (checked) Color.White else Color(0xFF222222))
+                                    Modifier.weight(1f).height(52.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (checked) Color(0xFF363636) else if (completed) Color(0xFF14241C) else Color(0xFF222222))
+                                        .border(1.dp, if (checked) Color.White else Color(0xFF303030), RoundedCornerShape(9.dp))
 
                                         .clickable {
                                             if (checked) selectedEpisodes.removeAll { it.id == ep.id }
@@ -357,9 +371,9 @@ fun UniversalDownloadSheet(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(ep.number.toString().padStart(2, '0'), color = if (checked) Color.Black else Color.White,
+                                        Text(ep.number.toString().padStart(2, '0'), color = if (completed && !checked) Color(0xFF76D6A1) else Color.White,
                                             fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                        if (checked) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(14.dp))
+                                        if (checked || completed) Icon(Icons.Filled.Check, contentDescription = if (checked) "Selected" else "Previously downloaded", tint = if (checked) Color.White else Color(0xFF76D6A1), modifier = Modifier.size(12.dp))
                                     }
                                 }
                             }
@@ -390,28 +404,14 @@ fun UniversalDownloadSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF1A1A1A))
-                        .border(1.dp, Color(0xFF303030), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    DownloadSummaryMetric(
-                        label = "Items",
-                        value = if (options.isSeries) "${selectedEpisodes.size} episode${if (selectedEpisodes.size == 1) "" else "s"}" else "1 movie",
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFF383838)))
-                    DownloadSummaryMetric(
-                        label = if (options.isSeries) "Size · sample episode" else "Download size",
-                        value = if (estimatedBytes > 0L) (if (reportedSizeBytes != null) DownloadOptionsHelper.formatBytes(estimatedBytes) else "≈ ${DownloadOptionsHelper.formatBytes(estimatedBytes)}") else "Unknown",
-                        modifier = Modifier.weight(1f).padding(start = 12.dp)
-                    )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Available: " + if (availableBytes > 0L) DownloadOptionsHelper.formatBytes(availableBytes) else "Unknown",
+                        color = TextSecondary, fontSize = 11.sp)
+                    val sizeLabel = if (totalEstimate > 0L) (if (options.isSeries || reportedSizeBytes == null) "≈ " else "") + DownloadOptionsHelper.formatBytes(totalEstimate) else "Unknown"
+                    Text(if (options.isSeries) "${selectedEpisodes.size} eps · $sizeLabel" else "Size: $sizeLabel", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (options.isSeries && selectedEpisodes.size > 1) {
-                    Text("Total size varies by episode.", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                if (options.isSeries && selectedEpisodes.size > 1 && totalEstimate > 0L) {
+                    Text("Estimate uses one episode; actual sizes vary.", color = TextSecondary, fontSize = 10.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 val canConfirm = !loadingVariant &&
@@ -423,6 +423,7 @@ fun UniversalDownloadSheet(
                         if (options.isSeries) "${selectedEpisodes.size} selected" else null).joinToString("  ·  "),
                     color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 9.dp)
                 )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     onClick = {
                         if (!canConfirm) return@Button
@@ -440,8 +441,8 @@ fun UniversalDownloadSheet(
                     },
                     enabled = canConfirm,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
+                        .weight(1f)
+                        .height(46.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
@@ -458,19 +459,35 @@ fun UniversalDownloadSheet(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = if (loadingVariant) "Checking options…" else if (options.isSeries) {
-                            "Download ${selectedEpisodes.size} episode${if (selectedEpisodes.size == 1) "" else "s"}"
+                            "Download (${selectedEpisodes.size})"
                         } else {
-                            "Download · $quality"
+                            "Download"
                         },
                         color = if (canConfirm) Color.Black else TextSecondary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        fontSize = 13.sp
                     )
+                }
+                Button(onClick = { activePicker = "queue" }, modifier = Modifier.height(46.dp),
+                    shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292929), contentColor = Color.White),
+                    contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Text("Queue ${activeQueue.size}", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
                 }
             }
         }
 
         when (activePicker) {
+            "queue" -> DownloadPickerDialog("Download queue", "Active and pending downloads", onDismiss = { activePicker = null }) {
+                if (activeQueue.isEmpty()) item { Text("No active downloads", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(10.dp)) }
+                items(activeQueue) { entry ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Download, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text(entry.first, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("${entry.second.coerceIn(0, 100)}%", color = TextSecondary, fontSize = 12.sp)
+                    }
+                }
+            }
             "season" -> DownloadPickerDialog("Select season", "Choose a season to browse its episodes", onDismiss = { activePicker = null }) {
                 items(availableSeasons, key = { it }) { value ->
                     DownloadOptionRow(title = "Season $value",

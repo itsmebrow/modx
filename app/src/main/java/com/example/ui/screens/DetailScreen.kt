@@ -99,6 +99,12 @@ fun DetailScreen(viewModel: MovieViewModel) {
     val context = LocalContext.current
     // Autoplay only once for each opened title, after metadata and episodes arrive.
     var autoStarted by rememberSaveable(viewModel.detailsSession) { mutableStateOf(false) }
+    var requestedResumeSeason by rememberSaveable(viewModel.detailsSession) { mutableStateOf(false) }
+    val resumeEntry = remember(historyEntries, subject.id, viewModel.originalSubjectDetail?.id) {
+        val ids = listOfNotNull(subject.id, viewModel.originalSubjectDetail?.id).map { it.removePrefix("moviebox_").removePrefix("castle_").removePrefix("anifam_").removePrefix("mxplayer_") }.toSet()
+        historyEntries.filter { it.isTvShow && it.subjectId.removePrefix("moviebox_").removePrefix("castle_").removePrefix("anifam_").removePrefix("mxplayer_") in ids }
+            .maxByOrNull { it.timestamp }
+    }
     LaunchedEffect(viewModel.detailsSession, viewModel.isLoadingDetails, viewModel.isLoadingEpisodes, viewModel.episodesList, viewModel.playInfo) {
         if (autoStarted || viewModel.isLoadingDetails || viewModel.isLoadingEpisodes) return@LaunchedEffect
         if (viewModel.playInfo != null) {
@@ -106,9 +112,17 @@ fun DetailScreen(viewModel: MovieViewModel) {
             return@LaunchedEffect
         }
                 if (subject.isTvShow) {
-            val first = viewModel.episodesList.firstOrNull() ?: return@LaunchedEffect
+            val desiredSeason = resumeEntry?.season
+            if (!requestedResumeSeason && desiredSeason != null && desiredSeason in viewModel.seasonsList && desiredSeason != viewModel.selectedSeason) {
+                requestedResumeSeason = true
+                viewModel.loadEpisodesForSeason(desiredSeason)
+                return@LaunchedEffect
+            }
+            val episode = resumeEntry?.takeIf { it.season == viewModel.selectedSeason }?.let { recent ->
+                viewModel.episodesList.firstOrNull { it.episodeNumber == recent.episode }
+            } ?: viewModel.episodesList.firstOrNull() ?: return@LaunchedEffect
             autoStarted = true
-            viewModel.selectEpisode(first)
+            viewModel.selectEpisode(episode)
         } else {
             autoStarted = true
             viewModel.selectMovieDirect()
@@ -173,10 +187,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 Text(displayTitle, color = Color.White, fontSize = 16.sp, lineHeight = 20.sp,
                                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2,
                                     overflow = TextOverflow.Ellipsis)
-                                TextButton(onClick = { showInfo = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                    Text("Info", color = Color(0xFFFF5964), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                    Icon(Icons.Filled.ChevronRight, null, tint = Color(0xFFFF5964), modifier = Modifier.size(16.dp))
-                                }
+
                             }
                             val metadata = listOfNotNull(
                                 subject.year?.takeIf { it.isNotBlank() && it != "Not available" },
@@ -202,14 +213,6 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                     modifier = Modifier.weight(1f),
                                     onClick = { viewModel.toggleFavorite(subject) }
                                 )
-                                DetailActionButton(label = "Share", icon = Icons.Filled.Share, modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        val send = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, "$displayTitle\\nCineFlix")
-                                        }
-                                        context.startActivity(Intent.createChooser(send, "Share title"))
-                                    })
                                 DetailActionButton(
                                     label = if (isPreparingDownload) "Preparing" else "Download",
                                     icon = Icons.Filled.Download,
@@ -220,6 +223,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                         openDownloadSheet(if (subject.isTvShow) viewModel.currentEpisode else null)
                                     }
                                 )
+                                DetailActionButton(label = "Info", icon = Icons.Filled.Info, modifier = Modifier.weight(1f),
+                                    onClick = { showInfo = true })
                             }
 
                             val audioOptions = (viewModel.originalSubjectDetail?.resourceDetectors.orEmpty() +
@@ -432,6 +437,9 @@ fun DetailScreen(viewModel: MovieViewModel) {
         downloadOptions?.let { options ->
             UniversalDownloadSheet(
                 options = options,
+                activeQueue = (viewModel.inAppDownloads + viewModel.activeDownloads).distinctBy { it.id }.map { it.title to it.progress },
+                completedNames = viewModel.downloadedFiles.map { it.nameWithoutExtension }.toSet(),
+                availableBytes = runCatching { viewModel.getDownloadStorageDir(context).usableSpace }.getOrDefault(0L),
                 resolveVariant = { opts, resId, ep -> viewModel.resolveDownloadVariant(opts, resId, ep) },
                 onDismiss = { downloadOptions = null },
                 onConfirm = { choice ->
@@ -446,7 +454,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
 @Composable
 private fun DetailResourceButton(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled,
-        modifier = Modifier.widthIn(max = 220.dp).heightIn(min = 48.dp),
+        modifier = Modifier.widthIn(max = 220.dp).heightIn(min = 40.dp),
         shape = RoundedCornerShape(6.dp), color = Color.Transparent) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = TextSecondary, modifier = Modifier.size(17.dp))
@@ -484,7 +492,7 @@ private fun DetailSectionHeading(label: String, modifier: Modifier = Modifier) {
 @Composable
 private fun DetailActionButton(label: String, icon: ImageVector, modifier: Modifier = Modifier,
     enabled: Boolean = true, loading: Boolean = false, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = modifier.height(46.dp),
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier.height(40.dp),
         shape = RoundedCornerShape(8.dp), color = Color.Transparent) {
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

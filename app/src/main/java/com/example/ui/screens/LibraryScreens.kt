@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.data.model.englishUiText
+import com.example.ui.components.PosterAudioBadges
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -98,6 +99,12 @@ import com.example.ui.player.*
 fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
     val favorites by viewModel.favoritesList.collectAsState()
     val history by viewModel.historyList.collectAsState()
+    val catalogTrending by viewModel.trendingMovies.collectAsState()
+    val catalogMovies by viewModel.categoryMovies.collectAsState()
+    val catalogSections by viewModel.categorySections.collectAsState()
+    val audioMetadata = remember(catalogTrending, catalogMovies, catalogSections) {
+        (catalogTrending + catalogMovies + catalogSections.flatMap { it.items }).associateBy { it.id.removePrefix("moviebox_") }
+    }
     var filter by rememberSaveable { mutableStateOf("All") }
     var editing by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
@@ -130,6 +137,7 @@ fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                             }) {
                                 Box(Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(7.dp)).background(ObsidianCard), contentAlignment = Alignment.Center) {
                                     AsyncImage(model = entry.poster, contentDescription = entry.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    audioMetadata[entry.subjectId.removePrefix("moviebox_")]?.let { PosterAudioBadges(it, Modifier.align(Alignment.TopEnd), compact = true) }
                                     Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp))
                                 }
                                 val progress = if (entry.totalTime > 0) (entry.seeTime.toFloat() / entry.totalTime.toFloat()).coerceIn(0f, 1f) else 0f
@@ -156,6 +164,7 @@ fun WatchlistScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                         }) {
                             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(ObsidianCard)) {
                                 AsyncImage(model = movie.poster, contentDescription = movie.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                if (!editing) PosterAudioBadges(audioMetadata[movie.id.removePrefix("moviebox_")] ?: subject(movie), Modifier.align(Alignment.TopEnd), compact = true)
                                 if (editing) {
                                     Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(23.dp).clip(CircleShape).background(if (checked) Color.White else Color(0xCC000000)).border(1.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
                                         if (checked) Icon(Icons.Filled.Check, "Selected", tint = Color.Black, modifier = Modifier.size(15.dp))

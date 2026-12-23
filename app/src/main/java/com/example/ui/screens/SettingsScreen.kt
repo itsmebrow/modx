@@ -2273,6 +2273,16 @@ private fun CineflixProfileRow(icon: ImageVector, title: String, description: St
 }
 
 @Composable
+private fun CineflixProfileShortcut(icon: ImageVector, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFF151515)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(subtitle, color = Color(0xFFAAAAAA), fontSize = 10.sp, maxLines = 1)
+    }
+}
+
+@Composable
 private fun CineflixProfileGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFAAAAAA), modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 7.dp))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF151515))
@@ -2312,6 +2322,7 @@ fun SettingsScreen(
     var showAccount by rememberSaveable { mutableStateOf(false) }
     var showTvDevices by rememberSaveable { mutableStateOf(false) }
     var showPin by remember { mutableStateOf(false) }
+    var showVideoQuality by remember { mutableStateOf(false) }
     var pinCreated by remember { mutableStateOf(com.example.util.AdultPinStore(context).hasPin) }
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
@@ -2381,14 +2392,27 @@ fun SettingsScreen(
         text = { Text("Premium is coming soon. Plans and purchases are not available yet. All current features remain free.", color = Color(0xFFCCCCCC)) },
         confirmButton = { TextButton(onClick = { showPremium = false }) { Text("Got it", color = Color.White) } }
     )
-    Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp)) {
+    if (showVideoQuality) com.example.ui.theme.CineflixAlertDialog(
+        onDismissRequest = { showVideoQuality = false }, containerColor = com.example.ui.theme.CineflixPopupSurface,
+        title = { Text("Default video quality", color = Color.White) },
+        text = {
+            Column {
+                listOf("Highest", "Auto", "1080p", "720p", "480p", "360p").forEach { value ->
+                    Row(Modifier.fillMaxWidth().clickable { viewModel.setDefaultStreamQualityPref(value); showVideoQuality = false }.padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (value == "Highest") "High (highest available)" else value, color = Color.White, fontSize = 14.sp)
+                        if (viewModel.defaultStreamQuality.equals(value, true)) Icon(Icons.Filled.Check, "Selected", tint = Color.White)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showVideoQuality = false }) { Text("Close", color = Color.White) } }
+    )
+    Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Text("Profile", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF242424), Color(0xFF111111))))
-            .border(1.dp, Color(0xFF333333), RoundedCornerShape(22.dp)).padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF303030)).border(1.dp, Color(0xFF555555), CircleShape), contentAlignment = Alignment.Center) {
                     if (localPhoto != null) AsyncImage(model = localPhoto, contentDescription = "Profile picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else if (account?.photoUrl != null) AsyncImage(model = account.photoUrl.toString(), contentDescription = "Profile picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -2398,14 +2422,23 @@ fun SettingsScreen(
                     Icon(Icons.Filled.Edit, contentDescription = "Edit picture", tint = Color.Black, modifier = Modifier.size(16.dp))
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(account?.email ?: "Guest profile", fontSize = 13.sp, color = Color(0xFFAAAAAA), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = { showAccount = true }, shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                Text(if (account == null) "Sign in / Create account" else "Manage account")
+            Column(Modifier.weight(1f)) {
+                Text(if (account == null && name == "CineFlix User") "CineFlix Guest" else name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(account?.email ?: "Sign in to manage your account", fontSize = 11.sp, color = Color(0xFFAAAAAA), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            Button(onClick = { showAccount = true }, shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252525), contentColor = Color.White), contentPadding = PaddingValues(horizontal = 12.dp)) {
+                Text(if (account == null) "Sign in" else "Account", fontSize = 12.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CineflixProfileShortcut(Icons.Filled.Bookmark, "My List", "${favorites.size} saved", Modifier.weight(1f), onNavigateToWatchlist)
+            CineflixProfileShortcut(Icons.Filled.History, "History", "${history.distinctBy { it.subjectId }.size} watched", Modifier.weight(1f), onNavigateToHistory)
+            CineflixProfileShortcut(Icons.Filled.Download, "Downloads", "${viewModel.downloadedFiles.size} saved", Modifier.weight(1f), onNavigateToDownloads)
+        }
+        Spacer(Modifier.height(12.dp))
+        CineflixProfileGroup("Playback & downloads") {
+            CineflixProfileRow(Icons.Filled.PlayArrow, "Default video quality", if (viewModel.defaultStreamQuality.equals("Highest", true)) "High" else viewModel.defaultStreamQuality) { showVideoQuality = true }
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF191919)).border(1.dp, Color(0xFF393939), RoundedCornerShape(17.dp))
@@ -2428,14 +2461,6 @@ fun SettingsScreen(
             CineflixProfileRow(Icons.Filled.Lock, "18+ Content PIN", if (account == null) "Sign in required" else if (pinCreated) "Manage your PIN" else "Set a 4-digit PIN") { if (account == null) showAccount = true else showPin = true }
             HorizontalDivider(color = Color(0xFF282828))
             CineflixProfileRow(Icons.Filled.Tv, "TV devices", "Link and manage your Android TV") { if (account == null) showAccount = true else showTvDevices = true }
-        }
-        Spacer(Modifier.height(12.dp))
-        CineflixProfileGroup("Your library") {
-            CineflixProfileRow(Icons.Filled.History, "Continue watching", "${history.distinctBy { it.subjectId }.size} in progress") { onNavigateToHistory() }
-            HorizontalDivider(color = Color(0xFF282828))
-            CineflixProfileRow(Icons.Filled.Favorite, "My List", "${favorites.size} saved titles") { onNavigateToWatchlist() }
-            HorizontalDivider(color = Color(0xFF282828))
-            CineflixProfileRow(Icons.Filled.Download, "Downloads", "Watch offline") { onNavigateToDownloads() }
         }
         Spacer(Modifier.height(12.dp))
         CineflixProfileGroup("Community") {

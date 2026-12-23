@@ -75,7 +75,9 @@ internal fun posterAudioLanguages(movie: MovieSubject): List<String> {
         titleAudio.findAll(movie.name).map { it.value }.toList()
     val known = audio.flatMap { languages(it, true) }.toSet() + titleLabels.flatMap { languages(it) }
     val original = movie.originalLanguage?.let { languages(it, true).singleOrNull() }
-    if ("Hindi" in known || original == "Hindi") return listOf("Hindi")
+    listOf("Hindi", "Bengali", "English").firstOrNull { it in known || original == it }?.let {
+        return listOf(if (it == "Bengali") "Bangla" else it)
+    }
     if (original != null) return listOf(original)
     val explicitlyOriginal = (audio + titleLabels).filter { originalMarker.containsMatchIn(it) }
         .flatMap { languages(it, true) }.toSet().singleOrNull()

@@ -15,6 +15,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.tween
@@ -108,8 +114,10 @@ fun HomeScreen(
     var chromeHidden by remember { mutableStateOf(false) }
     var heroHeaderVisible by remember { mutableStateOf(false) }
     var heroHeaderColor by remember { mutableStateOf(Color.Black) }
+    var heroArtwork by remember { mutableStateOf<String?>(null) }
+    val ambientAlpha by androidx.compose.animation.core.animateFloatAsState(if (heroHeaderVisible) 1f else 0f, tween(220), label = "hero-ambient")
     val headerColor by androidx.compose.animation.animateColorAsState(
-        targetValue = if (heroHeaderVisible) androidx.compose.ui.graphics.lerp(heroHeaderColor, Color.Black, 0.45f) else Color.Black,
+        targetValue = if (heroHeaderVisible) Color.Transparent else Color.Black,
         animationSpec = tween(160), label = "hero-header"
     )
     val latestChromeCallback by rememberUpdatedState(onChromeHidden)
@@ -209,7 +217,7 @@ fun HomeScreen(
 
     val validSections = remember(categorySections, strictLanguageTab, isHomeTab, selectedTab) {
         if (strictLanguageTab) emptyList() else categorySections.filter { sec ->
-            sec.items.isNotEmpty() &&
+            sec.items.isNotEmpty() && !sec.cardShape.equals("CHIP", true) && !sec.items.all { it.itemType.equals("FILTER", true) } &&
             !sec.type.contains("BANNER", ignoreCase = true) &&
             !sec.title.contains("Banner", ignoreCase = true) &&
             (selectedTab == 8 || !sec.type.contains("SPOTLIGHT", ignoreCase = true)) &&
@@ -264,7 +272,7 @@ fun HomeScreen(
         CineflixNotificationDialog(onDismiss = { showNotifications = false })
     }
 
-    val categoryPadding = if (displayCategories.size > 1) 48.dp else 0.dp
+    val categoryPadding = if (displayCategories.size > 1) 40.dp else 0.dp
     if (selectedCatalogSection != null) {
         Box(Modifier.fillMaxSize().padding(bottom = bottomChromePadding)) {
         AllCatalogScreen(
@@ -282,7 +290,21 @@ fun HomeScreen(
         )
         }
     } else {
-        Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            if (heroArtwork != null && ambientAlpha > 0.01f) {
+                val ambientContext = LocalContext.current
+                val ambientRequest = remember(heroArtwork, ambientContext) {
+                    coil.request.ImageRequest.Builder(ambientContext).data(heroArtwork).size(128, 128).crossfade(false).build()
+                }
+                Box(Modifier.fillMaxWidth().height(350.dp).clipToBounds().alpha(ambientAlpha)) {
+                    AsyncImage(model = ambientRequest, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().blur(24.dp))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                        0f to Color(0x80000000), .45f to Color(0x45000000), .72f to Color(0x99000000), 1f to Color.Black
+                    )))
+                }
+            }
+        Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().background(headerColor).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -351,12 +373,12 @@ fun HomeScreen(
                             viewModel.loadNextFeedPage()
                         }
                     }
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black),
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)) {
             // Every category begins with the same compact hero carousel.
             if (bannerMovies.isNotEmpty()) {
                 item(key = "category_hero") {
-                    CategoryHeroCarousel(bannerMovies, viewModel, listState) { color -> heroHeaderColor = color }
+                    CategoryHeroCarousel(bannerMovies, viewModel, listState, onHeroColor = { heroHeaderColor = it }, onHeroArtwork = { heroArtwork = it })
                 }
             } else if (viewModel.isDashboardLoading || viewModel.isCategoryLoading) {
                 item(key = "category_hero") { CategoryHeroPlaceholder() }
@@ -400,9 +422,7 @@ fun HomeScreen(
                             section = section,
                             index = index + 1,
                             onSeeAll = {
-                                if (viewModel.isMovieBox && selectedTab != 9 && (section.cardShape.equals("CHIP", true) || section.title.equals("Categories", true))) {
-                                    openCategoryFilters(selectedTab)
-                                } else selectedCatalogSection = section
+                                selectedCatalogSection = section
                             },
                             onItemClick = { clicked ->
                                 val secShape = section.cardShape.uppercase()
@@ -584,7 +604,7 @@ fun HomeScreen(
                 enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { -it }) + fadeIn(tween(160)),
                 exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { -it }) + fadeOut(tween(140))
             ) {
-                Row(Modifier.fillMaxWidth().background(headerColor), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(40.dp).background(headerColor), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     state = categoryBarState,
                     modifier = Modifier.weight(1f),
@@ -593,7 +613,7 @@ fun HomeScreen(
                 ) {
                     items(displayCategories, key = { it.first }) { cat ->
                         val selected = selectedTab == cat.first
-                        CineflixCompactTab(label = englishUiText(cat.second, "Category"), selected = selected) {
+                        CineflixHomeCategoryTab(englishUiText(cat.second, "Category"), selected) {
                             if (!selected) {
                                 when (cat.first) {
                                     9 -> confirmAdult = true
@@ -611,24 +631,7 @@ fun HomeScreen(
             }
             }
         }
-    }
-
-    filterSheetConfig?.let { (chId, genre, country) ->
-        MovieBoxFilterSheet(
-            initialChannelId = chId,
-            sourceTab = filterSourceTab,
-            initialGenre = genre,
-            initialCountry = country,
-            initialYear = filterInitialYear,
-            initialAudio = filterInitialAudio,
-            initialSort = filterInitialSort,
-            viewModel = viewModel,
-            onSelectSubject = {
-                filterSheetConfig = null
-                viewModel.selectSubject(it)
-            },
-            onDismiss = { filterSheetConfig = null }
-        )
+        }
     }
 
     selectedCollectionItem?.let { (sec, item) ->
@@ -786,9 +789,20 @@ private fun selectCategoryHeroMovies(vararg sources: List<MovieSubject>): List<M
     }.distinctBy { it.id }.take(10).toList()
 
 @Composable
+private fun CineflixHomeCategoryTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(Modifier.height(40.dp).clickable(onClick = onClick).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        Text(label, fontSize = 12.sp, color = if (selected) Color.White else Color(0xFFBDBDBD),
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+        Spacer(Modifier.height(5.dp))
+        Box(Modifier.width(20.dp).height(2.dp).background(if (selected) Color.White else Color.Transparent, RoundedCornerShape(2.dp)))
+    }
+}
+
+@Composable
 private fun CategoryHeroPlaceholder() {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Box(Modifier.fillMaxWidth().height((maxWidth * 0.66f).coerceIn(220.dp, 350.dp))
+        Box(Modifier.fillMaxWidth().height((maxWidth * 0.56f).coerceIn(190.dp, 330.dp))
             .clip(RoundedCornerShape(18.dp)).background(ObsidianCard))
     }
 }
@@ -798,14 +812,18 @@ private fun CategoryHeroCarousel(
     bannerMovies: List<MovieSubject>,
     viewModel: MovieViewModel,
     listState: LazyListState,
-    onHeroColor: (Color) -> Unit = {}
+    onHeroColor: (Color) -> Unit = {},
+    onHeroArtwork: (String?) -> Unit = {}
 ) {
     if (bannerMovies.isEmpty()) return
     val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { bannerMovies.size })
     val heroContext = LocalContext.current
     val currentHeroColor = rememberUpdatedState(onHeroColor)
+    val currentHeroArtwork = rememberUpdatedState(onHeroArtwork)
     LaunchedEffect(pagerState.currentPage, bannerMovies) {
-        currentHeroColor.value(com.example.util.ImageOptimizer.parseAverageHue(bannerMovies.getOrNull(pagerState.currentPage)?.averageHue))
+        val hero = bannerMovies.getOrNull(pagerState.currentPage)
+        currentHeroColor.value(com.example.util.ImageOptimizer.parseAverageHue(hero?.averageHue))
+        currentHeroArtwork.value(hero?.backdrop?.takeIf { it.isNotBlank() } ?: hero?.poster)
     }
     val favorites by viewModel.favoritesList.collectAsState()
     LaunchedEffect(pagerState, bannerMovies.map { it.id }) {
@@ -821,7 +839,7 @@ private fun CategoryHeroCarousel(
     }
     Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val artHeight = (maxWidth * 1.02f).coerceIn(280.dp, 440.dp)
+            val artHeight = (maxWidth * 0.56f).coerceIn(190.dp, 330.dp)
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxWidth().height(artHeight)
@@ -842,28 +860,33 @@ private fun CategoryHeroCarousel(
                     coil.request.ImageRequest.Builder(heroContext).data(art).crossfade(true).build()
                 }
                 val isFav = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") }
-                Box(Modifier.fillMaxSize().background(ambient).clickable { viewModel.selectSubject(movie) }) {
+                Box(Modifier.fillMaxSize().clickable { viewModel.selectSubject(movie) }) {
                     AsyncImage(model = request, contentDescription = movie.name,
                         placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize())
+                        modifier = Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(Brush.verticalGradient(0f to Color.Transparent, .12f to Color.Black, .83f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                                drawRect(Brush.horizontalGradient(0f to Color.Transparent, .035f to Color.Black, .965f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                            })
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                        0f to ambient.copy(alpha = .75f), .22f to Color.Transparent, .48f to Color.Transparent, .78f to Color(0xB8000000), 1f to Color.Black
+                        0f to Color.Transparent, .30f to Color.Transparent, .66f to Color(0x66000000), 1f to Color.Black
                     )))
-                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(movie.englishUiTitle(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                        horizontalAlignment = Alignment.Start) {
+                        Text(movie.englishUiTitle(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(.85f))
                         val meta = listOfNotNull(movie.year?.takeIf { it.isNotBlank() }, movie.genres.firstOrNull(), movie.rating?.takeIf { it.isNotBlank() && it != "Not available" }).joinToString(" · ")
                         if (meta.isNotBlank()) Text(meta, color = TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(.80f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { viewModel.selectSubject(movie) }, modifier = Modifier.weight(1f).height(40.dp),
+                        Row(Modifier.fillMaxWidth(.65f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { viewModel.selectSubject(movie) }, modifier = Modifier.weight(1f).height(34.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black), shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 8.dp)) {
                                 Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                                 Text("Play", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
-                            Button(onClick = { viewModel.toggleFavorite(movie) }, modifier = Modifier.weight(1f).height(40.dp),
+                            Button(onClick = { viewModel.toggleFavorite(movie) }, modifier = Modifier.weight(1f).height(34.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF242424), contentColor = Color.White), shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 8.dp)) {
                                 Icon(if (isFav) Icons.Filled.Check else Icons.Filled.Add, null, modifier = Modifier.size(17.dp))
@@ -957,10 +980,10 @@ private fun CineflixFilteredCategory(
                 Text("Categories", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "all_genres") {
-                        CineflixCompactTab("All", selectedGenre == null) { onOpenFilter("All") }
+                        CineflixCompactTab("All", selectedGenre == null) { selectedGenre = null }
                     }
                     items(availableGenres, key = { it.lowercase(java.util.Locale.ROOT) }) { genre ->
-                        CineflixCompactTab(genre, selectedGenre == genre) { onOpenFilter(genre) }
+                        CineflixCompactTab(genre, selectedGenre == genre) { selectedGenre = genre }
                     }
                 }
             }

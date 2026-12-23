@@ -843,7 +843,8 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 ) {
                     listOf("Active", "Completed").forEach { filter ->
                         val selected = downloadFilter == filter
-                        CineflixCompactTab(filter, selected) { downloadFilter = filter }
+                        val count = if (filter == "Active") activeDownloads.size else downloadedFiles.size
+                        CineflixCompactTab("$filter $count", selected) { downloadFilter = filter }
                     }
                 }
                 androidx.compose.foundation.lazy.LazyColumn(
@@ -899,7 +900,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color(0xFF171717), RoundedCornerShape(14.dp))
+                                    .background(Color(0xFF0D0D0D), RoundedCornerShape(8.dp))
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
