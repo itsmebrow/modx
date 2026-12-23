@@ -836,11 +836,36 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(16.dp)
                 )
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf("All", "Active", "Completed").forEach { filter ->
                         val selected = downloadFilter == filter
-                        Box(Modifier.clip(RoundedCornerShape(24.dp)).background(if (selected) Color.White else Color(0xFF202020)).clickable { downloadFilter = filter }.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                            Text(filter, color = if (selected) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Box(
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clickable { downloadFilter = filter }
+                                .padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                modifier = Modifier.width(IntrinsicSize.Max),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = filter,
+                                    color = if (selected) Color.White else TextSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Box(
+                                    Modifier.fillMaxWidth().height(2.dp)
+                                        .background(if (selected) Color.White else Color.Transparent)
+                                )
+                            }
                         }
                     }
                 }
