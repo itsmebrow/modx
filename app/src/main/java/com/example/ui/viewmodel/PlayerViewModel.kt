@@ -66,13 +66,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val candidates = usableStreams(streamList)
         if (candidates.isEmpty()) return null
         if (preference.equals("Auto", ignoreCase = true)) {
-            val autoStream = candidates.find { it.quality.equals("Auto", ignoreCase = true) }
-            if (autoStream != null) return autoStream
-            val activity = getApplication<Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-            val connectivity = getApplication<Application>().getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-            val constrained = activity.isLowRamDevice || activity.memoryClass <= 128 ||
-                runCatching { connectivity?.isActiveNetworkMetered == true }.getOrDefault(false)
-            return com.example.data.model.selectBalancedPlaybackStream(candidates, if (constrained) 480 else 720)
+            val app = getApplication<Application>()
+            val activity = app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            val cap = if (activity == null || activity.isLowRamDevice || activity.memoryClass <= 128) 720 else 1080
+            return com.example.data.model.selectInitialAutoPlaybackStream(
+                candidates, com.example.ui.player.CineflixNetworkSpeed.estimate(app), cap
+            )
         }
         if (preference.equals("Highest", ignoreCase = true)) {
             return selectHighestQualityStream(candidates)

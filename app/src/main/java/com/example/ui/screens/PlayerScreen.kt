@@ -483,7 +483,21 @@ fun PlayerScreen(
     }
 
     // Meter observes the main player's actual media transfers.
-    val playbackBandwidth = remember(context) { androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context).build() }
+    val playbackBandwidth = remember(context) {
+        val builder = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
+        val estimate = CineflixNetworkSpeed.estimate(context)
+        if (estimate > 0L) builder.setInitialBitrateEstimate(estimate)
+        builder.build()
+    }
+    DisposableEffect(playbackBandwidth, context) {
+        val listener = androidx.media3.exoplayer.upstream.BandwidthMeter.EventListener { elapsedMs, bytes, estimate ->
+            if (elapsedMs > 0 && bytes >= 32_768L && estimate > 0L) {
+                CineflixNetworkSpeed.record(context, estimate)
+            }
+        }
+        playbackBandwidth.addEventListener(android.os.Handler(android.os.Looper.getMainLooper()), listener)
+        onDispose { playbackBandwidth.removeEventListener(listener) }
+    }
     val autoQuality = viewModel.defaultStreamQuality.equals("Auto", true)
     val deviceQualityCap = remember(context) { cineflixAutoDeviceQualityCap(context) }
 
@@ -950,11 +964,9 @@ fun PlayerScreen(
             if (viewModel.defaultStreamQuality.equals("Auto", true) || qualityLabel.equals("Auto", ignoreCase = true)) {
                 // Let native ABR select supported tracks. Device cap avoids heavy 4K decode in Auto.
                 if (onlyIfTrackUnselected) return
-                if (legacyEngine) {
-                    builder.clearViewportSizeConstraints()
-                    builder.clearVideoSizeConstraints()
-                    builder.setMaxVideoBitrate(Int.MAX_VALUE)
-                } else builder.setMaxVideoSize(if (deviceQualityCap == 720) 1280 else 1920, deviceQualityCap)
+                builder.clearViewportSizeConstraints()
+                builder.setMaxVideoSize(if (deviceQualityCap == 720) 1280 else 1920, deviceQualityCap)
+                builder.setMaxVideoBitrate(Int.MAX_VALUE)
                 builder.setForceHighestSupportedBitrate(false)
                 builder.setForceLowestBitrate(false)
             } else if (targetHeight == Int.MAX_VALUE) {
@@ -1052,10 +1064,14 @@ fun PlayerScreen(
         val original = viewModel.selectedStream
         val probes = cineflixProbeSources(smartSources, viewModel.isCastle, viewModel.isAniFam)
         smartProbes = probes
-        val fastest = smartSources.filter { (probes[it.url] ?: -1L) >= 0L }.minByOrNull { probes[it.url] ?: Long.MAX_VALUE }
-        // Keep a source already rendering; never interrupt healthy playback to
-        // chase a faster probe. Ignore stale results after a source selection.
-        if (fastest != null && viewModel.selectedStream == original &&
+        // Probe latency is not bandwidth. Replace an initial source only when
+        // its probe failed, preferring the same resolution before falling back.
+        val available = smartSources.filter { (probes[it.url] ?: -1L) >= 0L }
+        val sameQuality = available.filter { com.example.data.model.playbackHeight(it.quality) ==
+            original?.let { stream -> com.example.data.model.playbackHeight(stream.quality) } }
+        val fastest = sameQuality.minByOrNull { probes[it.url] ?: Long.MAX_VALUE }
+            ?: com.example.data.model.selectInitialAutoPlaybackStream(available, CineflixNetworkSpeed.estimate(context), deviceQualityCap)
+        if (original != null && probes[original.url] == -1L && fastest != null && viewModel.selectedStream == original &&
             viewModel.defaultStreamQuality.equals("Auto", true) && pinnedTestSource == null &&
             !isCastConnected && !firstFrameRendered && exoPlayer.playWhenReady &&
             !exoPlayer.isPlaying && fastest.url != original?.url) {

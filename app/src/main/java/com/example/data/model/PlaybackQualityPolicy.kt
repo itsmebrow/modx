@@ -19,6 +19,24 @@ internal fun selectBalancedPlaybackStream(candidates: List<StreamItem>, preferre
 }
 
 
+// Choose the highest available real resolution that fits the initial network
+// estimate, reserving 25% for bitrate bursts. Unknown speed uses a modest start.
+internal fun selectInitialAutoPlaybackStream(
+    candidates: List<StreamItem>, estimatedBps: Long, deviceCap: Int
+): StreamItem? {
+    val usable = candidates.filter(::validPlaybackStream)
+    if (usable.isEmpty()) return null
+    usable.firstOrNull { it.quality.equals("Auto", true) }?.let { return it }
+    val known = usable.mapNotNull { item -> playbackHeight(item.quality)?.let { it to item } }
+    val budget = if (estimatedBps > 0L) (estimatedBps * 0.75).toLong() else 0L
+    val withinCap = known.filter { it.first <= deviceCap }
+    if (estimatedBps <= 0L) return selectBalancedPlaybackStream(usable, minOf(480, deviceCap))
+    return withinCap.filter { autoQualityRequiredBps(it.first) <= budget }.maxByOrNull { it.first }?.second
+        ?: withinCap.minByOrNull { it.first }?.second
+        ?: known.minByOrNull { it.first }?.second
+        ?: usable.firstOrNull()
+}
+
 // Conservative estimates include headroom for audio and variable bitrate.
 // The provider may encode at a different bitrate; these are not guaranteed speeds.
 internal fun autoQualityRequiredBps(height: Int): Long = when {
