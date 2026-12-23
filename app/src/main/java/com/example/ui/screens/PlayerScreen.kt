@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -293,6 +294,31 @@ private fun PlayerLayoutColumn(
 }
 
 
+@Composable
+private fun CineflixLandscapeAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(5.dp)).clickable(onClick = onClick)
+        .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (value != null) Text(value, color = Color.White.copy(alpha = .80f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun CineflixLandscapeActionDivider() {
+    Box(Modifier.height(25.dp).width(1.dp).background(Color.White.copy(alpha = .25f)))
+}
+
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
@@ -349,7 +375,7 @@ fun PlayerScreen(
     var isScreenLocked by remember { mutableStateOf(false) }
     var isNightMode by remember { mutableStateOf(false) }
     var isHardwareDecoder by remember { mutableStateOf(true) }
-    var currentResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM) }
+    var currentResizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var mainPlayerViewRef by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
 
     var pinchZoom by remember { mutableStateOf(1f) }
@@ -543,6 +569,7 @@ fun PlayerScreen(
             viewModel.updatePlaybackProgress(exoPlayer.currentPosition.coerceAtLeast(0L), exoPlayer.duration)
         }
         isScreenLocked = false
+        pinchZoom = 1f
         isControllerVisible = true
         activeSheet = null
         activity.requestedOrientation = if (fullscreen)
@@ -1011,9 +1038,16 @@ fun PlayerScreen(
     // Buffering listener + adaptive track lock when tracks load
     var isBuffering by remember { mutableStateOf(false) }
     var firstFrameRendered by remember(streamUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) { mutableStateOf(false) }
+    var renderedVideoHeight by remember(streamUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) { mutableIntStateOf(0) }
     DisposableEffect(exoPlayer, streamUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
         val listener = object : androidx.media3.common.Player.Listener {
-            override fun onRenderedFirstFrame() { firstFrameRendered = true }
+            override fun onRenderedFirstFrame() {
+                firstFrameRendered = true
+                renderedVideoHeight = exoPlayer.videoSize.height
+            }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                renderedVideoHeight = videoSize.height
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 isBuffering = (state == androidx.media3.common.Player.STATE_BUFFERING)
                 if (state == androidx.media3.common.Player.STATE_READY) {
@@ -1332,14 +1366,29 @@ fun PlayerScreen(
 
             // Player Container (Always present in tree at index 0)
         PlayerLayoutBox(
-            modifier = if (isFullscreen || isInPip) {
+            modifier = (if (isFullscreen || isInPip) {
                 Modifier.fillMaxSize()
             } else {
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(Color.Black)
-            }
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+            }).background(Color.Black).clipToBounds()
+                .pointerInput(isScreenLocked, isFullscreen) {
+                    if (isScreenLocked || !isFullscreen) return@pointerInput
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        var pinching = false
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.changes.count { it.pressed } >= 2) {
+                                pinching = true
+                                val factor = event.calculateZoom()
+                                if (factor.isFinite() && factor > 0f) {
+                                    pinchZoom = (pinchZoom * factor).coerceIn(1f, 3f)
+                                }
+                            }
+                            if (pinching) event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
         ) {
             AndroidView(
                     factory = { ctx ->
@@ -1367,7 +1416,10 @@ fun PlayerScreen(
                     update = { view ->
                         mainPlayerViewRef = view
                         view.resizeMode = if (isFullscreen && !isInPip) currentResizeMode else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        view.videoSurfaceView?.apply { scaleX = pinchZoom; scaleY = pinchZoom }
+                        view.videoSurfaceView?.apply {
+                            val zoom = if (isFullscreen) pinchZoom else 1f
+                            scaleX = zoom; scaleY = zoom
+                        }
                         val bottomSubPadDp = when {
                             isControllerVisible && isFullscreen -> 88
                             isControllerVisible -> 52
@@ -1418,25 +1470,6 @@ fun PlayerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(isScreenLocked) {
-                            if (isScreenLocked) return@pointerInput
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                var wasPinching = false
-                                do {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val pressed = event.changes.count { it.pressed }
-                                    if (pressed >= 2) {
-                                        wasPinching = true
-                                        val factor = event.calculateZoom()
-                                        if (factor.isFinite() && factor > 0f) {
-                                            pinchZoom = (pinchZoom * factor).coerceIn(1f, 3f)
-                                        }
-                                    }
-                                    if (wasPinching) event.changes.forEach { it.consume() }
-                                } while (event.changes.any { it.pressed })
-                            }
-                        }
                         .pointerInput(isScreenLocked) {
                             if (isScreenLocked) return@pointerInput
                             awaitEachGesture {
@@ -1772,6 +1805,10 @@ fun PlayerScreen(
                     } else if (isFullscreen) {
                         // CineFlix fullscreen controls: title, fit, cast, lock, transport and bottom actions
                         Box(modifier = Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .30f)))
+                            val qualityText = if (renderedVideoHeight > 0) "${renderedVideoHeight}p" else cineflixQualityLabel(viewModel)
+                            val audioText = viewModel.selectedResource?.name?.takeIf { it.isNotBlank() }
+                                ?: subject.originalLanguage?.takeIf { it.isNotBlank() } ?: "Original"
                             // Top Bar: Back, Title + Episode Subtitle, and player actions
                             Row(
                                 modifier = Modifier
@@ -1784,13 +1821,13 @@ fun PlayerScreen(
                                     )
                                     .statusBarsPadding()
                                     .clickable(enabled = false) {}
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    .padding(horizontal = 18.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f, fill = false)
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     IconButton(onClick = {
                                         changePlayerFullscreen(false)
@@ -1802,33 +1839,36 @@ fun PlayerScreen(
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Column {
+                                    Column(Modifier.weight(1f)) {
                                         Text(
                                             text = subject.englishUiTitle(),
                                             color = Color.White,
                                             fontSize = 18.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        val epSub = if (subject.isTvShow) {
-                                            viewModel.currentEpisode?.let { ep ->
-                                                "${ep.episodeNumber}. ${ep.title.ifEmpty { "E${ep.episodeNumber}" }}"
-                                            } ?: "Season ${viewModel.selectedSeason}"
-                                        } else null
-                                        if (epSub != null) {
-                                            Text(
-                                                text = epSub,
-                                                color = Color.White.copy(alpha = 0.7f),
-                                                fontSize = 11.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
+                                        val epSub = if (subject.isTvShow) viewModel.currentEpisode?.let { "S${viewModel.selectedSeason} E${it.episodeNumber}" } else null
+                                        Text(listOfNotNull(epSub, qualityText, audioText).joinToString(" · "),
+                                            color = Color.White.copy(alpha = .80f), fontSize = 12.sp,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+
                                     }
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = {
+                                        pinchZoom = 1f
+                                        currentResizeMode = when (currentResizeMode) {
+                                            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                            else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                        }
+                                        mainPlayerViewRef?.resizeMode = currentResizeMode
+                                    }) {
+                                        Icon(Icons.Filled.Fullscreen, contentDescription = "Screen size", tint = Color.White, modifier = Modifier.size(24.dp))
+                                    }
+
                                     // Cast to TV button
                                     IconButton(onClick = {
                                         if (castButtonRef != null) {
@@ -1843,18 +1883,6 @@ fun PlayerScreen(
                                             tint = if (isCastConnected) Color(0xFF10B981) else Color.White,
                                             modifier = Modifier.size(22.dp)
                                         )
-                                    }
-
-                                    IconButton(onClick = {
-                                        pinchZoom = 1f
-                                        currentResizeMode = when (currentResizeMode) {
-                                            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                            else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                        }
-                                        mainPlayerViewRef?.resizeMode = currentResizeMode
-                                    }) {
-                                        Icon(Icons.Filled.AspectRatio, contentDescription = "Screen size", tint = Color.White, modifier = Modifier.size(24.dp))
                                     }
 
                                     // Lock Screen Controls
@@ -1877,11 +1905,11 @@ fun PlayerScreen(
                                     .align(Alignment.Center)
                                     .clickable(enabled = false) {},
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(34.dp)
+                                horizontalArrangement = Arrangement.spacedBy(38.dp)
                             ) {
                                 IconButton(onClick = {
                                     if (exoPlayer.isCurrentMediaItemSeekable) exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
-                                }, modifier = Modifier.size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.30f))) {
+                                }, modifier = Modifier.size(60.dp)) {
                                     Icon(Icons.Filled.Replay10, contentDescription = "Rewind 10 seconds", tint = Color.White, modifier = Modifier.size(37.dp))
                                 }
                                 // Center Play / Pause (Large)
@@ -1889,8 +1917,6 @@ fun PlayerScreen(
                                     modifier = Modifier
                                         .size(72.dp)
                                         .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.65f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
                                         .clickable {
                                             if (exoPlayer.isPlaying) {
                                                 exoPlayer.pause()
@@ -1906,14 +1932,14 @@ fun PlayerScreen(
                                         imageVector = if (viewModel.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                         contentDescription = "Play/Pause",
                                         tint = Color.White,
-                                        modifier = Modifier.size(40.dp)
+                                        modifier = Modifier.size(46.dp)
                                     )
                                 }
                                 IconButton(onClick = {
                                     if (exoPlayer.isCurrentMediaItemSeekable && exoPlayer.duration > 0) {
                                         exoPlayer.seekTo((exoPlayer.currentPosition + 10_000L).coerceAtMost(exoPlayer.duration))
                                     }
-                                }, modifier = Modifier.size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.30f))) {
+                                }, modifier = Modifier.size(60.dp)) {
                                     Icon(Icons.Filled.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(37.dp))
                                 }
 
@@ -1990,7 +2016,7 @@ fun PlayerScreen(
                                     )
                                     .navigationBarsPadding()
                                     .clickable(enabled = false) {}
-                                    .padding(bottom = 6.dp)
+                                    .padding(bottom = 14.dp)
                             ) {
                                 // Floating Seek Preview Popup
                                 androidx.compose.animation.AnimatedVisibility(
@@ -2022,7 +2048,7 @@ fun PlayerScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 20.dp, vertical = 2.dp),
+                                        .padding(horizontal = 16.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -2048,7 +2074,8 @@ fun PlayerScreen(
                                             seekFraction = frac
                                         },
                                         enabled = durationMs > 0L && exoPlayer.isCurrentMediaItemSeekable,
-                                        thumbColor = Color.White,
+                                        thumbColor = Color(0xFFE50914),
+                                        activeColor = Color(0xFFE50914),
                                         modifier = Modifier
                                             .weight(1f)
                                             .padding(horizontal = 12.dp)
@@ -2063,44 +2090,21 @@ fun PlayerScreen(
                                 }
 
                                 Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState())
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.Settings,
-                                        label = "Tools",
-                                        onClick = { activeSheet = "player_settings" }
-                                    )
-                                    val quality = cineflixQualityLabel(viewModel)
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.HighQuality,
-                                        label = "Quality: $quality",
-                                        onClick = { activeSheet = "quality" }
-                                    )
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.GraphicEq,
-                                        label = viewModel.selectedResource?.name?.takeIf { it.isNotBlank() } ?: "Original",
-                                        onClick = { activeSheet = "language" }
-                                    )
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.Subtitles,
-                                        label = viewModel.selectedSubtitle?.language?.take(10) ?: "Off",
-                                        onClick = { activeSheet = "subtitle" }
-                                    )
-                                    FullscreenQuickActionButton(
-                                        icon = Icons.Filled.Speed,
-                                        label = "${selectedSpeed}x",
-                                        onClick = { activeSheet = "speed" }
-                                    )
+                                    CineflixLandscapeAction(Icons.Filled.Tune, "Tools", null, Modifier.weight(1f)) { activeSheet = "player_settings" }
+                                    CineflixLandscapeActionDivider()
+                                    CineflixLandscapeAction(Icons.Filled.HighQuality, "Quality", qualityText, Modifier.weight(1f)) { activeSheet = "quality" }
+                                    CineflixLandscapeActionDivider()
+                                    CineflixLandscapeAction(Icons.AutoMirrored.Filled.VolumeUp, "Audio", audioText, Modifier.weight(1f)) { activeSheet = "language" }
+                                    CineflixLandscapeActionDivider()
+                                    CineflixLandscapeAction(Icons.Filled.Subtitles, "Subtitles", viewModel.selectedSubtitle?.language?.takeIf { it.isNotBlank() } ?: "Off", Modifier.weight(1f)) { activeSheet = "subtitle" }
+                                    CineflixLandscapeActionDivider()
+                                    CineflixLandscapeAction(Icons.Filled.Speed, "Speed", if (selectedSpeed == 1f) "1x" else "${selectedSpeed}x", Modifier.weight(1f)) { activeSheet = "speed" }
                                     if (subject.isTvShow || viewModel.episodesList.isNotEmpty()) {
-                                        FullscreenQuickActionButton(
-                                            icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-                                            label = "Episodes",
-                                            onClick = { activeSheet = "episodes" }
-                                        )
+                                        CineflixLandscapeActionDivider()
+                                        CineflixLandscapeAction(Icons.AutoMirrored.Filled.PlaylistPlay, "Episodes", null, Modifier.weight(1f)) { activeSheet = "episodes" }
                                     }
                                 }
                             }
