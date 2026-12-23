@@ -1,8 +1,8 @@
 package com.example.worker
 
 import android.content.Context
-import android.os.Build
-import android.util.Base64
+import com.example.BuildConfig
+import com.example.update.GitHubUpdates
 import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -26,9 +26,6 @@ import com.example.data.preferences.PreferencesManager
 import com.example.util.AppNotificationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
@@ -126,59 +123,14 @@ class RecommendationAndUpdateWorker(
 
     private fun checkAndNotifyAppUpdate(prefs: PreferencesManager) {
         try {
-            val endpoints = listOf(
-                String(Base64.decode("aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L2doL3NvbG8xMjM0NTY4OS9BbnlGaWxtQG1haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim(),
-                String(Base64.decode("aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL3NvbG8xMjM0NTY4OS9BbnlGaWxtL21haW4vdmVyc2lvbi5qc29u", Base64.DEFAULT), Charsets.UTF_8).trim()
+            val release = GitHubUpdates.latest(BuildConfig.VERSION_CODE) ?: return
+            if (release.code <= prefs.lastNotifiedUpdateVersionCode) return
+            AppNotificationHelper.showAppUpdateNotification(
+                context = applicationContext,
+                versionName = release.version,
+                changelog = release.notes
             )
-            val client = OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
-                .build()
-
-            var bodyString: String? = null
-            for (url in endpoints) {
-                try {
-                    val finalUrl = if (url.contains("jsdelivr")) "$url?t=${System.currentTimeMillis()}" else url
-                    val req = Request.Builder()
-                        .url(finalUrl)
-                        .header("User-Agent", "AnyFilmApp")
-                        .header("Cache-Control", "no-cache")
-                        .build()
-                    client.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful) {
-                            bodyString = resp.body?.string()
-                        }
-                    }
-                    if (!bodyString.isNullOrBlank()) break
-                } catch (_: Exception) {}
-            }
-
-            if (bodyString.isNullOrBlank()) return
-            val json = JSONObject(bodyString!!)
-            val remoteVersionName = json.optString("versionName", "").trim()
-            val remoteVersionCode = json.optInt("versionCode", 0)
-            val changelog = json.optString("changelog", "").trim()
-            val downloadUrl = json.optString("downloadUrl", "").trim()
-
-            val pInfo = applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0)
-            val currentVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pInfo.longVersionCode.toInt()
-            } else {
-                @Suppress("DEPRECATION")
-                pInfo.versionCode
-            }
-
-            if (remoteVersionCode > currentVersionCode &&
-                downloadUrl.isNotEmpty() &&
-                remoteVersionCode > prefs.lastNotifiedUpdateVersionCode
-            ) {
-                AppNotificationHelper.showAppUpdateNotification(
-                    context = applicationContext,
-                    versionName = remoteVersionName.ifBlank { remoteVersionCode.toString() },
-                    changelog = changelog
-                )
-                prefs.lastNotifiedUpdateVersionCode = remoteVersionCode
-            }
+            prefs.lastNotifiedUpdateVersionCode = release.code
         } catch (e: Exception) {
             Log.w(TAG, "Background update check failed: ${e.message}")
         }
