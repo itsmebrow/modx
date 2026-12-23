@@ -345,6 +345,50 @@ fun MovieBoxSectionRow(
                     }
                 }
             }
+            // Open the same full-section destination as the header's All action.
+            if (uniqueItems.isNotEmpty() && section.title.isNotBlank() &&
+                shape in setOf("PORTRAIT", "RANKED", "WIDE", "SQUARE", "TALL_CARD")) {
+                item(key = "cineflix:more:${section.title}:${section.deepLink}") {
+                    val cardWidth = when (shape) {
+                        "WIDE" -> 220.dp
+                        "SQUARE" -> 132.dp
+                        "TALL_CARD" -> 106.dp
+                        else -> 110.dp
+                    }
+                    val cardHeight = when (shape) {
+                        "WIDE" -> 114.dp
+                        "SQUARE" -> 132.dp
+                        "TALL_CARD" -> 138.dp
+                        else -> 165.dp
+                    }
+                    Surface(
+                        onClick = onSeeAll,
+                        modifier = Modifier.width(cardWidth).height(cardHeight),
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF1A1A1A),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier.size(38.dp)
+                                    .clip(RoundedCornerShape(19.dp))
+                                    .background(Color.White.copy(alpha = 0.10f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.ChevronRight, contentDescription = null,
+                                    tint = Color.White, modifier = Modifier.size(24.dp))
+                            }
+                            Spacer(Modifier.height(9.dp))
+                            Text("More", color = Color.White, fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
         }
     }
 }
