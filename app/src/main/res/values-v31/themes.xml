@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ always owns the starting window. Keep it visually blank so
+         the existing CineflixIntroView is the only visible logo animation. -->
+    <style name="Theme.MyApplication" parent="Theme.MyApplication.Base">
+        <item name="android:windowSplashScreenBackground">@color/black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/cineflix_system_splash_blank</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/black</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+</resources>
