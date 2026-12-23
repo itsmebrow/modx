@@ -134,6 +134,108 @@ def dismiss_entry():
             break
         time.sleep(2)
 
+def visible_labels(root):
+    if root is None:
+        return []
+    return [v for n in root.iter("node") for v in
+            (n.get("text",""), n.get("content-desc","")) if v]
+
+def has_label(root, label):
+    return any(label.casefold() in x.casefold() for x in visible_labels(root))
+
+def open_search_result():
+    """Select the first visible, labelled result only after the results heading exists."""
+    root, _ = ui()
+    if not has_label(root, "Search results"):
+        return False
+    nodes = list(root.iter("node"))
+    heading = next((n for n in nodes if "search results" in n.get("text","").casefold()), None)
+    hp = center(heading) if heading is not None else None
+    if not hp:
+        return False
+    parents = {child: parent for parent in root.iter() for child in parent}
+    candidates = {}
+    for node in nodes:
+        label = (node.get("content-desc") or node.get("text") or "").strip()
+        if not label or node.get("package") != PACKAGE:
+            continue
+        if label.casefold() in {"search", "clear search", "search results", "home", "downloads", "my list", "profile"}:
+            continue
+        target = node
+        while target.get("clickable") != "true" and target in parents:
+            target = parents[target]
+        if target.get("clickable") != "true" or target.get("enabled") == "false":
+            continue
+        pt = center(target)
+        bounds = re.findall(r"\d+", target.get("bounds", ""))
+        if not pt or len(bounds) != 4:
+            continue
+        a,b,c,d = map(int,bounds)
+        # Poster grid tiles have a tall, narrow footprint below the heading.
+        if b <= hp[1] or c-a > width*.48 or d-b < height*.07 or d-b < (c-a)*.85:
+            continue
+        candidates[(a,b,c,d)] = pt
+    if not candidates:
+        return False
+    _,pt = min(candidates.items(),key=lambda pair:(pair[0][1],pair[0][0]))
+    adb("shell","input","tap",*pt)
+    time.sleep(6)
+    return True
+
+def popup_audit(name, trigger, heading):
+    if not tap_label(trigger,wait=5):
+        event(name,"NOT_REACHED","control not visible or exposed")
+        return
+    root = capture(name)
+    if not has_label(root,heading):
+        event(name,"UNVERIFIED","expected popup heading not found")
+        return
+    labels = visible_labels(root)
+    empty = any("no playable quality" in t.casefold() or "no additional audio source" in t.casefold() or "no external subtitles" in t.casefold() for t in labels)
+    loading = any("loading available options" in t.casefold() for t in labels)
+    if loading:
+        time.sleep(8)
+        root = capture(name+"_after_wait")
+        labels = visible_labels(root)
+        empty = any("no playable quality" in t.casefold() or "no additional audio source" in t.casefold() or "no external subtitles" in t.casefold() for t in labels)
+        loading = any("loading available options" in t.casefold() for t in labels)
+    event(name,"EMPTY_OPTIONS" if empty else "LOADING" if loading else "POPUP_VISIBLE",
+          "no choices reported" if empty else "still loading" if loading else "heading verified; review screenshot for actual choices")
+    if not tap_label("Close",wait=3):
+        adb("shell","input","keyevent","4")
+        time.sleep(1)
+
+def audit_details():
+    if not open_search_result():
+        event("Details and player","NOT_REACHED","no labelled visible poster result")
+        return
+    root = capture("15_details")
+    if not (has_label(root,"Info") and (has_label(root,"Download") or has_label(root,"Wishlist") or has_label(root,"Saved"))):
+        event("Details","UNVERIFIED","details controls not confirmed")
+        return
+    event("Details","VISIBLE","info and action controls found")
+    if tap_label("Info",wait=4):
+        capture("16_details_info")
+        tap_label("Close",wait=4)
+    for name,trigger,heading in (
+        ("17_player_quality","Quality","Select quality"),
+        ("18_player_audio","Audio language","Select language"),
+        ("19_player_subtitle","Subtitles","Select subtitle"),
+    ):
+        popup_audit(name,trigger,heading)
+    if tap_label("Download","download_movie_button",wait=4):
+        time.sleep(4)
+        root=capture("20_download_popup")
+        if has_label(root,"Choose Quality") or has_label(root,"Quality"):
+            event("Download options","VISIBLE","quality control visible; no download submitted")
+        else:
+            event("Download options","UNVERIFIED","quality control not confirmed")
+        # Never confirm a download or select paid/protected options.
+        tap_label("Close",wait=4)
+    else:
+        event("Download options","NOT_REACHED","download control unavailable")
+    event("Playback","NOT_TESTED","no authorized deterministic media fixture; controls only")
+
 def run():
     global width,height,failed
     apk = next(INPUT.rglob("*.apk"))
@@ -189,7 +291,9 @@ def run():
             adb("shell","input","keyevent","66")
             time.sleep(8)
             capture("14_search_results")
-            event("Details and player","NOT_TESTED","no deterministic authorized catalog fixture; inspect screenshots for next selectors")
+            stop_record()
+            start_record("03-details-popups")
+            audit_details()
         else:
             event("Search typing","NOT_REACHED","editable field unavailable")
     stop_record()
