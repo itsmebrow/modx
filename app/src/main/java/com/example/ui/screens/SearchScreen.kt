@@ -182,7 +182,6 @@ fun SearchScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
     val suggestions = remember(rawSuggestions) { rawSuggestions.filterNot { isNigeriaCatalogLabel(it) }.distinctBy { it.lowercase() } }
     val rawTrending by viewModel.trendingMovies.collectAsState()
     val trending = remember(rawTrending) { rawTrending.filterNot { it.isNigeriaCatalogTitle() }.filter { it.id.isNotBlank() && it.id != "0" && it.itemType.uppercase() !in setOf("FILTER", "STAFF", "COLLECTION") }.distinctBy { it.id } }
-    val favorites by viewModel.favoritesList.collectAsState()
     var searchInput by rememberSaveable { mutableStateOf(viewModel.searchQuery) }
     var browseFilter by rememberSaveable { mutableStateOf("All") }
     val hasQuery = searchInput.isNotBlank()
@@ -364,8 +363,8 @@ fun SearchScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                 }
                 if (browsed.isEmpty()) item { Text("No matching titles", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp)) }
                 itemsIndexed(browsed, key = { _, movie -> "trend:" + movie.id }) { index, movie ->
-                    CineflixSearchResultCard(movie, rank = index + 1, saved = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") },
-                        onOpen = { focusManager.clearFocus(); viewModel.selectSubject(movie) }, onSave = { viewModel.toggleFavorite(movie) })
+                    CineflixSearchResultCard(movie, rank = index + 1,
+                        onOpen = { focusManager.clearFocus(); viewModel.selectSubject(movie) })
                 }
             } else {
                 if (suggestions.isNotEmpty()) {
@@ -395,12 +394,12 @@ fun SearchScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                     }
                 }
                 items(results, key = { "result:" + it.id }) { movie ->
-                    CineflixSearchResultCard(movie, saved = favorites.any { it.id.removePrefix("moviebox_") == movie.id.removePrefix("moviebox_") },
+                    CineflixSearchResultCard(movie,
                         onOpen = {
                             saveRecent(listOf(searchInput.trim()) + recentSearches.filterNot { it.equals(searchInput.trim(), true) })
                             focusManager.clearFocus()
                             viewModel.selectSubject(movie)
-                        }, onSave = { viewModel.toggleFavorite(movie) })
+                        })
                 }
                 if (viewModel.isSearchLoadingMore) item {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -413,7 +412,7 @@ fun SearchScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
 }
 
 @Composable
-private fun CineflixSearchResultCard(movie: MovieSubject, rank: Int? = null, saved: Boolean, onOpen: () -> Unit, onSave: () -> Unit) {
+private fun CineflixSearchResultCard(movie: MovieSubject, rank: Int? = null, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF141414))
         .border(1.dp, Color(0xFF252525), RoundedCornerShape(10.dp)).clickable(onClick = onOpen).padding(9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -436,14 +435,6 @@ private fun CineflixSearchResultCard(movie: MovieSubject, rank: Int? = null, sav
             if (genres.isNotBlank()) Text(genres, color = TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val description = englishUiText(movie.englishDescription?.takeIf { it.isNotBlank() } ?: movie.description, "")
             if (description.isNotBlank()) Text(description, color = TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            IconButton(onClick = onOpen, modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White)) {
-                Icon(Icons.Filled.PlayArrow, "Play", tint = Color.Black, modifier = Modifier.size(20.dp))
-            }
-            IconButton(onClick = onSave, modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF272727))) {
-                Icon(if (saved) Icons.Filled.Check else Icons.Filled.Add, if (saved) "Remove from My List" else "Add to My List", tint = Color.White, modifier = Modifier.size(19.dp))
-            }
         }
     }
 }
