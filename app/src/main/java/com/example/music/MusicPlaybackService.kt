@@ -6,9 +6,11 @@ import androidx.annotation.OptIn
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.example.MainActivity
+import com.example.R
 
 @OptIn(UnstableApi::class)
 class MusicPlaybackService : MediaSessionService() {
@@ -17,6 +19,9 @@ class MusicPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        val notifications = DefaultMediaNotificationProvider.Builder(this).build()
+        notifications.setSmallIcon(R.drawable.ic_stat_cineflix)
+        setMediaNotificationProvider(notifications)
         val exoPlayer = MusicPlayerController.getOrCreatePlayer(applicationContext)
 
         val forwardingPlayer = object : ForwardingPlayer(exoPlayer) {
