@@ -205,7 +205,6 @@ fun SearchScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
         searchInput = query
         saveRecent(listOf(query) + recentSearches.filterNot { it.equals(query, true) })
         viewModel.searchMovies(query, immediate = true)
-        viewModel.loadSearchSuggestions(query)
         focusManager.clearFocus()
     }
     fun clearSearch() {
@@ -228,7 +227,7 @@ fun SearchScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
         catch (_: Exception) { Toast.makeText(context, "Voice search is unavailable on this device", Toast.LENGTH_SHORT).show() }
     }
     LaunchedEffect(viewModel.customCountryIso) {
-        viewModel.loadSearchSuggestions(searchInput.ifBlank { null })
+        viewModel.loadSearchSuggestions()
     }
     LaunchedEffect(viewModel.searchQuery) { listState.scrollToItem(0) }
     val shouldLoadMore by remember {
@@ -267,31 +266,42 @@ fun SearchScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
             IconButton(onClick = { focusManager.clearFocus(); onBack() }, modifier = Modifier.size(38.dp)) {
                 Icon(Icons.Filled.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(21.dp))
             }
-            OutlinedTextField(
+            androidx.compose.foundation.text.BasicTextField(
                 value = searchInput,
                 onValueChange = { value ->
                     searchInput = value
                     viewModel.searchMovies(value)
-                    if (value.isNotBlank()) viewModel.loadSearchSuggestions(value)
                 },
-                placeholder = { Text("Search movies, series, anime...", color = TextSecondary, fontSize = 12.sp, maxLines = 1) },
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(19.dp)) },
-                trailingIcon = {
-                    IconButton(onClick = { if (hasQuery) clearSearch() else voiceSearch() }) {
-                        Icon(if (hasQuery) Icons.Filled.Close else Icons.Filled.Mic, contentDescription = if (hasQuery) "Clear search" else "Voice search", tint = TextSecondary, modifier = Modifier.size(19.dp))
-                    }
-                },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { submit(searchInput) }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                    focusedContainerColor = Color(0xFF1B1B1B), unfocusedContainerColor = Color(0xFF1B1B1B),
-                    focusedBorderColor = Color(0xFF5B5B5B), unfocusedBorderColor = Color(0xFF292929),
-                    cursorColor = Color.White
-                ),
-                shape = RoundedCornerShape(12.dp), singleLine = true,
-                modifier = Modifier.weight(1f).testTag("search_text_input")
+                modifier = Modifier.weight(1f).height(46.dp).testTag("search_text_input"),
+                decorationBox = { innerTextField ->
+                    Row(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+                            .background(Color(0xFF1B1B1B))
+                            .border(1.dp, Color(0xFF292929), RoundedCornerShape(11.dp)),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = TextSecondary,
+                            modifier = Modifier.padding(start = 11.dp, end = 8.dp).size(18.dp))
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (searchInput.isEmpty()) {
+                                Text("Search movies, series, anime...", color = TextSecondary,
+                                    fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            innerTextField()
+                        }
+                        IconButton(onClick = { if (hasQuery) clearSearch() else voiceSearch() },
+                            modifier = Modifier.size(42.dp)) {
+                            Icon(if (hasQuery) Icons.Filled.Close else Icons.Filled.Mic,
+                                contentDescription = if (hasQuery) "Clear search" else "Voice search",
+                                tint = TextSecondary, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
             )
             TextButton(onClick = { submit(searchInput) }, contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Text("Search", color = Color(0xFFFF405C), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -367,17 +377,6 @@ fun SearchScreen(viewModel: MovieViewModel, onBack: () -> Unit = {}) {
                         onOpen = { focusManager.clearFocus(); viewModel.selectSubject(movie) })
                 }
             } else {
-                if (suggestions.isNotEmpty()) {
-                    item { Text("Suggestions", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-                    items(suggestions.take(5), key = { "suggestion:" + it }) { name ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable { submit(name) }, verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Search, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(englishUiText(name, "Title unavailable"), color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Icon(Icons.Filled.ChevronRight, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Search Results", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
