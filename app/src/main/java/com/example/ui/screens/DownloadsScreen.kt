@@ -832,7 +832,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 Text(
                     text = "Downloads",
                     color = TextPrimary,
-                    fontSize = 24.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(16.dp)
                 )
@@ -842,31 +842,7 @@ fun DownloadScreen(viewModel: MovieViewModel) {
                 ) {
                     listOf("All", "Active", "Completed").forEach { filter ->
                         val selected = downloadFilter == filter
-                        Box(
-                            modifier = Modifier
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .clickable { downloadFilter = filter }
-                                .padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                modifier = Modifier.width(IntrinsicSize.Max),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = filter,
-                                    color = if (selected) Color.White else TextSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    maxLines = 1
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Box(
-                                    Modifier.fillMaxWidth().height(2.dp)
-                                        .background(if (selected) Color.White else Color.Transparent)
-                                )
-                            }
-                        }
+                        CineflixCompactTab(filter, selected) { downloadFilter = filter }
                     }
                 }
                 androidx.compose.foundation.lazy.LazyColumn(

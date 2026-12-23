@@ -166,13 +166,13 @@ fun DetailScreen(viewModel: MovieViewModel) {
                     // Keep the same Details content under the existing Mini Player.
                     item(key = "detail_information") {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.width(3.dp).height(26.dp).background(Color(0xFFE50914), RoundedCornerShape(3.dp)))
-                                Text(displayTitle, color = Color.White, fontSize = 24.sp, lineHeight = 29.sp,
+                                
+                                Text(displayTitle, color = Color.White, fontSize = 20.sp, lineHeight = 25.sp,
                                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2,
                                     overflow = TextOverflow.Ellipsis)
                                 TextButton(onClick = { showInfo = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
@@ -359,7 +359,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                     else if (!playing) viewModel.selectEpisode(ep)
                                 }) {
                                     Box(Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(8.dp))
-                                        .background(ObsidianCard).then(if (playing) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
+                                        .background(ObsidianCard).then(if (playing) Modifier.border(1.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier),
                                         contentAlignment = Alignment.Center) {
                                         AsyncImage(model = ep.stillPath.ifBlank { subject.poster }, contentDescription = ep.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
@@ -385,7 +385,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                             OutlinedButton(onClick = {
                                 episodeRange = currentIndex / 50
                                 showAllEpisodes = !showAllEpisodes
-                            }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                            }, modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                                 border = BorderStroke(1.dp, Color(0xFF383838)), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
                                 Text(if (showAllEpisodes) "Close All Episodes" else "All ${episodes.size} Episodes")
                             }
@@ -398,8 +398,7 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                     items(pageCount) { page ->
                                         val first = episodes[page * 50].episodeNumber
                                         val last = episodes[minOf((page + 1) * 50, episodes.size) - 1].episodeNumber
-                                        FilterChip(selected = page == safePage, onClick = { episodeRange = page }, label = { Text("$first–$last") },
-                                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
+                                        CineflixCompactTab("$first–$last", page == safePage) { episodeRange = page }
                                     }
                                 }
                             }
@@ -483,8 +482,8 @@ fun DetailScreen(viewModel: MovieViewModel) {
 @Composable
 private fun DetailSectionHeading(label: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.width(3.dp).height(21.dp).background(Color(0xFFE50914), RoundedCornerShape(3.dp)))
-        Text(label, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        
+        Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -492,7 +491,7 @@ private fun DetailSectionHeading(label: String, modifier: Modifier = Modifier) {
 private fun DetailActionButton(label: String, icon: ImageVector, modifier: Modifier = Modifier,
     enabled: Boolean = true, loading: Boolean = false, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, modifier = modifier.height(48.dp),
-        shape = RoundedCornerShape(15.dp), color = Color(0xFF181818), border = BorderStroke(1.dp, Color(0xFF393939))) {
+        shape = RoundedCornerShape(8.dp), color = Color.Transparent) {
         Row(Modifier.fillMaxSize().padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)

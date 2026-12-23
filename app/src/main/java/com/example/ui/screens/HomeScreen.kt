@@ -252,7 +252,7 @@ fun HomeScreen(
         CineflixNotificationDialog(onDismiss = { showNotifications = false })
     }
 
-    val categoryPadding = if (displayCategories.size > 1) 42.dp else 0.dp
+    val categoryPadding = if (displayCategories.size > 1) 48.dp else 0.dp
     if (selectedCatalogSection != null) {
         Box(Modifier.fillMaxSize().padding(bottom = bottomChromePadding)) {
         AllCatalogScreen(
@@ -508,7 +508,7 @@ fun HomeScreen(
             if (isHomeTab && history.isNotEmpty()) {
                 item(key = "continue_watching") {
                     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        Text("Continue Watching", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                        Text("Continue Watching", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                         LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(history.distinctBy { it.subjectId }.take(15)) { entry ->
                                 Column(Modifier.width(146.dp).clickable {
@@ -633,7 +633,7 @@ fun HomeScreen(
             val singleList = catalogMovies
             if (singleList.isNotEmpty()) {
                     if (isHomeTab || validSections.isNotEmpty()) item(key = "explore_more") {
-                        Text("Explore More", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+                        Text("Explore More", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
                     }
                     val chunked = singleList.chunked(3)
                     items(chunked, key = { row -> "grid:" + row.joinToString("|") { it.id } }) { rowItems ->
@@ -728,46 +728,21 @@ fun HomeScreen(
                 LazyRow(
                     state = categoryBarState,
                     modifier = Modifier.fillMaxWidth().background(Color.Black),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     items(displayCategories, key = { it.first }) { cat ->
                         val selected = selectedTab == cat.first
-                        val tint = if (selected) Color(0xFF101010) else Color(0xFFE0E0E0)
-                        val icon = when {
-                            cat.first == 0 -> Icons.Filled.Home
-                            cat.first == 9 -> Icons.Filled.Lock
-                            cat.second.equals("Animation", true) -> Icons.Filled.Animation
-                            cat.second.equals("Hindi", true) || cat.second.equals("Bangla", true) -> Icons.Filled.Language
-                            cat.second.contains("anime", true) -> Icons.Filled.AutoAwesome
-                            cat.second.contains("series", true) || cat.second.contains("drama", true) -> Icons.Filled.Tv
-                            else -> Icons.Filled.Movie
-                        }
-                        Surface(
-                            onClick = {
-                                if (!selected) {
-                                    when (cat.first) {
-                                        9 -> confirmAdult = true
-                                        -102, -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
-                                        else -> {
-                                            specialTab = null
-                                            if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
-                                        }
+                        CineflixCompactTab(label = cat.second, selected = selected) {
+                            if (!selected) {
+                                when (cat.first) {
+                                    9 -> confirmAdult = true
+                                    -102, -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
+                                    else -> {
+                                        specialTab = null
+                                        if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
                                     }
                                 }
-                            },
-                            color = if (selected) Color.White else Color(0xFF141414),
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, if (selected) Color(0xFFE0E0E0) else Color(0xFF303030)),
-                            modifier = Modifier.height(34.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-                                Text(cat.second, color = tint, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -979,10 +954,10 @@ private fun CineflixFilteredCategory(
                 Text("Categories", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "all_genres") {
-                        FilterChip(selected = selectedGenre == null, onClick = { selectedGenre = null }, label = { Text("All") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
+                        CineflixCompactTab("All", selectedGenre == null) { selectedGenre = null }
                     }
                     items(availableGenres, key = { it.lowercase(java.util.Locale.ROOT) }) { genre ->
-                        FilterChip(selected = selectedGenre == genre, onClick = { selectedGenre = genre }, label = { Text(genre) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color.White, selectedLabelColor = Color.Black))
+                        CineflixCompactTab(genre, selectedGenre == genre) { selectedGenre = genre }
                     }
                 }
             }
