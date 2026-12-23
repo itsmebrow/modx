@@ -533,6 +533,25 @@ fun PlayerScreen(
                 playWhenReady = viewModel.isPlaying
             }
     }
+    fun enterFloatingPlayer() {
+        val activity = context as? android.app.Activity ?: return
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O || streamUrl.isBlank() || viewModel.isPlaybackLoading) return
+        if (!context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            Toast.makeText(context, "Floating player is unavailable on this device", Toast.LENGTH_SHORT).show()
+            return
+        }
+        activeSheet = null
+        isScreenLocked = false
+        isControllerVisible = false
+        val entered = runCatching {
+            activity.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational(16, 9)).build())
+        }.getOrDefault(false)
+        if (!entered) {
+            isControllerVisible = true
+            Toast.makeText(context, "Floating player is unavailable", Toast.LENGTH_SHORT).show()
+        }
+    }
     // Mini and fullscreen use the SAME remembered engine. Do not clear playInfo,
     // re-resolve the stream, seek to an old history value, or release on rotation.
     fun changePlayerFullscreen(fullscreen: Boolean) {
@@ -1241,7 +1260,15 @@ fun PlayerScreen(
     }
 
     val activity = context as? android.app.Activity
-    val isInPip = activity?.isInPictureInPictureMode ?: false
+    var isInPip by remember(activity) { mutableStateOf(activity?.isInPictureInPictureMode ?: false) }
+    DisposableEffect(activity) {
+        val host = activity as? androidx.activity.ComponentActivity
+        val listener = androidx.core.util.Consumer<androidx.core.app.PictureInPictureModeChangedInfo> { info ->
+            isInPip = info.isInPictureInPictureMode
+        }
+        host?.addOnPictureInPictureModeChangedListener(listener)
+        onDispose { host?.removeOnPictureInPictureModeChangedListener(listener) }
+    }
     LaunchedEffect(isFullscreen, requestedFullscreen, isInPip) {
         if (!isInPip) setCineflixPlayerImmersive(activity, requestedFullscreen ?: isFullscreen)
     }
@@ -1267,7 +1294,7 @@ fun PlayerScreen(
         PlayerLayoutColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (!isFullscreen) Modifier.statusBarsPadding() else Modifier)
+                .then(if (!isFullscreen && !isInPip) Modifier.statusBarsPadding() else Modifier)
         ) {
 
             // Top Bar in Portrait W2G Mode (matches AniFam official W2G UI)
@@ -1858,6 +1885,11 @@ fun PlayerScreen(
                                         Icon(Icons.Filled.AspectRatio, contentDescription = "Screen size", tint = Color.White, modifier = Modifier.size(24.dp))
                                     }
 
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && streamUrl.isNotBlank() && !viewModel.isPlaybackLoading && viewModel.activeW2GRoom == null) {
+                                        IconButton(onClick = { enterFloatingPlayer() }) {
+                                            Icon(Icons.Filled.PictureInPicture, contentDescription = "Floating player", tint = Color.White, modifier = Modifier.size(22.dp))
+                                        }
+                                    }
                                     // Lock Screen Controls
                                     IconButton(onClick = { isScreenLocked = true }) {
                                         Icon(
@@ -2229,12 +2261,8 @@ fun PlayerScreen(
                                     }
                                     
                                     if (detailContent != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && viewModel.activeW2GRoom == null) {
-                                        IconButton(onClick = {
-                                            (context as? android.app.Activity)?.enterPictureInPictureMode(
-                                                android.app.PictureInPictureParams.Builder().build()
-                                            )
-                                        }) {
-                                            Icon(Icons.Filled.PictureInPicture, contentDescription = "PiP Mode", tint = Color.White)
+                                        IconButton(onClick = { enterFloatingPlayer() }, enabled = streamUrl.isNotBlank() && !viewModel.isPlaybackLoading) {
+                                            Icon(Icons.Filled.PictureInPicture, contentDescription = "Floating player", tint = Color.White)
                                         }
                                     }
                                     if (viewModel.activeW2GRoom == null) {
@@ -2384,31 +2412,10 @@ fun PlayerScreen(
 
                                     Spacer(modifier = Modifier.width(6.dp))
 
-                                    if (detailContent == null) {
-                                    // PIP Button
-                                    IconButton(
-                                        onClick = {
-                                            val activity = context as? android.app.Activity
-                                            if (activity != null) {
-                                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                                    activity.enterPictureInPictureMode(
-                                                        android.app.PictureInPictureParams.Builder().build()
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.PictureInPicture,
-                                            contentDescription = "PiP Mode",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.width(8.dp))
-
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && streamUrl.isNotBlank() && !viewModel.isPlaybackLoading && viewModel.activeW2GRoom == null) {
+                                        IconButton(onClick = { enterFloatingPlayer() }, modifier = Modifier.size(32.dp)) {
+                                            Icon(Icons.Filled.PictureInPicture, contentDescription = "Floating player", tint = Color.White, modifier = Modifier.size(20.dp))
+                                        }
                                     }
 
                                     // Fullscreen Toggle Button
