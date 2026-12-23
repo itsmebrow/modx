@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -164,7 +165,15 @@ fun HomeScreen(
     }
     val selectedTab = specialTab ?: viewModel.selectedCategoryTab
     var heroHeaderTint by remember(selectedTab) { mutableStateOf(Color.Black) }
-    val headerTint by animateColorAsState(heroHeaderTint, animationSpec = tween(500), label = "heroHeaderTint")
+    var heroHeaderVisibility by remember(selectedTab) { mutableFloatStateOf(0f) }
+    val animatedHeaderTint by animateColorAsState(heroHeaderTint, animationSpec = tween(450), label = "heroHeaderTint")
+    val headerTint = lerp(Color.Black, animatedHeaderTint, heroHeaderVisibility)
+    LaunchedEffect(selectedTab, displayCategories) {
+        val index = displayCategories.indexOfFirst { it.first == selectedTab }
+        if (index >= 0 && categoryBarState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            categoryBarState.animateScrollToItem(index)
+        }
+    }
     val isHomeTab = selectedTab == 0
     BackHandler(enabled = specialTab != null) { specialTab = null }
     if (confirmAdult) {
@@ -259,7 +268,8 @@ fun HomeScreen(
         CineflixNotificationDialog(onDismiss = { showNotifications = false })
     }
 
-    val categoryPadding = if (displayCategories.size > 1) 42.dp else 0.dp
+    // Match the exact overlay height so the feed starts below it and scrolls behind it.
+    val categoryPadding = 50.dp + if (displayCategories.size > 1) 34.dp else 0.dp
     if (selectedCatalogSection != null) {
         Box(Modifier.fillMaxSize().padding(bottom = bottomChromePadding)) {
         AllCatalogScreen(
@@ -278,36 +288,6 @@ fun HomeScreen(
         }
     } else {
         Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().background(headerTint).padding(horizontal = 12.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = Color.White)) { append("Cine") }
-                        withStyle(SpanStyle(color = CinematicRed)) { append("Flix") }
-                    },
-                    fontSize = 23.sp, fontWeight = FontWeight.Black,
-                    letterSpacing = (-0.8).sp
-                )
-                Spacer(Modifier.width(10.dp))
-                Row(
-                    modifier = Modifier.weight(1f).height(34.dp)
-                        .clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.13f))
-                        .clickable(onClick = onSearch).padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = TextSecondary, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(5.dp))
-                    RotatingTrendingSearchHint(trending, Modifier.weight(1f))
-                }
-                IconButton(onClick = { showNotifications = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.NotificationsNone, contentDescription = "Notifications", tint = Color.White, modifier = Modifier.size(25.dp))
-                }
-                IconButton(onClick = onLiveTv, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Filled.LiveTv, contentDescription = "Live TV", tint = Color.White, modifier = Modifier.size(24.dp))
-                }
-            }
             // Overlay chrome: showing or hiding the category bar must not remeasure the feed.
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (specialTab != null) {
@@ -321,6 +301,7 @@ fun HomeScreen(
                             onCache = { specialCache[tab] = it },
                             onChromeHidden = setChromeHidden,
                             onAmbientChange = { heroHeaderTint = it },
+                            onHeroVisibilityChange = { heroHeaderVisibility = it },
                             contentPadding = PaddingValues(top = categoryPadding, bottom = bottomChromePadding)
                         )
                     }
@@ -331,6 +312,7 @@ fun HomeScreen(
                 scrollStates.SaveableStateProvider("${viewModel.activeProvider}_${viewModel.selectedCategoryTab}") {
                     val listState = rememberLazyListState()
                     ObserveHomeChrome(listState, setChromeHidden)
+                    ObserveHeroHeaderVisibility(listState, bannerMovies.isNotEmpty()) { heroHeaderVisibility = it }
                     val nearEnd by remember(listState) { derivedStateOf {
                         val info = listState.layoutInfo
                         info.totalItemsCount > 0 &&
@@ -580,55 +562,74 @@ fun HomeScreen(
                     }
                 }
             }
-            androidx.compose.animation.AnimatedVisibility(
-                visible = displayCategories.size > 1,
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().zIndex(1f),
-                enter = slideInVertically(animationSpec = tween(180), initialOffsetY = { -it }) + fadeIn(tween(160)),
-                exit = slideOutVertically(animationSpec = tween(160), targetOffsetY = { -it }) + fadeOut(tween(140))
+            // Both rows remain pinned. Artwork can scroll underneath until the header becomes black.
+            Column(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().zIndex(1f)
+                    .background(headerTint.copy(alpha = 1f - 0.30f * heroHeaderVisibility))
             ) {
-                LazyRow(
-                    state = categoryBarState,
-                    modifier = Modifier.fillMaxWidth().background(headerTint),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = Color.White)) { append("Cine") }
+                        withStyle(SpanStyle(color = CinematicRed)) { append("Flix") }
+                    },
+                    fontSize = 23.sp, fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.8).sp
+                )
+                Spacer(Modifier.width(10.dp))
+                Row(
+                    modifier = Modifier.weight(1f).height(34.dp)
+                        .clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.13f))
+                        .clickable(onClick = onSearch).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(displayCategories, key = { it.first }) { cat ->
-                        val selected = selectedTab == cat.first
-                        val tint = if (selected) Color(0xFF101010) else Color(0xFFE0E0E0)
-                        val icon = when {
-                            cat.first == 0 -> Icons.Filled.Home
-                            cat.first == 9 -> Icons.Filled.Lock
-                            cat.second.equals("Animation", true) -> Icons.Filled.Animation
-                            cat.second.equals("Hindi", true) || cat.second.equals("Bangla", true) -> Icons.Filled.Language
-                            cat.second.contains("anime", true) -> Icons.Filled.AutoAwesome
-                            cat.second.contains("series", true) || cat.second.contains("drama", true) -> Icons.Filled.Tv
-                            else -> Icons.Filled.Movie
-                        }
-                        Surface(
-                            onClick = {
-                                if (!selected) {
-                                    when (cat.first) {
-                                        9 -> confirmAdult = true
-                                        -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
-                                        else -> {
-                                            specialTab = null
-                                            if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
+                    Icon(Icons.Filled.Search, contentDescription = "Search", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    RotatingTrendingSearchHint(trending, Modifier.weight(1f))
+                }
+                IconButton(onClick = { showNotifications = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.NotificationsNone, contentDescription = "Notifications", tint = Color.White, modifier = Modifier.size(25.dp))
+                }
+                IconButton(onClick = onLiveTv, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Filled.LiveTv, contentDescription = "Live TV", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
+                if (displayCategories.size > 1) {
+                    LazyRow(
+                        state = categoryBarState,
+                        modifier = Modifier.fillMaxWidth().height(34.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(19.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items(displayCategories, key = { it.first }) { cat ->
+                            val selected = selectedTab == cat.first
+                            Box(
+                                modifier = Modifier.height(34.dp).clickable {
+                                    if (!selected) {
+                                        when (cat.first) {
+                                            9 -> confirmAdult = true
+                                            -103 -> { viewModel.lockAdultCategory(); specialTab = cat.first }
+                                            else -> {
+                                                specialTab = null
+                                                if (viewModel.selectedCategoryTab != cat.first) viewModel.loadCategoryList(cat.first)
+                                            }
                                         }
                                     }
-                                }
-                            },
-                            color = if (selected) Color.White else Color.White.copy(alpha = 0.09f),
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, if (selected) Color(0xFFE0E0E0) else Color(0xFF303030)),
-                            modifier = Modifier.height(34.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-                                Text(englishUiText(cat.second, "Category"), color = tint, fontSize = 12.sp, maxLines = 1)
+                                Text(
+                                    text = englishUiText(cat.second, "Category"),
+                                    color = if (selected) Color.White else Color(0xFFB0B0B5),
+                                    fontSize = if (selected) 14.sp else 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -810,6 +811,33 @@ private fun CategoryHeroPlaceholder() {
     }
 }
 
+// Observe the feed outside the lazy item so a recycled hero cannot leave a stale colored header.
+@Composable
+private fun ObserveHeroHeaderVisibility(
+    listState: LazyListState,
+    hasHero: Boolean,
+    onVisibilityChange: (Float) -> Unit
+) {
+    val callback by rememberUpdatedState(onVisibilityChange)
+    val density = LocalDensity.current
+    val fadeStart = with(density) { 190.dp.toPx() }
+    val fadeEnd = with(density) { 76.dp.toPx() }
+    LaunchedEffect(listState, hasHero, fadeStart, fadeEnd) {
+        if (!hasHero) {
+            callback(0f)
+            return@LaunchedEffect
+        }
+        snapshotFlow {
+            val hero = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "category_hero" }
+            if (hero == null) 0f
+            else ((hero.offset + hero.size - fadeEnd) / (fadeStart - fadeEnd)).coerceIn(0f, 1f)
+        }.distinctUntilChanged().collectLatest { callback(it) }
+    }
+    DisposableEffect(listState) {
+        onDispose { callback(0f) }
+    }
+}
+
 @Composable
 private fun CategoryHeroCarousel(
     bannerMovies: List<MovieSubject>,
@@ -827,11 +855,12 @@ private fun CategoryHeroCarousel(
     }
     val animatedAmbient by animateColorAsState(ambient, animationSpec = tween(500), label = "heroArtworkColor")
     val latestAmbientCallback by rememberUpdatedState(onAmbientChange)
-    val heroVisible by remember(listState) { derivedStateOf {
-        listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 120
+    val autoSlideLimit = with(LocalDensity.current) { 48.dp.roundToPx() }
+    val heroVisible by remember(listState, autoSlideLimit) { derivedStateOf {
+        listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < autoSlideLimit
     } }
-    LaunchedEffect(ambient, heroVisible) {
-        latestAmbientCallback(if (heroVisible) ambient else Color.Black)
+    LaunchedEffect(ambient) {
+        latestAmbientCallback(ambient)
     }
     LaunchedEffect(pagerState, bannerMovies.map { it.id }) {
         while (bannerMovies.size > 1) {
@@ -935,6 +964,7 @@ private fun CineflixFilteredCategory(
     onCache: (CineflixCategoryPage) -> Unit,
     onChromeHidden: (Boolean) -> Unit,
     onAmbientChange: (Color) -> Unit = {},
+    onHeroVisibilityChange: (Float) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val listState = rememberLazyListState()
@@ -979,6 +1009,7 @@ private fun CineflixFilteredCategory(
         if (selectedGenre == null && nearEnd && !loading && state.hasMore) loadPage()
     }
     val heroMovies = remember(state.movies) { selectCategoryHeroMovies(state.movies) }
+    ObserveHeroHeaderVisibility(listState, heroMovies.isNotEmpty(), onHeroVisibilityChange)
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(Color.Black), contentPadding = contentPadding) {
         if (heroMovies.isNotEmpty()) {
             item(key = "category_hero") { CategoryHeroCarousel(heroMovies, viewModel, listState, onAmbientChange) }
