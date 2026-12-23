@@ -234,7 +234,103 @@ def audit_details():
         tap_label("Close",wait=4)
     else:
         event("Download options","NOT_REACHED","download control unavailable")
-    event("Playback","NOT_TESTED","no authorized deterministic media fixture; controls only")
+    event("Online playback","NOT_TESTED","no authorized deterministic online media fixture; controls only")
+
+def audit_category(name):
+    if step_tap("category_"+name.lower(),[name],pause=4):
+        return
+    # The category bar scrolls horizontally. Find its actual row from the UI tree.
+    root,_=ui()
+    if root is None:
+        return
+    nodes=[n for n in root.iter("node") if (n.get("text") or "").strip() in ("Movie","Indian","Asian","Anime","Western","Series","Animation","Home")]
+    coords=[center(n) for n in nodes if center(n) and center(n)[1]<height*.32]
+    if not coords:
+        return
+    y=sorted(p[1] for p in coords)[len(coords)//2]/height
+    for attempt in range(2):
+        swipe(.87,y,.22,y)
+        if tap_label(name,wait=3):
+            time.sleep(3)
+            capture("category_"+name.lower()+"_after_horizontal_scroll")
+            event("Category "+name,"CONTROL_TAPPED","visible after horizontal scroll")
+            return
+    event("Category "+name,"NOT_REACHED","not found after horizontal scroll; check actual catalog configuration")
+
+def audit_home_feed():
+    root=capture("03_home")
+    if has_label(root,"Unable to load feed"):
+        event("Catalog feed","NETWORK_BLOCKED","app displayed Unable to load feed; cause not yet determined")
+        if tap_label("Retry",wait=4):
+            time.sleep(8)
+            root=capture("03_home_retry")
+            if has_label(root,"Unable to load feed"):
+                event("Catalog retry","NETWORK_BLOCKED","still showing feed error after one retry")
+            else:
+                event("Catalog retry","UNVERIFIED","error label disappeared; inspect capture")
+    return root
+
+def local_media_fixture():
+    """Generate original test bars; seed only the disposable debug emulator."""
+    clip=OUT/"ui-test-clip.mp4"
+    p=subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","lavfi","-i",
+        "testsrc2=size=640x360:rate=24","-f","lavfi","-i","sine=frequency=440:sample_rate=44100",
+        "-t","18","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",str(clip)],
+        capture_output=True,timeout=60)
+    if p.returncode or not clip.exists():
+        event("Offline fixture","ERROR","could not generate original test clip")
+        return False
+    dest="files/CineFlix/UIAudit/UI_Audit_Test_Clip.mp4"
+    adb("shell","run-as",PACKAGE,"mkdir","-p","files/CineFlix/UIAudit")
+    with clip.open("rb") as f:
+        # tee uses the app UID through run-as; no app source or permissions changed.
+        p=subprocess.run(["adb","exec-in","run-as",PACKAGE,"tee",dest],
+                         stdin=f,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=30)
+    if p.returncode:
+        event("Offline fixture","ERROR","debug app-private fixture copy failed")
+        return False
+    event("Offline fixture","PASS","original 18-second H.264/AAC test bars seeded")
+    return True
+
+def audit_offline():
+    try:
+        if not local_media_fixture():
+            return
+        adb("shell","am","force-stop",PACKAGE)
+        adb("shell","am","start","-W","-n",ACTIVITY,timeout=60)
+        time.sleep(7)
+        dismiss_entry()
+        start_record("04-offline-fixture")
+        if not step_tap("21_downloads_with_fixture",["Downloads","nav_download"],pause=4):
+            return
+        root,_=ui()
+        if not has_label(root,"UI Audit Test Clip"):
+            event("Offline fixture discovery","NOT_REACHED","seeded file not listed yet")
+            return
+        event("Offline fixture discovery","PASS","generated clip listed")
+        step_tap("22_download_filter_active",["Active"])
+        step_tap("23_download_filter_completed",["Completed"])
+        if not tap_label("UI Audit Test Clip",wait=5,contains=True):
+            event("Offline player","NOT_REACHED","clip row unavailable")
+            return
+        capture("24_offline_player_picker")
+        if not tap_label("CineFlix Player",wait=6):
+            event("Offline player","NOT_REACHED","built-in player choice missing")
+            return
+        time.sleep(2)
+        first=capture("25_offline_player_start")
+        time.sleep(4)
+        second=capture("26_offline_player_later")
+        # Position labels may not be exposed by Compose or may hide with controls.
+        # Report observed positions rather than claiming playback success from navigation alone.
+        def timestamps(root):
+            return [x for x in visible_labels(root) if re.search(r"\b\d{1,2}:\d{2}\b",x)]
+        a,b=timestamps(first),timestamps(second)
+        event("Offline player","CAPTURED","built-in player opened; review recording; positions "+str(a[:4])+" -> "+str(b[:4]))
+    except Exception as e:
+        event("Offline test","ERROR",str(e)[:250])
+    finally:
+        stop_record()
 
 def run():
     global width,height,failed
@@ -263,18 +359,22 @@ def run():
     else:
         time.sleep(6)
         event("Home","CONTROL_TAPPED")
-    capture("03_home")
+    audit_home_feed()
     swipe(.5,.78,.5,.28)
     capture("04_home_scrolled")
     swipe(.5,.28,.5,.82)
     capture("05_home_restored")
     for name in ("Movie","Series","Anime","Hindi","Bangla"):
-        step_tap("category_"+name.lower(),[name],pause=4)
+        audit_category(name)
     stop_record()
     start_record("02-navigation-search")
     if step_tap("06_downloads",["Downloads","nav_download"]):
-        step_tap("07_download_active",["Active"])
-        step_tap("08_download_completed",["Completed"])
+        root,_=ui()
+        if has_label(root,"No Downloads Yet"):
+            event("Downloads empty state","VISIBLE","filters intentionally hidden when no files exist; fixture test follows")
+        else:
+            step_tap("07_download_active",["Active"])
+            step_tap("08_download_completed",["Completed"])
     step_tap("09_profile",["Profile","nav_settings"])
     step_tap("10_my_list",["My List","nav_watchlist"])
     step_tap("11_return_home",["Home","nav_home"])
@@ -297,6 +397,7 @@ def run():
         else:
             event("Search typing","NOT_REACHED","editable field unavailable")
     stop_record()
+    audit_offline()
 
 try:
     run()
