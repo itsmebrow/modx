@@ -437,11 +437,10 @@ fun MainContent(viewModel: MovieViewModel) {
             bottomBar = {
                 if (viewModel.playInfo == null && viewModel.playingDownloadedFile == null && !viewModel.isLiveTvPlaying && activeTab != "search") {
                     // Keep bottom chrome measurement stable; Home consumes it as scroll padding.
-                    Box(Modifier.fillMaxWidth().background(Color.Black).navigationBarsPadding().height(66.dp).clipToBounds()) {
+                    Box(Modifier.fillMaxWidth().background(Color(0xFF111113)).navigationBarsPadding().height(56.dp)) {
+                        HorizontalDivider(Modifier.align(Alignment.TopCenter).fillMaxWidth(), color = Color(0xFF343437), thickness = 1.dp)
                         Row(
-                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(56.dp)
-                                .clip(RoundedCornerShape(32.dp)).background(Color(0xFF111113))
-                                .border(1.dp, Color(0xFF343437), RoundedCornerShape(32.dp))
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp)
                                 .padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
