@@ -4,6 +4,10 @@ import json
 import os
 import re
 import subprocess
+import socket
+import ssl
+import struct
+import urllib.request
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -43,12 +47,14 @@ def ui():
 def foreground():
     data = adb("shell", "dumpsys", "activity", "activities", check=False).decode(errors="replace")
     lines = [x.strip() for x in data.splitlines() if "mResumedActivity" in x or "topResumedActivity" in x]
-    return next((x for x in lines if PACKAGE in x), lines[0] if lines else "unknown")
+    return lines[0] if lines else "unknown"
 
 def capture(name):
+    global width,height
     time.sleep(1)
     png = adb("exec-out", "screencap", "-p")
-    if png.startswith(b"\x89PNG"):
+    if png.startswith(b"\x89PNG") and len(png) >= 24:
+        width,height = struct.unpack(">II",png[16:24])
         (OUT / (name + ".png")).write_bytes(png)
     root, raw = ui()
     if raw:
@@ -257,6 +263,63 @@ def audit_category(name):
             return
     event("Category "+name,"NOT_REACHED","not found after horizontal scroll; check actual catalog configuration")
 
+def network_diagnostics():
+    """Test ordinary internet reachability and categorize app errors without collecting credentials."""
+    data={}
+    try:
+        data["host_dns"]="OK" if socket.getaddrinfo("example.com",443) else "NO_ADDRESS"
+    except Exception as e:
+        data["host_dns"]=type(e).__name__
+    try:
+        with urllib.request.urlopen("https://example.com/",timeout=10,context=ssl.create_default_context()) as resp:
+            data["host_https_status"]=resp.status
+    except Exception as e:
+        data["host_https_status"]=type(e).__name__
+    for key,args in (
+        ("android_clock",("date","-u")),
+        ("airplane_mode",("settings","get","global","airplane_mode_on")),
+        ("private_dns_mode",("settings","get","global","private_dns_mode")),
+    ):
+        try:
+            data[key]=adb("shell",*args,timeout=10).decode(errors="replace").strip()[:100]
+        except Exception as e:
+            data[key]=type(e).__name__
+    try:
+        output=adb("shell","dumpsys","connectivity",timeout=15).decode(errors="replace")
+        data["android_validated_internet"]=any("VALIDATED" in line and "INTERNET" in line for line in output.splitlines() if "Capabilities" in line)
+    except Exception as e:
+        data["android_validated_internet"]=type(e).__name__
+    try:
+        out=adb("shell","ping","-c","1","-W","3","example.com",timeout=12,check=False).decode(errors="replace")
+        data["android_dns_probe"]="RESOLVED" if re.search(r"PING\s+example\.com\s+\(",out) else "UNCONFIRMED"
+        data["android_icmp_reply"]="1 received" in out or "1 packets received" in out
+    except Exception as e:
+        data["android_dns_probe"]=type(e).__name__
+    (OUT/"network-connectivity.json").write_text(json.dumps(data,indent=2))
+    event("Network diagnostics","CAPTURED",str(data))
+    # A failed ICMP response alone does not establish blocked HTTPS.
+    return data
+
+def classify_network_logs():
+    """Export counts and error types only, not raw URLs, headers, tokens or request bodies."""
+    tags=["MovieBoxLocalRouter","LocalMovieBoxServer","MovieViewModel","AppDohDns","OkHttp","AndroidRuntime","ExoPlayerImplInternal"]
+    filters=[tag+":W" for tag in tags]+["*:S"]
+    raw=adb("logcat","-d","-v","brief",*filters,check=False,timeout=20).decode(errors="replace")
+    rules={
+      "dns":r"UnknownHostException|NXDOMAIN|Unable to resolve host|DNS initialization failed",
+      "timeout":r"SocketTimeoutException|timeout|timed out",
+      "tls":r"SSLHandshakeException|SSLPeerUnverifiedException|CertPathValidatorException|certificate",
+      "connection":r"ConnectException|Connection refused|No route to host|Network is unreachable",
+      "http_401_403":r"\bHTTP(?:\s+status)?[\s:=]+(?:401|403)\b",
+      "http_429":r"\bHTTP(?:\s+status)?[\s:=]+429\b",
+      "http_5xx":r"\bHTTP(?:\s+status)?[\s:=]+5\d\d\b",
+      "parsing":r"JsonDataException|JsonEncodingException|MalformedJsonException|JSONException",
+      "media_decoder":r"MediaCodecVideoDecoderException|DecoderInitializationException|Decoder failed"
+    }
+    counts={k:sum(bool(re.search(pattern,line,re.I)) for line in raw.splitlines()) for k,pattern in rules.items()}
+    (OUT/"network-error-types.json").write_text(json.dumps(counts,indent=2))
+    event("App error classification","CAPTURED",str(counts)+"; zero counts do not prove successful access")
+
 def audit_home_feed():
     root=capture("03_home")
     if has_label(root,"Unable to load feed"):
@@ -275,26 +338,34 @@ def local_media_fixture():
     clip=OUT/"ui-test-clip.mp4"
     p=subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-f","lavfi","-i",
         "testsrc2=size=640x360:rate=24","-f","lavfi","-i","sine=frequency=440:sample_rate=44100",
-        "-t","18","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",str(clip)],
+        "-t","45","-c:v","libx264","-preset","fast","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",str(clip)],
         capture_output=True,timeout=60)
     if p.returncode or not clip.exists():
         event("Offline fixture","ERROR","could not generate original test clip")
         return False
+    probe=subprocess.run(["ffprobe","-v","error","-show_entries","format=duration:stream=codec_name,codec_type","-of","json",str(clip)],capture_output=True,timeout=15,check=True)
+    (OUT/"fixture-media.json").write_bytes(probe.stdout)
     dest="files/CineFlix/UIAudit/UI_Audit_Test_Clip.mp4"
     adb("shell","run-as",PACKAGE,"mkdir","-p","files/CineFlix/UIAudit")
     with clip.open("rb") as f:
         # tee uses the app UID through run-as; no app source or permissions changed.
-        p=subprocess.run(["adb","exec-in","run-as",PACKAGE,"tee",dest],
+        p=subprocess.run(["adb","shell","-T","run-as",PACKAGE,"tee",dest],
                          stdin=f,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=30)
     if p.returncode:
         event("Offline fixture","ERROR","debug app-private fixture copy failed")
         return False
-    event("Offline fixture","PASS","original 18-second H.264/AAC test bars seeded")
+    actual=adb("shell","run-as",PACKAGE,"stat","-c","%s",dest).decode().strip()
+    if actual != str(clip.stat().st_size):
+        event("Offline fixture","ERROR","fixture size mismatch after transfer")
+        return False
+    event("Offline fixture","PASS","original 45-second H.264/AAC test bars seeded; byte count verified")
     return True
 
 def audit_offline():
+    global failed
     try:
         if not local_media_fixture():
+            failed=True
             return
         adb("shell","am","force-stop",PACKAGE)
         adb("shell","am","start","-W","-n",ACTIVITY,timeout=60)
@@ -319,15 +390,34 @@ def audit_offline():
             return
         time.sleep(2)
         first=capture("25_offline_player_start")
+        if not has_label(first,"Play/Pause"):
+            adb("shell","input","tap",width//2,height//2)
+            first=capture("25_offline_controls")
         time.sleep(4)
         second=capture("26_offline_player_later")
+        if not has_label(second,"Play/Pause"):
+            adb("shell","input","tap",width//2,height//2)
+            second=capture("26_offline_controls")
         # Position labels may not be exposed by Compose or may hide with controls.
         # Report observed positions rather than claiming playback success from navigation alone.
         def timestamps(root):
             return [x for x in visible_labels(root) if re.search(r"\b\d{1,2}:\d{2}\b",x)]
         a,b=timestamps(first),timestamps(second)
-        event("Offline player","CAPTURED","built-in player opened; review recording; positions "+str(a[:4])+" -> "+str(b[:4]))
+        confirmed=has_label(first,"Close Player") or has_label(second,"Close Player") or has_label(first,"Play/Pause") or has_label(second,"Play/Pause")
+        def elapsed(values):
+            for v in values:
+                m=re.fullmatch(r"(\d{1,2}):(\d{2})",v.strip())
+                if m:
+                    secs=int(m[1])*60+int(m[2])
+                    if secs < 45:
+                        return secs
+            return None
+        aa,bb=elapsed(a),elapsed(b)
+        advancing=confirmed and aa is not None and bb is not None and bb>aa
+        event("Offline player","PASS" if advancing else "UNVERIFIED","playback position advanced" if advancing else "review recording; progress not established",) 
+        event("Offline progress evidence","CAPTURED",str(a[:4])+" -> "+str(b[:4]))
     except Exception as e:
+        failed=True
         event("Offline test","ERROR",str(e)[:250])
     finally:
         stop_record()
@@ -344,6 +434,7 @@ def run():
         width,height=map(int,matches[-1])
     (OUT/"device.txt").write_text(size+adb("shell","wm","density").decode())
     adb("logcat","-c")
+    network_diagnostics()
     adb("shell","input","keyevent","82")
     adb("shell","am","start","-W","-n",ACTIVITY,timeout=60)
     start_record("01-startup-home")
@@ -397,6 +488,7 @@ def run():
         else:
             event("Search typing","NOT_REACHED","editable field unavailable")
     stop_record()
+    classify_network_logs()
     audit_offline()
 
 try:
@@ -415,8 +507,10 @@ finally:
     except Exception as e:
         event("Crash log","ERROR",str(e)[:200])
         failed=True
+    failed=failed or any(e["status"] in ("ERROR","FAIL") for e in events)
     (OUT/"report.json").write_text(json.dumps(events,indent=2))
-    summary=["# CineFlix UI audit","", "This is a smoke test. Captures and control taps are evidence, not proof of pixel-perfect UI or successful playback.","","| Step | Status | Detail |","| --- | --- | --- |"]
+    blocked=[e for e in events if e["status"] in ("NETWORK_BLOCKED","NOT_REACHED","NOT_TESTED","UNVERIFIED","LOADING")]
+    summary=["# CineFlix UI audit","", "Result: "+("ERROR" if failed else "PARTIAL / BLOCKED" if blocked else "SMOKE CHECKS COMPLETE"), "", "This is a smoke test. Captures and control taps are evidence, not proof of pixel-perfect UI or successful playback.","","| Step | Status | Detail |","| --- | --- | --- |"]
     for e in events:
         summary.append("| "+ " | ".join(str(e[k]).replace("|","/").replace("\n"," ") for k in ("step","status","detail"))+" |")
     (OUT/"summary.md").write_text("\n".join(summary)+"\n")
