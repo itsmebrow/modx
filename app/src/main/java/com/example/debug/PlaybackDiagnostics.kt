@@ -70,6 +70,37 @@ object PlaybackDiagnostics {
         }
     }
 
+    private data class PlayerTiming(val started: Long, var rendered: Boolean = false, var rebuffer: Long = 0L)
+    private val playerTimings = java.util.WeakHashMap<androidx.media3.common.Player, PlayerTiming>()
+
+    @Synchronized
+    fun prepare(player: androidx.media3.common.Player, quality: String?, url: String) {
+        playerTimings[player] = PlayerTiming(SystemClock.elapsedRealtime())
+        record("Player prepare: ${quality ?: "unknown"} host=${android.net.Uri.parse(url).host ?: "unknown"}")
+    }
+
+    @Synchronized
+    fun firstFrame(player: androidx.media3.common.Player) {
+        val timing = playerTimings[player] ?: return
+        if (!timing.rendered) {
+            timing.rendered = true
+            record("First frame: ${SystemClock.elapsedRealtime() - timing.started} ms")
+        }
+    }
+
+    @Synchronized
+    fun stateChanged(player: androidx.media3.common.Player, state: Int) {
+        val timing = playerTimings[player] ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (state == androidx.media3.common.Player.STATE_BUFFERING && timing.rendered && timing.rebuffer == 0L) {
+            timing.rebuffer = now
+            record("Rebuffer started")
+        } else if (state == androidx.media3.common.Player.STATE_READY && timing.rebuffer > 0L) {
+            record("Rebuffer recovered: ${now - timing.rebuffer} ms")
+            timing.rebuffer = 0L
+        }
+    }
+
     private data class Transfer(val start: Long, val host: String, var first: Long = -1L, var bytes: Long = 0L)
 
     @androidx.media3.common.util.UnstableApi

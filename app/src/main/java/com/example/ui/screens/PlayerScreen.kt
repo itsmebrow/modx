@@ -260,6 +260,97 @@ object VideoCacheManager {
 }
 
 
+@androidx.media3.common.util.UnstableApi
+private fun createStreamingPlayer(context: android.content.Context, playing: Boolean): ExoPlayer {
+    val audioAttributes = androidx.media3.common.AudioAttributes.Builder()
+        .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+        .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+        .build()
+        
+    val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context).apply {
+        setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+        setEnableDecoderFallback(true)
+        setMediaCodecSelector { mimeType, requiresSecure, requiresTunneling ->
+            val decoders = androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfos(mimeType, requiresSecure, requiresTunneling)
+            if (mimeType.startsWith("video/")) {
+                decoders.sortedWith { d1, d2 ->
+                    val n1 = d1.name.lowercase()
+                    val n2 = d2.name.lowercase()
+                    val sw1 = n1.contains("google") || n1.contains("c2.android") || n1.contains("sw")
+                    val sw2 = n2.contains("google") || n2.contains("c2.android") || n2.contains("sw")
+                    when {
+                        !sw1 && sw2 -> -1 // Priority 1: Hardware decoders (Adreno, Exynos, Mali, Tensor)
+                        sw1 && !sw2 -> 1  // Priority 2: Software fallback
+                        else -> 0
+                    }
+                }
+            } else {
+                decoders
+            }
+        }
+    }
+    
+    // Dynamic Hardware-Based Buffering (Vega-Style)
+    val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+    val memoryInfo = android.app.ActivityManager.MemoryInfo()
+    activityManager.getMemoryInfo(memoryInfo)
+    
+    val totalRamBytes = memoryInfo.totalMem
+    val heapLimitBytes = activityManager.memoryClass * 1024L * 1024L
+    
+    val safeBufferBytes = minOf(
+        (heapLimitBytes * 0.18).toLong(),
+        (totalRamBytes / 64)
+    ).toInt()
+    val targetBufferBytes = safeBufferBytes.coerceIn(12 * 1024 * 1024, 32 * 1024 * 1024)
+    
+    val allocator = androidx.media3.exoplayer.upstream.DefaultAllocator(true, androidx.media3.common.C.DEFAULT_BUFFER_SEGMENT_SIZE)
+    val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+        .setAllocator(allocator)
+        .setBufferDurationsMs(
+            10000,   // minBufferMs (10s minimum buffer)
+            30000,   // maxBufferMs (30s max buffer)
+            500,     // bufferForPlaybackMs (fast 0.5s start)
+            2500     // bufferForPlaybackAfterRebufferMs (2.5s smooth recovery)
+        )
+        .setTargetBufferBytes(targetBufferBytes) // Hard cap so 1080p streams never OOM
+        .setPrioritizeTimeOverSizeThresholds(false)
+        .setBackBuffer(10000, false) // Keep 10s of video only (no retained keyframes)
+        .build()
+
+    return ExoPlayer.Builder(context)
+        .setRenderersFactory(renderersFactory)
+        .setLoadControl(loadControl)
+        .setAudioAttributes(audioAttributes, false)
+        .build().apply {
+            volume = 1.0f
+            playWhenReady = playing
+        }
+}
+
+@androidx.media3.common.util.UnstableApi
+private fun createScrubPreviewPlayer(context: android.content.Context): ExoPlayer {
+    val previewLoadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+        .setBufferDurationsMs(1500, 3000, 250, 500)
+        .setTargetBufferBytes(4 * 1024 * 1024)
+        .setPrioritizeTimeOverSizeThresholds(false)
+        .setBackBuffer(0, false)
+        .build()
+    return ExoPlayer.Builder(context)
+        .setLoadControl(previewLoadControl)
+        .build().apply {
+            volume = 0f
+            playWhenReady = false
+            setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
+            trackSelectionParameters = trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true)
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true)
+                .setMaxVideoSize(320, 180)
+                .build()
+        }
+}
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
@@ -422,72 +513,7 @@ fun PlayerScreen(
     }
 
     // Initialize Media3 ExoPlayer
-    val exoPlayer = remember {
-        val audioAttributes = androidx.media3.common.AudioAttributes.Builder()
-            .setUsage(androidx.media3.common.C.USAGE_MEDIA)
-            .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
-            .build()
-            
-        val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context).apply {
-            setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
-            setEnableDecoderFallback(true)
-            setMediaCodecSelector { mimeType, requiresSecure, requiresTunneling ->
-                val decoders = androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfos(mimeType, requiresSecure, requiresTunneling)
-                if (mimeType.startsWith("video/")) {
-                    decoders.sortedWith { d1, d2 ->
-                        val n1 = d1.name.lowercase()
-                        val n2 = d2.name.lowercase()
-                        val sw1 = n1.contains("google") || n1.contains("c2.android") || n1.contains("sw")
-                        val sw2 = n2.contains("google") || n2.contains("c2.android") || n2.contains("sw")
-                        when {
-                            !sw1 && sw2 -> -1 // Priority 1: Hardware decoders (Adreno, Exynos, Mali, Tensor)
-                            sw1 && !sw2 -> 1  // Priority 2: Software fallback
-                            else -> 0
-                        }
-                    }
-                } else {
-                    decoders
-                }
-            }
-        }
-        
-        // Dynamic Hardware-Based Buffering (Vega-Style)
-        val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-        val memoryInfo = android.app.ActivityManager.MemoryInfo()
-        activityManager.getMemoryInfo(memoryInfo)
-        
-        val totalRamBytes = memoryInfo.totalMem
-        val heapLimitBytes = activityManager.memoryClass * 1024L * 1024L
-        
-        val safeBufferBytes = minOf(
-            (heapLimitBytes * 0.18).toLong(),
-            (totalRamBytes / 64)
-        ).toInt()
-        val targetBufferBytes = safeBufferBytes.coerceIn(12 * 1024 * 1024, 32 * 1024 * 1024)
-        
-        val allocator = androidx.media3.exoplayer.upstream.DefaultAllocator(true, androidx.media3.common.C.DEFAULT_BUFFER_SEGMENT_SIZE)
-        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setAllocator(allocator)
-            .setBufferDurationsMs(
-                10000,   // minBufferMs (10s minimum buffer)
-                30000,   // maxBufferMs (30s max buffer)
-                500,     // bufferForPlaybackMs (fast 0.5s start)
-                2500     // bufferForPlaybackAfterRebufferMs (2.5s smooth recovery)
-            )
-            .setTargetBufferBytes(targetBufferBytes) // Hard cap so 1080p streams never OOM
-            .setPrioritizeTimeOverSizeThresholds(false)
-            .setBackBuffer(10000, false) // Keep 10s of video only (no retained keyframes)
-            .build()
-
-        ExoPlayer.Builder(context)
-            .setRenderersFactory(renderersFactory)
-            .setLoadControl(loadControl)
-            .setAudioAttributes(audioAttributes, false)
-            .build().apply {
-                volume = 1.0f
-                playWhenReady = viewModel.isPlaying
-            }
-    }
+    val exoPlayer = remember { createStreamingPlayer(context, viewModel.isPlaying) }
     // Mini and fullscreen use the SAME remembered engine. Do not clear playInfo,
     // re-resolve the stream, seek to an old history value, or release on rotation.
     fun changePlayerFullscreen(fullscreen: Boolean) {
@@ -545,27 +571,8 @@ fun PlayerScreen(
     }
 
     // Dedicated lightweight preview player for live scrubbing thumbnail frames
-    val previewPlayer = remember(context) {
-        val previewLoadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(1500, 3000, 250, 500)
-            .setTargetBufferBytes(4 * 1024 * 1024)
-            .setPrioritizeTimeOverSizeThresholds(false)
-            .setBackBuffer(0, false)
-            .build()
-        ExoPlayer.Builder(context)
-            .setLoadControl(previewLoadControl)
-            .build().apply {
-                volume = 0f
-                playWhenReady = false
-                setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
-                trackSelectionParameters = trackSelectionParameters
-                    .buildUpon()
-                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true)
-                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true)
-                    .setMaxVideoSize(320, 180)
-                    .build()
-            }
-    }
+    val previewPlayer = remember(context) { createScrubPreviewPlayer(context) }
+
     DisposableEffect(previewPlayer) {
         onDispose {
             try { previewPlayer.release() } catch (_: Throwable) {}
@@ -681,8 +688,6 @@ fun PlayerScreen(
         }
     }
 
-    var prepareStartedAt by remember { mutableStateOf(0L) }
-    var rebufferStartedAt by remember { mutableStateOf(0L) }
     // Update stream and subtitle configuration
     LaunchedEffect(streamUrl, subtitleUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
         previewPlayer.stop()
@@ -694,9 +699,7 @@ fun PlayerScreen(
             exoPlayer.clearMediaItems()
         }
         if (streamUrl.isNotEmpty()) {
-            prepareStartedAt = android.os.SystemClock.elapsedRealtime()
-            rebufferStartedAt = 0L
-            PlaybackDiagnostics.record("Player prepare: ${selectedStream?.quality ?: "unknown"} host=${Uri.parse(streamUrl).host ?: "unknown"}")
+            PlaybackDiagnostics.prepare(exoPlayer, selectedStream?.quality, streamUrl)
             val defaultUa = when {
                 viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
                 viewModel.isAniFam -> "okhttp/4.12.0"
@@ -1024,7 +1027,7 @@ fun PlayerScreen(
     DisposableEffect(exoPlayer, streamUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onRenderedFirstFrame() {
-                if (!firstFrameRendered && prepareStartedAt > 0L) PlaybackDiagnostics.record("First frame: ${android.os.SystemClock.elapsedRealtime() - prepareStartedAt} ms")
+                PlaybackDiagnostics.firstFrame(exoPlayer)
                 firstFrameRendered = true
             }
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
@@ -1032,15 +1035,8 @@ fun PlayerScreen(
             }
             override fun onPlaybackStateChanged(state: Int) {
                 isBuffering = (state == androidx.media3.common.Player.STATE_BUFFERING)
-                if (isBuffering && firstFrameRendered && rebufferStartedAt == 0L) {
-                    rebufferStartedAt = android.os.SystemClock.elapsedRealtime()
-                    PlaybackDiagnostics.record("Rebuffer started")
-                }
+                PlaybackDiagnostics.stateChanged(exoPlayer, state)
                 if (state == androidx.media3.common.Player.STATE_READY) {
-                    if (rebufferStartedAt > 0L) {
-                        PlaybackDiagnostics.record("Rebuffer recovered: ${android.os.SystemClock.elapsedRealtime() - rebufferStartedAt} ms")
-                        rebufferStartedAt = 0L
-                    }
                     // Recovery succeeded: clear the error banner
                     playbackError = null
                     isRetryingStream = false
@@ -1116,21 +1112,8 @@ fun PlayerScreen(
     }
 
     // Dynamic resolution constraint selector
-    var lastAppliedStreamUrl by remember { mutableStateOf("") }
-    var lastAppliedQuality by remember { mutableStateOf("") }
     LaunchedEffect(selectedStream) {
-        val q = selectedStream?.quality ?: "Auto"
-        applyVideoQualitySelection(q, onlyIfTrackUnselected = false)
-        try {
-            val currentUrl = selectedStream?.url ?: ""
-            val sameUrlQualitySwitch = currentUrl.isNotEmpty() &&
-                currentUrl == lastAppliedStreamUrl &&
-                q != lastAppliedQuality &&
-                exoPlayer.playbackState != androidx.media3.common.Player.STATE_IDLE
-            lastAppliedStreamUrl = currentUrl
-            lastAppliedQuality = q
-            // Track changes on the same media source do not require a seek.
-        } catch (_: Exception) {}
+        applyVideoQualitySelection(selectedStream?.quality ?: "Auto", onlyIfTrackUnselected = false)
     }
 
     // Dynamic subtitle track sync (including embedded HLS text tracks for MX Player)
