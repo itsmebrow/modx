@@ -54,6 +54,7 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      versionNameSuffix = "-perf-test"
     }
   }
   lint {

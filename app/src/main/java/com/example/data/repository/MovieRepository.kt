@@ -817,6 +817,8 @@ class MovieRepository(
         quality: String = "1080p",
         resourceId: String? = null
     ): PlayInfo = withContext(Dispatchers.IO) {
+        val resolveStarted = android.os.SystemClock.elapsedRealtime()
+        try {
         if (isPikaShowSubject(subjectId)) {
             com.example.data.network.PikaShowNetworkClient.getPlayInfo(subjectId, season, episode, resourceId)
         } else if (isMxPlayerSubject(subjectId)) {
@@ -968,10 +970,18 @@ class MovieRepository(
         } else {
             try {
                 val rawInfo = api.playInfo(subjectId, season, episode, quality, resourceId)
+                com.example.debug.PlaybackDiagnostics.record("Playback API result: ${rawInfo.streamList.size} streams")
                 rawInfo.copy(subTitleList = deduplicateSubtitles(rawInfo.subTitleList))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
+                val status = (e as? retrofit2.HttpException)?.code()?.toString() ?: e.javaClass.simpleName
+                com.example.debug.PlaybackDiagnostics.record("Playback API error: $status")
                 PlayInfo(emptyList(), emptyList())
             }
+        }
+        } finally {
+            com.example.debug.PlaybackDiagnostics.record("Source resolution: ${android.os.SystemClock.elapsedRealtime() - resolveStarted} ms")
         }
     }
 

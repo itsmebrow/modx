@@ -172,6 +172,13 @@ fun DetailScreen(viewModel: MovieViewModel) {
                                 lineHeight = 29.sp,
                                 fontWeight = FontWeight.Bold
                             )
+                            if (com.example.BuildConfig.DEBUG) {
+                                TextButton(onClick = {
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Playback diagnostics", com.example.debug.PlaybackDiagnostics.report()))
+                                    android.widget.Toast.makeText(context, "Playback diagnostics copied", android.widget.Toast.LENGTH_SHORT).show()
+                                }) { Text("Copy Playback Diagnostics", color = Color.White) }
+                            }
                             val metadata = listOfNotNull(
                                 subject.year?.takeIf { it.isNotBlank() && it != "Not available" },
                                 if (subject.isTvShow) "Series" else "Movie",

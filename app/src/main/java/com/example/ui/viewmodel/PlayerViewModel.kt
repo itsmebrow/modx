@@ -64,7 +64,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (preference.equals("Auto", ignoreCase = true)) {
             val autoStream = streamList.find { it.quality.equals("Auto", ignoreCase = true) }
             if (autoStream != null) return autoStream
-            return selectHighestQualityStream(streamList)
+            val estimate = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(getApplication<Application>()).bitrateEstimate
+            val target = when {
+                estimate >= 12_000_000L -> 1080
+                estimate >= 5_000_000L -> 720
+                else -> 480
+            }
+            fun height(stream: StreamItem): Int = if (stream.quality.contains("4k", true)) 2160 else stream.quality.filter { it.isDigit() }.toIntOrNull() ?: 0
+            val known = streamList.filter { height(it) > 0 }
+            return known.filter { height(it) <= target }.maxByOrNull { height(it) }
+                ?: known.minByOrNull { height(it) } ?: streamList.firstOrNull()
         }
         if (preference.equals("Highest", ignoreCase = true)) {
             return selectHighestQualityStream(streamList)

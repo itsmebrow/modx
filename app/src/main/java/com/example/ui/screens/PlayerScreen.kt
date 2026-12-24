@@ -93,6 +93,7 @@ import kotlin.math.roundToInt
 
 
 import com.example.ui.player.*
+import com.example.debug.PlaybackDiagnostics
 
 fun loadMediaOnCast(
     castSession: com.google.android.gms.cast.framework.CastSession?,
@@ -251,7 +252,7 @@ object VideoCacheManager {
     fun getCacheKey(uri: android.net.Uri): String {
         val path = uri.path ?: ""
         return if (uri.scheme != null && uri.authority != null && path.isNotEmpty()) {
-            "${uri.scheme}://${uri.authority}$path"
+            "v2:" + java.security.MessageDigest.getInstance("SHA-256").digest(uri.toString().toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
         } else {
             uri.toString()
         }
@@ -680,6 +681,8 @@ fun PlayerScreen(
         }
     }
 
+    var prepareStartedAt by remember { mutableStateOf(0L) }
+    var rebufferStartedAt by remember { mutableStateOf(0L) }
     // Update stream and subtitle configuration
     LaunchedEffect(streamUrl, subtitleUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
         previewPlayer.stop()
@@ -691,6 +694,9 @@ fun PlayerScreen(
             exoPlayer.clearMediaItems()
         }
         if (streamUrl.isNotEmpty()) {
+            prepareStartedAt = android.os.SystemClock.elapsedRealtime()
+            rebufferStartedAt = 0L
+            PlaybackDiagnostics.record("Player prepare: ${selectedStream?.quality ?: "unknown"} host=${Uri.parse(streamUrl).host ?: "unknown"}")
             val defaultUa = when {
                 viewModel.isCastle || streamUrl.contains("fcxmb.com") -> "okhttp/4.9.0"
                 viewModel.isAniFam -> "okhttp/4.12.0"
@@ -698,8 +704,9 @@ fun PlayerScreen(
             }
             val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
                 .setUserAgent(defaultUa)
-                .setConnectTimeoutMs(15000)
-                .setReadTimeoutMs(20000)
+                .setConnectTimeoutMs(8000)
+                .setReadTimeoutMs(15000)
+                .setTransferListener(PlaybackDiagnostics.mediaTransferListener())
                 .setAllowCrossProtocolRedirects(true)
             
             val requestHeaders = mutableMapOf<String, String>()
@@ -823,9 +830,9 @@ fun PlayerScreen(
             } else {
                 exoPlayer.setMediaSource(mediaSource)
             }
-            exoPlayer.prepare()
             val startPos = viewModel.playbackProgressMs.coerceAtLeast(0L)
-            exoPlayer.seekTo(startPos)
+            if (exoPlayer.currentPosition != startPos) exoPlayer.seekTo(startPos)
+            exoPlayer.prepare()
             currentProgressMs = startPos
             if (viewModel.isPlaying) {
                 exoPlayer.play()
@@ -853,8 +860,9 @@ fun PlayerScreen(
     // Background Next-Episode preload into VideoCacheManager once current episode is actively playing
     LaunchedEffect(viewModel.currentEpisode?.episodeId, viewModel.isPlaying, viewModel.isPlaybackLoading) {
         if (!viewModel.isPlaying || viewModel.isPlaybackLoading || !subject.isTvShow) return@LaunchedEffect
-        delay(12000L)
-        if (!exoPlayer.isPlaying || exoPlayer.playbackState != androidx.media3.common.Player.STATE_READY) return@LaunchedEffect
+        delay(30000L)
+        if (!exoPlayer.isPlaying || exoPlayer.playbackState != androidx.media3.common.Player.STATE_READY || exoPlayer.totalBufferedDuration < 15000L) return@LaunchedEffect
+        if (androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(context).bitrateEstimate < 8_000_000L) return@LaunchedEffect
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val (nextUrl, nextCookie) = viewModel.resolveNextEpisodePreload() ?: return@withContext
@@ -1015,10 +1023,24 @@ fun PlayerScreen(
     var firstFrameRendered by remember(streamUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) { mutableStateOf(false) }
     DisposableEffect(exoPlayer, streamUrl, viewModel.currentEpisode?.episodeId, mediaRebuildTick) {
         val listener = object : androidx.media3.common.Player.Listener {
-            override fun onRenderedFirstFrame() { firstFrameRendered = true }
+            override fun onRenderedFirstFrame() {
+                if (!firstFrameRendered && prepareStartedAt > 0L) PlaybackDiagnostics.record("First frame: ${android.os.SystemClock.elapsedRealtime() - prepareStartedAt} ms")
+                firstFrameRendered = true
+            }
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                PlaybackDiagnostics.record("Video resolution: ${videoSize.width}x${videoSize.height}")
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 isBuffering = (state == androidx.media3.common.Player.STATE_BUFFERING)
+                if (isBuffering && firstFrameRendered && rebufferStartedAt == 0L) {
+                    rebufferStartedAt = android.os.SystemClock.elapsedRealtime()
+                    PlaybackDiagnostics.record("Rebuffer started")
+                }
                 if (state == androidx.media3.common.Player.STATE_READY) {
+                    if (rebufferStartedAt > 0L) {
+                        PlaybackDiagnostics.record("Rebuffer recovered: ${android.os.SystemClock.elapsedRealtime() - rebufferStartedAt} ms")
+                        rebufferStartedAt = 0L
+                    }
                     // Recovery succeeded: clear the error banner
                     playbackError = null
                     isRetryingStream = false
@@ -1047,6 +1069,7 @@ fun PlayerScreen(
                 )
 
                 // Record the failing position so the rebuilt stream resumes there
+                PlaybackDiagnostics.record("Playback error: ${error.errorCodeName}")
                 val failedPos = exoPlayer.currentPosition.coerceAtLeast(0L)
                 viewModel.playbackProgressMs = failedPos
 
@@ -1106,10 +1129,7 @@ fun PlayerScreen(
                 exoPlayer.playbackState != androidx.media3.common.Player.STATE_IDLE
             lastAppliedStreamUrl = currentUrl
             lastAppliedQuality = q
-            if (sameUrlQualitySwitch) {
-                val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                exoPlayer.seekTo(pos)
-            }
+            // Track changes on the same media source do not require a seek.
         } catch (_: Exception) {}
     }
 

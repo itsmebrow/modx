@@ -45,16 +45,18 @@ class MovieBoxLocalRouter(private val context: Context) {
     private val okHttpClient = OkHttpClient.Builder()
         .dns(AppDohDns)
         .connectionPool(AppDohDns.registerConnectionPool(okhttp3.ConnectionPool(10, 5, TimeUnit.MINUTES)))
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .eventListenerFactory(com.example.debug.PlaybackDiagnostics.networkEvents())
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
     // Public MovieBox web playback contract (returns full streams + captions, unlike the
     // mobile play-info/v2 API which now serves only the 23-second anti-piracy placeholder).
     private val webOkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
+        .eventListenerFactory(com.example.debug.PlaybackDiagnostics.networkEvents())
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
